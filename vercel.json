@@ -28,12 +28,6 @@
       ]
     }
   ],
-  "env": {
-    "VITE_CLERK_PUBLISHABLE_KEY": "@vite_clerk_publishable_key",
-    "VITE_API_URL": "@vite_api_url",
-    "VITE_POSTHOG_KEY": "@vite_posthog_key",
-    "VITE_SENTRY_DSN": "@vite_sentry_dsn"
-  },
   "github": {
     "enabled": true,
     "autoAlias": true,

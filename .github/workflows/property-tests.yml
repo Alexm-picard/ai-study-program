@@ -64,7 +64,7 @@ jobs:
         JWT_SECRET_KEY: test-secret-key-for-ci
         HYPOTHESIS_PROFILE: ci
       run: |
-        pytest -m property -v --tb=short
+        pytest -v --tb=short
 
     - name: Upload test results
       if: always()

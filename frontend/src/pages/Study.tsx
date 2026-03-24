@@ -229,9 +229,9 @@ export const Study = () => {
   const sessionParam = searchParams.get('session');
   useEffect(() => {
     api.listChatSessions()
-      .then((data) => {
+      .then((data: ChatSession[]) => {
         setSessions(data);
-        if (sessionParam && data.some(s => s.sessionId === sessionParam)) {
+        if (sessionParam && data.some((s: ChatSession) => s.sessionId === sessionParam)) {
           loadSession(sessionParam);
         } else if (data.length > 0) {
           loadSession(data[0].sessionId);

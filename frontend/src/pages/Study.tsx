@@ -369,6 +369,8 @@ export const Study = () => {
               <span className="text-lg leading-none">+</span> New Chat
             </button>
             <select
+              id="tutoring-mode"
+              name="tutoring-mode"
               value={tutoringMode}
               onChange={(e) => setTutoringMode(e.target.value as TutoringMode)}
               className="w-full text-sm px-2 py-1.5 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -475,6 +477,8 @@ export const Study = () => {
             <div className="flex items-end gap-2 max-w-4xl mx-auto">
               <div className="relative flex-1">
                 <textarea
+                  id="chat-message"
+                  name="chat-message"
                   ref={textareaRef}
                   value={input}
                   onChange={handleTextareaChange}

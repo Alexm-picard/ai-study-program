@@ -90,6 +90,8 @@ export const History = () => {
             <span className="material-symbols-outlined text-[18px]">search</span>
           </span>
           <input
+            id="history-search"
+            name="history-search"
             type="search"
             placeholder="Search sessions…"
             value={search}

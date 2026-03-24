@@ -315,6 +315,8 @@ export const Documents = () => {
                 <span className="material-symbols-outlined text-[16px]">search</span>
               </span>
               <input
+                id="documents-search"
+                name="documents-search"
                 type="search"
                 placeholder="Filter files…"
                 value={searchQuery}

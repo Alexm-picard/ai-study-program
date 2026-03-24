@@ -318,6 +318,8 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               <span className="material-symbols-outlined text-[18px]">search</span>
             </span>
             <input
+              id="library-search"
+              name="library-search"
               className="block w-full pl-10 pr-3 py-2 border-0 bg-surface-container-low rounded-lg focus:ring-1 focus:ring-primary/20 text-sm font-inter transition-all placeholder:text-slate-400 outline-none"
               placeholder="Search library… (Enter)"
               type="search"

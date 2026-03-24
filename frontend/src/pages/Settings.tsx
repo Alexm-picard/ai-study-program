@@ -81,6 +81,8 @@ export const Settings = () => {
                   </span>
                 </div>
                 <input
+                  id="flashcards-goal"
+                  name="flashcards-goal"
                   type="range" min={5} max={200} step={5}
                   value={flashcardsGoal}
                   onChange={e => setFlashcardsGoal(Number(e.target.value))}
@@ -103,6 +105,8 @@ export const Settings = () => {
                   </span>
                 </div>
                 <input
+                  id="minutes-goal"
+                  name="minutes-goal"
                   type="range" min={5} max={240} step={5}
                   value={minutesGoal}
                   onChange={e => setMinutesGoal(Number(e.target.value))}

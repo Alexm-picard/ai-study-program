@@ -47,7 +47,7 @@ const renderFlashcards = () => {
 
 describe('Flashcards', () => {
   beforeEach(() => {
-    vi.mocked(api.getCurrentUser).mockResolvedValue(mockUser);
+    void mockUser;
   });
 
   it('shows empty state when no cards due', async () => {

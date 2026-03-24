@@ -52,7 +52,7 @@ const renderStudy = () => {
 
 describe('Study', () => {
   beforeEach(() => {
-    vi.mocked(api.getCurrentUser).mockResolvedValue(mockUser);
+    void mockUser;
   });
 
   it('renders study session page', () => {

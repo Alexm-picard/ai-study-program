@@ -40,7 +40,6 @@ const renderDocuments = () => {
 
 describe('Documents', () => {
   beforeEach(() => {
-    vi.mocked(api.getCurrentUser).mockResolvedValue(mockUser);
     vi.mocked(api.getDocuments).mockResolvedValue({
       documents: mockDocuments,
       total: 1,

@@ -1,0 +1,392 @@
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { api } from '../lib/api';
+import type { Document } from '../types';
+import { Layout } from '../components/Layout';
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+const FILE_META: Record<string, { icon: string; bg: string; text: string; label: string }> = {
+  PDF:   { icon: 'picture_as_pdf', bg: 'bg-red-50',    text: 'text-red-500',    label: 'PDF'  },
+  DOCX:  { icon: 'description',    bg: 'bg-blue-50',   text: 'text-blue-500',   label: 'DOCX' },
+  IMAGE: { icon: 'image',          bg: 'bg-emerald-50',text: 'text-emerald-500',label: 'IMG'  },
+  AUDIO: { icon: 'audio_file',     bg: 'bg-purple-50', text: 'text-purple-500', label: 'MP3'  },
+  TXT:   { icon: 'article',        bg: 'bg-slate-50',  text: 'text-slate-500',  label: 'TXT'  },
+};
+
+const STATUS_META: Record<string, { chip: string; icon: string; label: string }> = {
+  COMPLETED:  { chip: 'bg-green-100 text-green-700',  icon: 'check_circle', label: 'Vectorized' },
+  PROCESSING: { chip: 'bg-yellow-100 text-yellow-700',icon: 'hourglass_top',label: 'Processing' },
+  PENDING:    { chip: 'bg-blue-100 text-blue-700',    icon: 'schedule',     label: 'Pending'    },
+  FAILED:     { chip: 'bg-red-100 text-red-700',      icon: 'error',        label: 'Failed'     },
+};
+
+function formatBytes(bytes: number): string {
+  if (bytes === 0) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return Math.round((bytes / Math.pow(k, i)) * 10) / 10 + ' ' + sizes[i];
+}
+
+function timeAgo(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const days = Math.floor(diff / 86400000);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return `${days} days ago`;
+  return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+// ── File card ─────────────────────────────────────────────────────────────────
+
+function FileCard({
+  doc,
+  retrying,
+  onDelete,
+  onRetry,
+}: {
+  doc: Document;
+  retrying: string | null;
+  onDelete: (id: string) => void;
+  onRetry: (id: string) => void;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const meta = FILE_META[doc.fileType] ?? FILE_META['TXT'];
+  const status = STATUS_META[doc.processingStatus] ?? STATUS_META['PENDING'];
+  const isProcessing = doc.processingStatus === 'PROCESSING' || doc.processingStatus === 'PENDING';
+
+  useEffect(() => {
+    function onClick(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    }
+    document.addEventListener('mousedown', onClick);
+    return () => document.removeEventListener('mousedown', onClick);
+  }, []);
+
+  return (
+    <div className="group relative bg-white rounded-2xl border border-slate-100 hover:border-slate-200 hover:shadow-lg transition-all duration-200 overflow-hidden flex flex-col">
+      {/* Thumbnail area */}
+      <div className={`${meta.bg} flex items-center justify-center h-28 flex-shrink-0 relative`}>
+        <span className={`material-symbols-outlined text-5xl ${meta.text}`}>{meta.icon}</span>
+        {/* Status chip */}
+        <span className={`absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-tight font-inter ${status.chip}`}>
+          {isProcessing
+            ? <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse inline-block" />
+            : <span className="material-symbols-outlined text-[11px]">{status.icon}</span>}
+          {status.label}
+        </span>
+        {/* File-type badge */}
+        <span className={`absolute bottom-2 left-2 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded font-inter ${meta.bg} ${meta.text} border border-current/20`}>
+          {meta.label}
+        </span>
+      </div>
+
+      {/* Info */}
+      <div className="p-3 flex flex-col gap-1 flex-1 min-h-0">
+        <p className="text-sm font-semibold text-on-surface line-clamp-2 leading-snug">{doc.title}</p>
+        {doc.errorMessage && (
+          <p className="text-xs text-red-500 font-inter truncate">{doc.errorMessage}</p>
+        )}
+        <div className="flex items-center justify-between mt-auto pt-1">
+          <span className="text-xs text-slate-400 font-inter">{formatBytes(doc.fileSize)}</span>
+          <span className="text-xs text-slate-400 font-inter">{timeAgo(doc.createdAt)}</span>
+        </div>
+      </div>
+
+      {/* Kebab menu — appears on hover */}
+      <div
+        ref={menuRef}
+        className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity"
+      >
+        <button
+          onClick={() => setMenuOpen(p => !p)}
+          className="w-7 h-7 bg-white/90 backdrop-blur-sm rounded-lg shadow flex items-center justify-center text-slate-500 hover:text-primary transition-colors"
+        >
+          <span className="material-symbols-outlined text-[18px]">more_vert</span>
+        </button>
+        {menuOpen && (
+          <div className="absolute top-8 left-0 bg-white rounded-xl shadow-2xl border border-slate-100 py-1 w-36 z-20">
+            {(doc.processingStatus === 'FAILED' || doc.processingStatus === 'PENDING') && (
+              <button
+                onClick={() => { onRetry(doc.documentId); setMenuOpen(false); }}
+                disabled={retrying === doc.documentId}
+                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
+              >
+                <span className="material-symbols-outlined text-[16px]">refresh</span>
+                {retrying === doc.documentId ? 'Retrying…' : 'Retry'}
+              </button>
+            )}
+            <button
+              onClick={() => { onDelete(doc.documentId); setMenuOpen(false); }}
+              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
+            >
+              <span className="material-symbols-outlined text-[16px]">delete</span>
+              Delete
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Page ──────────────────────────────────────────────────────────────────────
+
+type SortKey = 'date' | 'name' | 'size' | 'type';
+
+export const Documents = () => {
+  const [searchParams] = useSearchParams();
+  const [documents, setDocuments] = useState<Document[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [retrying, setRetrying] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [dragActive, setDragActive] = useState(false);
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '');
+  const [sortKey, setSortKey] = useState<SortKey>('date');
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const loadDocuments = useCallback(async (search?: string) => {
+    try {
+      const response = await api.getDocuments(1, 100, search || undefined);
+      setDocuments(response.documents);
+      return response.documents;
+    } catch {
+      setError('Failed to load documents');
+      return [];
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+    loadDocuments(searchQuery).then((docs) => {
+      const hasActive = docs.some(d => d.processingStatus === 'PENDING' || d.processingStatus === 'PROCESSING');
+      if (hasActive) {
+        pollRef.current = setInterval(async () => {
+          const updated = await loadDocuments(searchQuery);
+          const stillActive = updated.some(d => d.processingStatus === 'PENDING' || d.processingStatus === 'PROCESSING');
+          if (!stillActive && pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+        }, 3000);
+      }
+    });
+    return () => { if (pollRef.current) clearInterval(pollRef.current); };
+  }, [loadDocuments, searchQuery]);
+
+  const MAX_FILE_SIZE = 50 * 1024 * 1024;
+
+  const handleFileUpload = async (file: File) => {
+    if (file.size > MAX_FILE_SIZE) { setError('File exceeds the 50 MB size limit.'); return; }
+    setUploading(true);
+    setError('');
+    try {
+      await api.uploadDocument(file, file.name.replace(/\.[^/.]+$/, ''));
+      await loadDocuments(searchQuery);
+    } catch (err: any) {
+      setError(err.response?.data?.detail || 'Upload failed');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDrag = (e: React.DragEvent) => {
+    e.preventDefault(); e.stopPropagation();
+    setDragActive(e.type === 'dragenter' || e.type === 'dragover');
+  };
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault(); e.stopPropagation(); setDragActive(false);
+    if (e.dataTransfer.files?.[0]) handleFileUpload(e.dataTransfer.files[0]);
+  };
+  const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files?.[0]) handleFileUpload(e.target.files[0]);
+  };
+
+  const handleDelete = async (documentId: string) => {
+    if (!confirm('Delete this document?')) return;
+    try { await api.deleteDocument(documentId); await loadDocuments(searchQuery); }
+    catch { setError('Failed to delete document'); }
+  };
+
+  const handleRetry = async (documentId: string) => {
+    setRetrying(documentId);
+    setError('');
+    try {
+      await api.reprocessDocument(documentId);
+      if (!pollRef.current) {
+        pollRef.current = setInterval(async () => {
+          const updated = await loadDocuments(searchQuery);
+          const stillActive = updated.some(d => d.processingStatus === 'PENDING' || d.processingStatus === 'PROCESSING');
+          if (!stillActive && pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+        }, 3000);
+      }
+      await loadDocuments(searchQuery);
+    } catch (err: any) {
+      setError(err.response?.data?.detail || 'Failed to reprocess document');
+    } finally {
+      setRetrying(null);
+    }
+  };
+
+  const sorted = [...documents].sort((a, b) => {
+    switch (sortKey) {
+      case 'name': return a.title.localeCompare(b.title);
+      case 'size': return b.fileSize - a.fileSize;
+      case 'type': return a.fileType.localeCompare(b.fileType);
+      default:     return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    }
+  });
+
+  return (
+    <Layout>
+      <div className="max-w-7xl mx-auto">
+
+        {/* Header */}
+        <header className="mb-8">
+          <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Your files</p>
+          <h2 className="font-newsreader text-4xl font-bold text-on-surface">Library</h2>
+        </header>
+
+        {/* Upload bar */}
+        <div
+          onDragEnter={handleDrag}
+          onDragLeave={handleDrag}
+          onDragOver={handleDrag}
+          onDrop={handleDrop}
+          className={`mb-6 rounded-2xl border-2 border-dashed transition-all ${
+            dragActive ? 'border-primary bg-primary/5 scale-[1.01]' : 'border-slate-200 bg-surface-container-low hover:border-primary/40'
+          }`}
+        >
+          <label htmlFor="file-upload" className="flex items-center gap-4 px-6 py-4 cursor-pointer">
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors ${dragActive ? 'bg-primary text-on-primary' : 'bg-primary/10 text-primary'}`}>
+              {uploading
+                ? <span className="material-symbols-outlined text-[22px] animate-spin">progress_activity</span>
+                : <span className="material-symbols-outlined text-[22px]">upload_file</span>}
+            </div>
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-on-surface">
+                {uploading ? 'Uploading…' : dragActive ? 'Drop to upload' : 'Upload a file'}
+              </p>
+              <p className="text-xs text-slate-400 font-inter">PDF, DOCX, TXT, PNG, JPG, MP3, WAV — up to 50 MB</p>
+            </div>
+            {!uploading && (
+              <span className="text-xs font-bold text-primary bg-primary/10 px-3 py-1.5 rounded-lg font-inter">
+                Browse
+              </span>
+            )}
+            <input
+              id="file-upload" type="file" className="hidden"
+              onChange={handleFileInput}
+              accept=".pdf,.png,.jpg,.jpeg,.mp3,.wav,.txt,.docx"
+              disabled={uploading}
+            />
+          </label>
+        </div>
+
+        {error && (
+          <div className="mb-6 flex items-center gap-2 text-sm text-red-700 bg-red-50 border border-red-100 rounded-xl px-4 py-3 font-inter">
+            <span className="material-symbols-outlined text-[18px]">error</span>
+            {error}
+          </div>
+        )}
+
+        {/* Toolbar */}
+        <div className="flex items-center justify-between mb-5">
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-slate-500 font-inter">
+              {loading ? '…' : `${documents.length} file${documents.length !== 1 ? 's' : ''}`}
+            </span>
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="flex items-center gap-1 text-xs text-primary bg-primary/10 px-2.5 py-1 rounded-full font-inter font-medium"
+              >
+                "{searchQuery}"
+                <span className="material-symbols-outlined text-[14px]">close</span>
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            {/* Search */}
+            <div className="relative">
+              <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                <span className="material-symbols-outlined text-[16px]">search</span>
+              </span>
+              <input
+                type="search"
+                placeholder="Filter files…"
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                className="pl-8 pr-3 py-1.5 bg-surface-container-low rounded-lg text-sm border-0 outline-none focus:ring-1 focus:ring-primary/20 placeholder:text-slate-400 w-44 font-inter"
+              />
+            </div>
+            {/* Sort */}
+            <div className="flex items-center gap-1 bg-surface-container-low rounded-lg p-1">
+              {([
+                ['date',  'schedule',      'Date uploaded',  'Newest files first'],
+                ['name',  'sort_by_alpha', 'Name',           'Alphabetical A → Z'],
+                ['size',  'data_usage',    'File size',      'Largest files first'],
+                ['type',  'category',      'File type',      'Grouped by type'],
+              ] as [SortKey, string, string, string][]).map(([key, icon, label, description]) => (
+                <div key={key} className="relative group/sort">
+                  <button
+                    onClick={() => setSortKey(key)}
+                    className={`p-1.5 rounded-md transition-all ${
+                      sortKey === key
+                        ? 'bg-white text-primary shadow-sm'
+                        : 'text-slate-400 hover:text-slate-600'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[18px]">{icon}</span>
+                  </button>
+                  {/* Tooltip */}
+                  <div className="absolute bottom-full right-0 mb-2 hidden group-hover/sort:flex flex-col items-end pointer-events-none z-30">
+                    <div className="bg-slate-800 text-white rounded-lg px-3 py-2 text-xs whitespace-nowrap shadow-xl">
+                      <p className="font-semibold">{label}</p>
+                      <p className="text-slate-300 mt-0.5">{description}</p>
+                    </div>
+                    <div className="w-2 h-2 bg-slate-800 rotate-45 -mt-1 mr-2.5" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Grid */}
+        {loading ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+            {[...Array(12)].map((_, i) => (
+              <div key={i} className="rounded-2xl bg-slate-100 animate-pulse h-44" />
+            ))}
+          </div>
+        ) : sorted.length === 0 ? (
+          <div className="text-center py-24">
+            <span className="material-symbols-outlined text-6xl text-slate-200 block mb-4">folder_open</span>
+            <p className="font-semibold text-slate-500">
+              {searchQuery ? `No files match "${searchQuery}"` : 'No files yet.'}
+            </p>
+            {!searchQuery && (
+              <p className="text-sm text-slate-400 font-inter mt-1">Upload a document above to get started.</p>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+            {sorted.map(doc => (
+              <FileCard
+                key={doc.documentId}
+                doc={doc}
+                retrying={retrying}
+                onDelete={handleDelete}
+                onRetry={handleRetry}
+              />
+            ))}
+          </div>
+        )}
+
+      </div>
+    </Layout>
+  );
+};

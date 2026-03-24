@@ -1,0 +1,290 @@
+"""
+Tests for the /documents API endpoints.
+
+External services (Supabase Storage, QStash, audit logger, analytics) are
+already stubbed in conftest.py at module level.
+"""
+
+import io
+import uuid
+from datetime import datetime
+
+
+from models.document import Document, FileType, ProcessingStatus, ChunkingStrategy
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _make_doc(db_session, user, title="Lecture Notes", status=ProcessingStatus.COMPLETED):
+    doc = Document(
+        user_id=user.user_id,
+        title=title,
+        file_type=FileType.PDF,
+        s3_uri=f"supabase://documents/{user.user_id}/{uuid.uuid4()}/file.pdf",
+        file_size=1024,
+        processing_status=status,
+        created_at=datetime.utcnow(),
+    )
+    db_session.add(doc)
+    db_session.commit()
+    db_session.refresh(doc)
+    return doc
+
+
+# ---------------------------------------------------------------------------
+# GET /documents — list documents
+# ---------------------------------------------------------------------------
+
+
+def test_list_documents_returns_200_with_array(client, db_session, test_user):
+    _make_doc(db_session, test_user)
+    response = client.get("/documents")
+    assert response.status_code == 200
+    data = response.json()
+    assert "documents" in data
+    assert isinstance(data["documents"], list)
+
+
+def test_list_documents_returns_only_current_user_docs(client, db_session, test_user):
+    from models.user import User, SubscriptionTier
+
+    other = User(
+        email="other@example.com",
+        subscription_tier=SubscriptionTier.FREE,
+        storage_used=0,
+        created_at=datetime.utcnow(),
+    )
+    db_session.add(other)
+    db_session.commit()
+
+    _make_doc(db_session, test_user, title="My Doc")
+    _make_doc(db_session, other, title="Their Doc")
+
+    response = client.get("/documents")
+    assert response.status_code == 200
+    titles = [d["title"] for d in response.json()["documents"]]
+    assert "My Doc" in titles
+    assert "Their Doc" not in titles
+
+
+def test_list_documents_excludes_soft_deleted(client, db_session, test_user):
+    doc = _make_doc(db_session, test_user, title="Deleted Doc")
+    doc.deleted_at = datetime.utcnow()
+    db_session.commit()
+
+    response = client.get("/documents")
+    titles = [d["title"] for d in response.json()["documents"]]
+    assert "Deleted Doc" not in titles
+
+
+def test_list_documents_search_filters_by_title(client, db_session, test_user):
+    _make_doc(db_session, test_user, title="Biology Notes")
+    _make_doc(db_session, test_user, title="Chemistry Notes")
+
+    response = client.get("/documents?search=Biology")
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data["documents"]) >= 1
+    assert all("biology" in d["title"].lower() for d in data["documents"])
+
+
+def test_list_documents_pagination_returns_correct_page_size(client, db_session, test_user):
+    for i in range(5):
+        _make_doc(db_session, test_user, title=f"Doc {i}")
+
+    response = client.get("/documents?page=1&page_size=3")
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data["documents"]) <= 3
+    assert data["page"] == 1
+    assert data["page_size"] == 3
+
+
+def test_list_documents_returns_total_count(client, db_session, test_user):
+    for i in range(3):
+        _make_doc(db_session, test_user, title=f"Doc {i}")
+
+    response = client.get("/documents")
+    assert response.json()["total"] >= 3
+
+
+def test_list_documents_invalid_page_returns_400(client):
+    response = client.get("/documents?page=0")
+    assert response.status_code == 400
+
+
+def test_list_documents_invalid_page_size_returns_400(client):
+    response = client.get("/documents?page_size=200")
+    assert response.status_code == 400
+
+
+# ---------------------------------------------------------------------------
+# GET /documents/{id}/status
+# ---------------------------------------------------------------------------
+
+
+def test_get_document_status_returns_200(client, db_session, test_user):
+    doc = _make_doc(db_session, test_user)
+    response = client.get(f"/documents/{doc.document_id}/status")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["title"] == "Lecture Notes"
+
+
+def test_get_document_status_returns_404_for_nonexistent(client):
+    response = client.get(f"/documents/{uuid.uuid4()}/status")
+    assert response.status_code == 404
+
+
+def test_get_document_status_returns_404_for_other_user_doc(client, db_session, test_user):
+    from models.user import User, SubscriptionTier
+
+    other = User(
+        email="other2@example.com",
+        subscription_tier=SubscriptionTier.FREE,
+        storage_used=0,
+        created_at=datetime.utcnow(),
+    )
+    db_session.add(other)
+    db_session.commit()
+    doc = _make_doc(db_session, other, title="Other's Doc")
+
+    response = client.get(f"/documents/{doc.document_id}/status")
+    assert response.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# POST /documents/upload
+# ---------------------------------------------------------------------------
+
+
+def test_upload_document_with_valid_txt_file_returns_202(client):
+    """Upload a TXT file — storage and QStash are stubbed in conftest."""
+    file_content = b"This is test content for a text document."
+    response = client.post(
+        "/documents/upload",
+        files={"file": ("notes.txt", io.BytesIO(file_content), "text/plain")},
+    )
+    assert response.status_code == 202
+    data = response.json()
+    assert "document_id" in data
+    assert "status" in data
+    assert data["status"] == "PENDING"
+
+
+def test_upload_document_with_pdf_returns_202(client):
+    file_content = b"%PDF-1.4 test content"
+    response = client.post(
+        "/documents/upload",
+        files={"file": ("lecture.pdf", io.BytesIO(file_content), "application/pdf")},
+    )
+    assert response.status_code == 202
+
+
+def test_upload_document_with_docx_returns_202(client):
+    file_content = b"PK" + b"\x00" * 100  # minimal DOCX-like content
+    response = client.post(
+        "/documents/upload",
+        files={
+            "file": (
+                "essay.docx",
+                io.BytesIO(file_content),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        },
+    )
+    assert response.status_code == 202
+
+
+def test_upload_document_without_filename_returns_error(client):
+    # When an empty filename is sent, the endpoint returns 400 (our guard) or
+    # 422 (FastAPI multipart validation). Both are acceptable client errors.
+    response = client.post(
+        "/documents/upload",
+        files={"file": ("", io.BytesIO(b"content"), "text/plain")},
+    )
+    assert response.status_code in (400, 422)
+
+
+def test_upload_document_with_unsupported_extension_returns_400(client):
+    response = client.post(
+        "/documents/upload",
+        files={"file": ("file.exe", io.BytesIO(b"content"), "text/plain")},
+    )
+    assert response.status_code == 400
+
+
+def test_upload_document_image_returns_422_unsupported(client):
+    """PNG files are recognised but not yet supported — should return 422."""
+    response = client.post(
+        "/documents/upload",
+        files={"file": ("photo.png", io.BytesIO(b"\x89PNG\r\n"), "image/png")},
+    )
+    assert response.status_code == 422
+
+
+def test_upload_document_exceeds_storage_quota_returns_413(client, test_user, db_session):
+    """Simulate a user who has used all their storage."""
+    test_user.storage_used = test_user.storage_limit  # exactly at limit
+    db_session.commit()
+
+    response = client.post(
+        "/documents/upload",
+        files={"file": ("notes.txt", io.BytesIO(b"some content"), "text/plain")},
+    )
+    assert response.status_code == 413
+
+
+def test_upload_returns_estimated_processing_time(client):
+    file_content = b"test content"
+    response = client.post(
+        "/documents/upload",
+        files={"file": ("notes.txt", io.BytesIO(file_content), "text/plain")},
+    )
+    assert response.status_code == 202
+    assert "estimated_processing_time" in response.json()
+
+
+# ---------------------------------------------------------------------------
+# Chunking strategy selection (pure function)
+# ---------------------------------------------------------------------------
+
+
+def test_choose_chunking_strategy_txt_returns_semantic_paragraph():
+    from api.documents import _choose_chunking_strategy
+
+    assert _choose_chunking_strategy(FileType.TEXT) == ChunkingStrategy.SEMANTIC_PARAGRAPH
+
+
+def test_choose_chunking_strategy_docx_returns_semantic_paragraph():
+    from api.documents import _choose_chunking_strategy
+
+    assert _choose_chunking_strategy(FileType.DOCX) == ChunkingStrategy.SEMANTIC_PARAGRAPH
+
+
+def test_choose_chunking_strategy_pdf_returns_fixed_size():
+    from api.documents import _choose_chunking_strategy
+
+    assert _choose_chunking_strategy(FileType.PDF) == ChunkingStrategy.FIXED_SIZE
+
+
+# ---------------------------------------------------------------------------
+# DELETE /documents/{id}
+# ---------------------------------------------------------------------------
+
+
+def test_delete_document_soft_deletes_and_returns_200(client, db_session, test_user):
+    doc = _make_doc(db_session, test_user, title="To Delete")
+    response = client.delete(f"/documents/{doc.document_id}")
+    assert response.status_code == 200
+    data = response.json()
+    assert "deleted_at" in data
+    assert data["recovery_period_days"] == 30
+
+
+def test_delete_document_returns_404_for_nonexistent(client):
+    response = client.delete(f"/documents/{uuid.uuid4()}")
+    assert response.status_code == 404

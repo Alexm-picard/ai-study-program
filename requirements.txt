@@ -1,0 +1,65 @@
+# FIX: Added requests — used by services/llm_service.py and workers/embeddings.py
+# but was not listed as an explicit dependency (only available transitively).
+requests>=2.31.0
+fastapi>=0.115.0
+uvicorn[standard]>=0.27.0
+sqlalchemy>=2.0.25
+psycopg2-binary>=2.9.9
+alembic>=1.13.1
+pydantic>=2.11.0
+pydantic-settings>=2.1.0
+python-multipart>=0.0.6
+PyJWT[crypto]>=2.8.0
+bcrypt>=4.1.0
+httpx>=0.28.0
+python-dotenv>=1.0.0
+tiktoken>=0.5.2
+python-docx>=1.1.0
+pypdf>=4.0.0
+
+# Supabase (DB + Storage)
+supabase>=2.3.4
+
+# Clerk Authentication
+# FIX: clerk-backend-api>=2.0 dropped pydantic<2.10 restriction; svix>=1.40 requires pydantic>=2.11
+clerk-backend-api>=2.0.0
+svix>=1.21.0
+
+# Pinecone Vector DB
+# FIX: pinecone-client was renamed to pinecone; the old package name raises
+# an Exception on import telling users to switch.
+pinecone>=3.0.3
+
+# Upstash QStash (Queue)
+qstash>=2.0.0
+
+# Redis (Upstash / semantic cache)
+redis>=5.0.1
+
+# Stripe Payments
+stripe>=8.5.0
+
+# Resend Email
+resend>=0.7.2
+
+# PostHog Analytics
+posthog>=3.4.2
+
+# Sentry Error Tracking
+sentry-sdk[fastapi]>=1.40.6
+
+# Cloudflare Workers AI (HTTP calls via httpx, no extra SDK needed)
+
+# Google Drive integration
+google-auth>=2.27.0
+google-auth-oauthlib>=1.2.0
+google-auth-httplib2>=0.2.0
+google-api-python-client>=2.116.0
+cryptography>=42.0.0
+
+# Security - Input sanitization
+bleach>=6.1.0
+
+# Testing utilities
+fakeredis>=2.0.0
+numpy>=1.24.0

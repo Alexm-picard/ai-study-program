@@ -1,0 +1,104 @@
+.PHONY: help install test test-cov test-unit test-integration test-property lint format type-check pre-commit clean dev
+
+help:
+	@echo "AI Study Platform - Development Commands"
+	@echo ""
+	@echo "Setup:"
+	@echo "  make install          Install all dependencies"
+	@echo "  make pre-commit       Install pre-commit hooks"
+	@echo ""
+	@echo "Testing:"
+	@echo "  make test             Run all tests"
+	@echo "  make test-cov         Run tests with coverage report"
+	@echo "  make test-unit        Run unit tests only"
+	@echo "  make test-integration Run integration tests only"
+	@echo "  make test-property    Run property-based tests only"
+	@echo ""
+	@echo "Code Quality:"
+	@echo "  make lint             Run linting checks"
+	@echo "  make format           Format code with black"
+	@echo "  make type-check       Run type checking with mypy"
+	@echo ""
+	@echo "Development:"
+	@echo "  make dev              Start development environment"
+	@echo "  make dev-pgbouncer    Start with PgBouncer connection pooling"
+	@echo "  make dev-replica      Start with read replica"
+	@echo "  make clean            Clean up generated files"
+	@echo ""
+	@echo "Database:"
+	@echo "  make db-pool-stats    Show connection pool statistics"
+	@echo "  make pgbouncer-auth   Generate PgBouncer authentication file"
+
+install:
+	pip install -r requirements.txt
+	pip install -r requirements-dev.txt
+
+pre-commit:
+	pre-commit install
+	@echo "Pre-commit hooks installed successfully!"
+
+test:
+	pytest
+
+test-cov:
+	pytest --cov --cov-report=html --cov-report=term
+	@echo "Coverage report generated in htmlcov/index.html"
+
+test-unit:
+	pytest -m unit
+
+test-integration:
+	pytest -m integration
+
+test-property:
+	pytest -m property
+
+lint:
+	ruff check .
+	black --check .
+
+format:
+	black .
+	ruff check --fix .
+
+type-check:
+	mypy api workers models services --ignore-missing-imports
+
+dev:
+	docker-compose up -d
+	@echo "Development environment started!"
+	@echo "Run 'uvicorn api.main:app --reload' to start the API server"
+
+dev-pgbouncer:
+	cd config && docker-compose -f docker-compose.pgbouncer.yml up -d
+	@echo "Development environment with PgBouncer started!"
+	@echo "PgBouncer is running on port 6432"
+	@echo "Update DATABASE_URL to use port 6432 to connect through PgBouncer"
+	@echo "Run 'uvicorn api.main:app --reload' to start the API server"
+
+dev-replica:
+	cd config && docker-compose -f docker-compose.pgbouncer.yml --profile with-replica up -d
+	@echo "Development environment with read replica started!"
+	@echo "Primary DB: localhost:5432"
+	@echo "Replica DB: localhost:5433"
+	@echo "PgBouncer: localhost:6432"
+	@echo "Set DATABASE_READ_REPLICA_URL in .env to use read replica"
+	@echo "Run 'uvicorn api.main:app --reload' to start the API server"
+
+db-pool-stats:
+	@python -c "from models.database import get_pool_stats; import json; print(json.dumps(get_pool_stats(), indent=2))"
+
+pgbouncer-auth:
+	python scripts/generate-pgbouncer-auth.py
+	@echo "PgBouncer authentication file generated!"
+
+clean:
+	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+	find . -type f -name "*.pyc" -delete
+	find . -type f -name "*.pyo" -delete
+	find . -type d -name "*.egg-info" -exec rm -rf {} + 2>/dev/null || true
+	find . -type d -name ".pytest_cache" -exec rm -rf {} + 2>/dev/null || true
+	rm -rf htmlcov/
+	rm -rf .coverage
+	rm -rf coverage.xml
+	@echo "Cleaned up generated files!"

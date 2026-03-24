@@ -1,0 +1,31 @@
+"""OAuth token model for storing encrypted Google Drive tokens."""
+
+from datetime import datetime
+from uuid import uuid4
+
+from sqlalchemy import Column, String, DateTime, LargeBinary, ForeignKey
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import relationship
+
+from models.database import Base
+
+
+class OAuthToken(Base):
+    """OAuth token model for storing encrypted access and refresh tokens."""
+
+    __tablename__ = "oauth_tokens"
+
+    token_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.user_id"), nullable=False, index=True)
+    provider = Column(String(50), nullable=False)  # e.g., "google_drive"
+    encrypted_access_token = Column(LargeBinary, nullable=False)
+    encrypted_refresh_token = Column(LargeBinary, nullable=True)
+    expires_at = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    # Relationships
+    user = relationship("User", back_populates="oauth_tokens")
+
+    def __repr__(self):
+        return f"<OAuthToken(token_id={self.token_id}, user_id={self.user_id}, provider={self.provider})>"

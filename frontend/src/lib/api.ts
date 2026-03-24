@@ -1,0 +1,208 @@
+import axios, { type AxiosInstance } from 'axios';
+import type {
+  Document,
+  UploadResponse,
+  QueryRequest,
+  QueryResponse,
+  Flashcard,
+  ReviewRequest,
+  ReviewResponse,
+  DriveFileList,
+  ChatSession,
+  ChatSessionDetail,
+  ChatMessage,
+  UserPreferences,
+} from '../types';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+
+// Convert snake_case keys to camelCase recursively
+function toCamelCase(s: string): string {
+  return s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
+}
+function transformKeys(val: unknown): unknown {
+  if (Array.isArray(val)) return val.map(transformKeys);
+  if (val !== null && typeof val === 'object') {
+    return Object.fromEntries(
+      Object.entries(val as Record<string, unknown>).map(([k, v]) => [
+        toCamelCase(k),
+        transformKeys(v),
+      ])
+    );
+  }
+  return val;
+}
+
+class ApiClient {
+  private client: AxiosInstance;
+  private tokenGetter: (() => Promise<string | null>) | null = null;
+
+  constructor() {
+    this.client = axios.create({
+      baseURL: API_BASE_URL,
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+    // Attach Clerk JWT before every request
+    this.client.interceptors.request.use(async (config) => {
+      if (this.tokenGetter) {
+        const token = await this.tokenGetter();
+        if (token) config.headers.Authorization = `Bearer ${token}`;
+      }
+      return config;
+    });
+
+    // Convert snake_case response keys to camelCase
+    this.client.interceptors.response.use((response) => {
+      response.data = transformKeys(response.data);
+      return response;
+    });
+  }
+
+  /** Called once from AuthContext after Clerk loads. */
+  setTokenGetter(fn: () => Promise<string | null>) {
+    this.tokenGetter = fn;
+  }
+
+  // Document endpoints
+  async uploadDocument(file: File, title: string): Promise<UploadResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('title', title);
+    const response = await this.client.post('/documents/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  }
+
+  async getDocuments(page = 1, pageSize = 20, search?: string): Promise<{ documents: Document[]; total: number }> {
+    const response = await this.client.get('/documents', { params: { page, page_size: pageSize, ...(search ? { search } : {}) } });
+    return response.data;
+  }
+
+  async getDocumentStatus(documentId: string): Promise<Document> {
+    const response = await this.client.get(`/documents/${documentId}/status`);
+    return response.data;
+  }
+
+  async deleteDocument(documentId: string): Promise<void> {
+    await this.client.delete(`/documents/${documentId}`);
+  }
+
+  async reprocessDocument(documentId: string): Promise<{ message: string }> {
+    const response = await this.client.post(`/documents/${documentId}/reprocess`);
+    return response.data;
+  }
+
+  async getDocumentChunks(documentId: string): Promise<{
+    documentId: string;
+    documentTitle: string;
+    chunks: { chunkId: string; content: string; chunkIndex: number }[];
+  }> {
+    const response = await this.client.get(`/documents/${documentId}/chunks`);
+    return response.data;
+  }
+
+  // Study endpoints
+  async query(data: QueryRequest): Promise<QueryResponse> {
+    const response = await this.client.post('/study/query', data);
+    return response.data;
+  }
+
+  // Flashcard endpoints — all live under /study prefix
+  async getDueFlashcards(limit = 20): Promise<Flashcard[]> {
+    const response = await this.client.get('/study/flashcards/due', { params: { limit } });
+    // Backend returns { cards: [...], total: N }
+    return response.data.cards ?? response.data;
+  }
+
+  async reviewFlashcard(cardId: string, data: ReviewRequest): Promise<ReviewResponse> {
+    const response = await this.client.post('/study/flashcards/review', {
+      card_id: cardId,
+      quality_rating: data.quality,
+      response_time: data.responseTime,
+    });
+    return response.data;
+  }
+
+  async createFlashcard(question: string, answer: string, sourceChunkId?: string): Promise<Flashcard> {
+    const response = await this.client.post('/study/flashcards/create', {
+      question,
+      answer,
+      source_chunk_id: sourceChunkId,
+    });
+    return response.data;
+  }
+
+  // Google Drive endpoints
+  async getGoogleDriveAuthUrl(): Promise<{ authorizationUrl: string }> {
+    const response = await this.client.get('/integrations/google-drive/auth');
+    return response.data;
+  }
+
+  async listGoogleDriveFiles(folderId?: string): Promise<DriveFileList> {
+    const response = await this.client.get('/integrations/google-drive/files', { params: { folderId } });
+    return response.data;
+  }
+
+  async importGoogleDriveFile(fileId: string): Promise<UploadResponse> {
+    const response = await this.client.post('/integrations/google-drive/import', { fileId });
+    return response.data;
+  }
+
+  // Chat endpoints
+  async createChatSession(data: { tutoringMode?: string; documentId?: string; title?: string }): Promise<ChatSession> {
+    const response = await this.client.post('/study/chat/sessions', {
+      tutoring_mode: data.tutoringMode,
+      document_id: data.documentId,
+      title: data.title,
+    });
+    return response.data;
+  }
+
+  async listChatSessions(): Promise<ChatSession[]> {
+    const response = await this.client.get('/study/chat/sessions');
+    return response.data;
+  }
+
+  async getChatSession(sessionId: string): Promise<ChatSessionDetail> {
+    const response = await this.client.get(`/study/chat/sessions/${sessionId}`);
+    return response.data;
+  }
+
+  async sendChatMessage(sessionId: string, content: string): Promise<ChatMessage> {
+    const response = await this.client.post(`/study/chat/sessions/${sessionId}/messages`, { content });
+    return response.data;
+  }
+
+  async deleteChatSession(sessionId: string): Promise<void> {
+    await this.client.delete(`/study/chat/sessions/${sessionId}`);
+  }
+
+  // User preferences endpoints
+  async getPreferences(): Promise<UserPreferences> {
+    const response = await this.client.get('/user/preferences');
+    return response.data;
+  }
+
+  async updatePreferences(data: Partial<UserPreferences>): Promise<UserPreferences> {
+    const response = await this.client.patch('/user/preferences', {
+      daily_flashcards_goal: data.dailyFlashcardsGoal,
+      daily_study_minutes_goal: data.dailyStudyMinutesGoal,
+      daily_documents_goal: data.dailyDocumentsGoal,
+      notifications_enabled: data.notificationsEnabled,
+    });
+    return response.data;
+  }
+
+  async createCheckoutSession(tier: string): Promise<{ checkoutUrl: string }> {
+    const response = await this.client.post('/billing/checkout', {
+      tier,
+      success_url: window.location.origin + '/settings?upgraded=true',
+      cancel_url: window.location.origin + '/settings',
+    });
+    return response.data;
+  }
+}
+
+export const api = new ApiClient();

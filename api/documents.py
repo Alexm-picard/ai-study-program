@@ -1,5 +1,6 @@
 """Document upload and management endpoints."""
 
+import hashlib
 from datetime import datetime, timedelta
 from typing import List, Optional
 from uuid import UUID, uuid4

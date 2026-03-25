@@ -217,13 +217,13 @@ def test_upload_document_with_unsupported_extension_returns_400(client):
     assert response.status_code == 400
 
 
-def test_upload_document_image_returns_422_unsupported(client):
-    """PNG files are recognised but not yet supported — should return 422."""
+def test_upload_document_image_returns_202(client):
+    """PNG files are now supported via OCR — should return 202."""
     response = client.post(
         "/documents/upload",
         files={"file": ("photo.png", io.BytesIO(b"\x89PNG\r\n"), "image/png")},
     )
-    assert response.status_code == 422
+    assert response.status_code == 202
 
 
 def test_upload_document_exceeds_storage_quota_returns_413(client, test_user, db_session):

@@ -627,15 +627,15 @@ def test_list_drive_files_re_raises_http_exception_from_inner_block(client, db_s
 
 
 def test_import_returns_failure_for_unsupported_file_type(client, db_session, test_user):
-    """Import returns success=False when the file type is not supported."""
+    """Import returns success=False when the file type is not supported (e.g. .zip)."""
     mock_creds = MagicMock()
     mock_creds.expired = False
 
     mock_service = MagicMock()
     mock_service.files.return_value.get.return_value.execute.return_value = {
         "id": "validfileid123",
-        "name": "audio.mp3",
-        "mimeType": "audio/mpeg",
+        "name": "archive.zip",
+        "mimeType": "application/zip",
         "size": "100",
     }
 

@@ -1,8 +1,9 @@
 # FIX: Added requests — used by services/llm_service.py and workers/embeddings.py
 # but was not listed as an explicit dependency (only available transitively).
 requests>=2.31.0
-fastapi>=0.115.0
-uvicorn[standard]>=0.27.0
+fastapi>=0.115.0,<0.120.0
+uvicorn[standard]>=0.27.0,<0.35.0
+starlette>=0.40.0,<1.0.0
 sqlalchemy>=2.0.25
 psycopg2-binary>=2.9.9
 alembic>=1.13.1

@@ -1,6 +1,8 @@
 """Application configuration."""
 
-from pydantic import Field, model_validator
+import json
+
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _DEFAULT_SECRET_KEY = "change-this-in-production"
@@ -103,10 +105,20 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = 100
     upload_rate_limit_per_hour: int = 10
 
-    # CORS — comma-separated list of allowed origins.
-    # Defaults cover local Vite dev server; override in production via env var.
-    # Example: ALLOWED_ORIGINS="https://app.example.com,https://www.example.com"
+    # CORS — accepts a comma-separated string or a JSON array string.
+    # Example (comma-separated): ALLOWED_ORIGINS="https://app.example.com,https://www.example.com"
+    # Example (JSON array):      ALLOWED_ORIGINS='["https://app.example.com"]'
     allowed_origins: list[str] = Field(default=["http://localhost:5173", "http://localhost:3000"])
+
+    @field_validator("allowed_origins", mode="before")
+    @classmethod
+    def parse_allowed_origins(cls, v: object) -> list[str]:
+        if isinstance(v, str):
+            v = v.strip()
+            if v.startswith("["):
+                return json.loads(v)
+            return [o.strip() for o in v.split(",") if o.strip()]
+        return v  # type: ignore[return-value]
 
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":

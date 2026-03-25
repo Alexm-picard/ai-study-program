@@ -105,10 +105,7 @@ class TextExtractor:
 
     def _extract_image_ocr(self, path: str) -> str:
         """
-        Extract text from an image using pytesseract (Tesseract OCR).
-
-        Requires the `tesseract-ocr` system package to be installed
-        (e.g. `apt-get install -y tesseract-ocr` on Render/Ubuntu).
+        Extract text from an image using RapidOCR (pure pip, no system deps).
 
         Args:
             path: Supabase Storage path
@@ -117,15 +114,20 @@ class TextExtractor:
             OCR-extracted text
         """
         try:
-            import pytesseract
+            import numpy as np
             from PIL import Image
+            from rapidocr_onnxruntime import RapidOCR
 
             file_bytes = self.storage_client.download(path)
             if not file_bytes:
                 raise TextExtractionError("Downloaded image is empty")
             image = Image.open(io.BytesIO(file_bytes)).convert("RGB")
-            text = pytesseract.image_to_string(image, lang="eng")
-            return text.strip()
+            img_array = np.array(image)
+            engine = RapidOCR()
+            result, _ = engine(img_array)
+            if not result:
+                return ""
+            return "\n".join([item[1] for item in result])
         except TextExtractionError:
             raise
         except Exception as e:

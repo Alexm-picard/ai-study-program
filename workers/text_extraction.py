@@ -6,10 +6,16 @@ PDF, images (via OCR), audio (via speech-to-text), plain text, and DOCX.
 """
 
 import io
+import logging
+
 from docx import Document as DocxDocument
 import pypdf
+
+from api.config import settings
 from models.document import FileType
 from services.storage_client import get_storage_client
+
+logger = logging.getLogger(__name__)
 
 
 class TextExtractionError(Exception):
@@ -50,9 +56,7 @@ class TextExtractor:
         if file_type == FileType.PDF:
             extracted_text = self._extract_pdf(path)
         elif file_type == FileType.IMAGE:
-            raise TextExtractionError(
-                "Image OCR is not yet implemented. Please upload PDF or text files."
-            )
+            extracted_text = self._extract_image_ocr(path)
         elif file_type == FileType.AUDIO:
             extracted_text = self._extract_with_transcribe(path)
         elif file_type == FileType.TEXT:
@@ -99,33 +103,81 @@ class TextExtractor:
         except Exception as e:
             raise TextExtractionError(f"PDF extraction failed: {e}") from e
 
-    def _extract_with_transcribe(self, path: str, timeout: int = 300) -> str:
+    def _extract_image_ocr(self, path: str) -> str:
         """
-        Extract text from audio file.
+        Extract text from an image using pytesseract (Tesseract OCR).
 
-        Downloads from Supabase Storage. AWS Transcribe is replaced in this
-        migration; integrate Whisper or another STT service as needed.
+        Requires the `tesseract-ocr` system package to be installed
+        (e.g. `apt-get install -y tesseract-ocr` on Render/Ubuntu).
 
         Args:
             path: Supabase Storage path
-            timeout: Unused placeholder for API compatibility
+
+        Returns:
+            OCR-extracted text
+        """
+        try:
+            import pytesseract
+            from PIL import Image
+
+            file_bytes = self.storage_client.download(path)
+            if not file_bytes:
+                raise TextExtractionError("Downloaded image is empty")
+            image = Image.open(io.BytesIO(file_bytes)).convert("RGB")
+            text = pytesseract.image_to_string(image, lang="eng")
+            return text.strip()
+        except TextExtractionError:
+            raise
+        except Exception as e:
+            raise TextExtractionError(f"Image OCR failed: {e}") from e
+
+    def _extract_with_transcribe(self, path: str, timeout: int = 300) -> str:
+        """
+        Transcribe audio using Cloudflare Workers AI (@cf/openai/whisper).
+
+        Sends raw audio bytes as application/octet-stream to the Whisper
+        endpoint. Synchronous httpx call — safe here because this method
+        runs in a background thread (BackgroundTasks), not the async loop.
+
+        Args:
+            path: Supabase Storage path
+            timeout: Request timeout in seconds (default 300)
 
         Returns:
             Transcribed text
         """
         try:
+            import httpx
+
             file_bytes = self.storage_client.download(path)
             if not file_bytes:
                 raise TextExtractionError("Downloaded audio file is empty")
-            # TODO: integrate Whisper or another STT service
-            raise TextExtractionError(
-                "Speech-to-text extraction not yet implemented for new stack. "
-                "Integrate OpenAI Whisper or Cloudflare Workers AI."
+
+            if not settings.cloudflare_account_id or not settings.cloudflare_api_token:
+                raise TextExtractionError(
+                    "Cloudflare credentials not configured. "
+                    "Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN."
+                )
+
+            endpoint = (
+                f"https://api.cloudflare.com/client/v4/accounts/"
+                f"{settings.cloudflare_account_id}/ai/run/@cf/openai/whisper"
             )
+            headers = {
+                "Authorization": f"Bearer {settings.cloudflare_api_token}",
+                "Content-Type": "application/octet-stream",
+            }
+            response = httpx.post(endpoint, content=file_bytes, headers=headers, timeout=timeout)
+            response.raise_for_status()
+            result = response.json()
+            text = result.get("result", {}).get("text", "")
+            if not text:
+                raise TextExtractionError("Cloudflare Whisper returned empty transcript")
+            return text.strip()
         except TextExtractionError:
             raise
         except Exception as e:
-            raise TextExtractionError(f"Audio extraction failed: {e}") from e
+            raise TextExtractionError(f"Audio transcription failed: {e}") from e
 
     def _extract_text_file(self, path: str) -> str:
         """

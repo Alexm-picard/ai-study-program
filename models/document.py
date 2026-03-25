@@ -62,6 +62,9 @@ class Document(Base):
     error_message = Column(Text, nullable=True)
     deleted_at = Column(DateTime, nullable=True, index=True)  # Soft delete timestamp
     permanent_delete_at = Column(DateTime, nullable=True)  # When to permanently delete
+    file_hash = Column(
+        String(64), nullable=True, index=True
+    )  # SHA-256 hex digest for duplicate detection
 
     # Relationships
     user = relationship("User", back_populates="documents")

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../lib/api';
 import type { Document, Flashcard, ChatSession } from '../types/index';
+import { SupportModal } from './SupportModal';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -68,8 +69,8 @@ function NotificationPanel({ onClose }: { onClose: () => void }) {
   const hasItems = dueCards.length > 0 || processing.length > 0;
 
   return (
-    <div className="absolute right-0 top-12 w-80 bg-white rounded-2xl shadow-2xl border border-slate-100 z-50 overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-100 flex justify-between items-center">
+    <div className="absolute right-0 top-12 w-80 bg-white dark:bg-surface-container rounded-2xl shadow-2xl border border-slate-100 dark:border-surface-container-high z-50 overflow-hidden">
+      <div className="px-4 py-3 border-b border-slate-100 dark:border-surface-container-high flex justify-between items-center">
         <h3 className="font-semibold text-sm text-on-surface">Notifications</h3>
         {hasItems && (
           <span className="text-xs text-slate-400 font-inter">
@@ -140,8 +141,8 @@ function StudyStatsPanel({ onClose }: { onClose: () => void }) {
   const streak = useMemo(() => computeStreak(sessions), [sessions]);
 
   return (
-    <div className="absolute right-0 top-12 w-72 bg-white rounded-2xl shadow-2xl border border-slate-100 z-50">
-      <div className="p-5 border-b border-slate-100">
+    <div className="absolute right-0 top-12 w-72 bg-white dark:bg-surface-container rounded-2xl shadow-2xl border border-slate-100 dark:border-surface-container-high z-50">
+      <div className="p-5 border-b border-slate-100 dark:border-surface-container-high">
         <div className="flex items-center gap-3 mb-3">
           <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0">
             <span className="material-symbols-outlined text-amber-500 text-[22px]">local_fire_department</span>
@@ -198,10 +199,14 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
   const [showNotifications, setShowNotifications] = useState(false);
   const [showStats, setShowStats] = useState(false);
+  const [showAvatarMenu, setShowAvatarMenu] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [showSupport, setShowSupport] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   const notifRef = useRef<HTMLDivElement>(null);
   const statsRef = useRef<HTMLDivElement>(null);
+  const avatarRef = useRef<HTMLDivElement>(null);
 
   const handleLogout = async () => {
     await logout();
@@ -228,6 +233,9 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       if (statsRef.current && !statsRef.current.contains(e.target as Node)) {
         setShowStats(false);
       }
+      if (avatarRef.current && !avatarRef.current.contains(e.target as Node)) {
+        setShowAvatarMenu(false);
+      }
     }
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
@@ -246,7 +254,16 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     <div className="min-h-screen bg-surface text-on-surface font-manrope">
 
       {/* ── Sidebar ── */}
-      <nav className="fixed left-0 top-0 h-screen w-64 flex flex-col py-8 px-4 bg-slate-50 z-50">
+      {/* Backdrop for mobile sidebar */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/40 z-40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <nav className={`fixed left-0 top-0 h-screen w-64 flex flex-col py-8 px-4 bg-slate-50 dark:bg-surface-container-low z-50 transition-transform duration-200 lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
 
         {/* Brand */}
         <div className="mb-10 px-2">
@@ -266,10 +283,11 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               <Link
                 key={label}
                 to={to}
+                onClick={() => setSidebarOpen(false)}
                 className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-all duration-200 text-sm active:scale-95 ${
                   active
-                    ? 'text-primary font-bold border-r-4 border-primary bg-slate-200'
-                    : 'text-slate-500 font-medium hover:text-primary hover:bg-slate-100'
+                    ? 'text-primary font-bold border-r-4 border-primary bg-slate-200 dark:bg-surface-container-high'
+                    : 'text-slate-500 dark:text-slate-400 font-medium hover:text-primary hover:bg-slate-100 dark:hover:bg-surface-container'
                 }`}
               >
                 <span className="material-symbols-outlined text-[20px]">{icon}</span>
@@ -280,7 +298,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         </div>
 
         {/* Bottom */}
-        <div className="mt-auto border-t border-slate-200 pt-6 space-y-2">
+        <div className="mt-auto border-t border-slate-200 dark:border-surface-container-high pt-6 space-y-2">
           {!isPro && (
             <button
               onClick={handleUpgrade}
@@ -291,26 +309,36 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
           )}
           <button
             onClick={handleLogout}
-            className="flex items-center space-x-3 px-4 py-3 rounded-lg w-full text-slate-500 font-medium hover:text-primary hover:bg-slate-100 transition-all text-sm"
+            className="flex items-center space-x-3 px-4 py-3 rounded-lg w-full text-slate-500 dark:text-slate-400 font-medium hover:text-primary hover:bg-slate-100 dark:hover:bg-surface-container transition-all text-sm"
           >
             <span className="material-symbols-outlined text-[20px]">logout</span>
             <span>Sign Out</span>
           </button>
-          <a
-            href="mailto:support@kirostudy.com"
-            className="flex items-center space-x-3 px-4 py-3 rounded-lg text-slate-500 font-medium hover:text-primary hover:bg-slate-100 transition-all text-sm"
+          <button
+            onClick={() => setShowSupport(true)}
+            className="flex items-center space-x-3 px-4 py-3 rounded-lg w-full text-slate-500 dark:text-slate-400 font-medium hover:text-primary hover:bg-slate-100 dark:hover:bg-surface-container transition-all text-sm"
           >
             <span className="material-symbols-outlined text-[20px]">help</span>
             <span>Support</span>
-          </a>
+          </button>
         </div>
       </nav>
 
       {/* ── Top Header ── */}
       <header
-        className="fixed top-0 right-0 z-40 flex justify-between items-center px-10 py-4 bg-white/80 backdrop-blur-xl shadow-sm"
-        style={{ left: '16rem', width: 'calc(100% - 16rem)' }}
+        className="fixed top-0 left-0 right-0 lg:left-64 z-40 flex justify-between items-center px-4 lg:px-10 py-4 bg-white/80 dark:bg-surface-container/90 backdrop-blur-xl shadow-sm"
       >
+        {/* Hamburger — mobile only */}
+        <button
+          className="lg:hidden p-2 text-slate-500 hover:text-primary rounded-lg mr-2 flex-shrink-0"
+          onClick={() => setSidebarOpen(p => !p)}
+          aria-label="Toggle navigation"
+        >
+          <span className="material-symbols-outlined text-[24px]">
+            {sidebarOpen ? 'close' : 'menu'}
+          </span>
+        </button>
+
         {/* Search — reduced width so mode links don't crowd it */}
         <div className="flex items-center flex-1 max-w-xs">
           <div className="relative w-full">
@@ -321,7 +349,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               id="library-search"
               name="library-search"
               className="block w-full pl-10 pr-3 py-2 border-0 bg-surface-container-low rounded-lg focus:ring-1 focus:ring-primary/20 text-sm font-inter transition-all placeholder:text-slate-400 outline-none"
-              placeholder="Search library… (Enter)"
+              placeholder="Search Library..."
               type="search"
               autoComplete="off"
               value={searchQuery}
@@ -387,17 +415,52 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               New Upload
             </Link>
 
-            {/* Avatar */}
-            <div className="w-9 h-9 rounded-full overflow-hidden bg-surface-container border-2 border-white shadow-sm flex-shrink-0">
-              {user?.imageUrl ? (
-                <img
-                  src={user.imageUrl}
-                  alt={user.firstName ?? 'User'}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full bg-primary flex items-center justify-center text-on-primary text-sm font-bold">
-                  {user?.firstName?.[0] ?? 'U'}
+            {/* Avatar + dropdown */}
+            <div ref={avatarRef} className="relative">
+              <button
+                onClick={() => setShowAvatarMenu(p => !p)}
+                className="w-9 h-9 rounded-full overflow-hidden bg-surface-container border-2 border-white shadow-sm flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-primary/40"
+                aria-label="User menu"
+                aria-expanded={showAvatarMenu}
+              >
+                {user?.imageUrl ? (
+                  <img
+                    src={user.imageUrl}
+                    alt={user.firstName ?? 'User'}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-primary flex items-center justify-center text-on-primary text-sm font-bold">
+                    {user?.firstName?.[0] ?? 'U'}
+                  </div>
+                )}
+              </button>
+              {showAvatarMenu && (
+                <div className="absolute right-0 top-11 w-48 bg-white dark:bg-surface-container rounded-xl shadow-2xl border border-slate-100 dark:border-surface-container-high py-1 z-50">
+                  <div className="px-4 py-2 border-b border-slate-100 dark:border-surface-container-high">
+                    <p className="text-xs font-semibold text-on-surface truncate">
+                      {user?.firstName} {user?.lastName}
+                    </p>
+                    <p className="text-xs text-slate-400 font-inter truncate">
+                      {user?.primaryEmailAddress?.emailAddress}
+                    </p>
+                  </div>
+                  <Link
+                    to="/account"
+                    onClick={() => setShowAvatarMenu(false)}
+                    className="flex items-center gap-2 px-4 py-2 text-sm text-on-surface hover:bg-slate-50 dark:hover:bg-surface-container-high transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">person</span>
+                    Account
+                  </Link>
+                  <Link
+                    to="/settings"
+                    onClick={() => setShowAvatarMenu(false)}
+                    className="flex items-center gap-2 px-4 py-2 text-sm text-on-surface hover:bg-slate-50 dark:hover:bg-surface-container-high transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">settings</span>
+                    Settings
+                  </Link>
                 </div>
               )}
             </div>
@@ -406,12 +469,11 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       </header>
 
       {/* ── Main Content ── */}
-      <main
-        className="pt-24 pb-12 px-10 bg-surface min-h-screen"
-        style={{ marginLeft: '16rem' }}
-      >
+      <main className="pt-24 pb-12 px-4 lg:px-10 bg-surface min-h-screen lg:ml-64">
         {children}
       </main>
+
+      {showSupport && <SupportModal onClose={() => setShowSupport(false)} />}
 
       {/* ── Study Mode FAB — hidden on /study ── */}
       {!location.pathname.startsWith('/study') && (

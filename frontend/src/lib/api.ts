@@ -94,6 +94,11 @@ class ApiClient {
     return response.data;
   }
 
+  async getDocumentDownloadUrl(documentId: string): Promise<{ signedUrl: string; fileType: string }> {
+    const response = await this.client.get(`/documents/${documentId}/download-url`);
+    return response.data;
+  }
+
   async getDocumentChunks(documentId: string): Promise<{
     documentId: string;
     documentTitle: string;
@@ -192,6 +197,15 @@ class ApiClient {
       daily_documents_goal: data.dailyDocumentsGoal,
       notifications_enabled: data.notificationsEnabled,
     });
+    return response.data;
+  }
+
+  async createSupportTicket(title: string, description: string): Promise<{
+    issueNumber: number;
+    issueUrl: string;
+    message: string;
+  }> {
+    const response = await this.client.post('/support/ticket', { title, description });
     return response.data;
   }
 

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Layout } from '../components/Layout';
 import { api } from '../lib/api';
 import type { UserPreferences } from '../types/index';
+import { useTheme } from '../contexts/ThemeContext';
 
 export const Settings = () => {
   const [prefs, setPrefs] = useState<UserPreferences | null>(null);
@@ -42,6 +43,8 @@ export const Settings = () => {
     }
   };
 
+  const { theme, toggleTheme } = useTheme();
+
   // Suppress unused prefs warning — used to populate initial slider values
   void prefs;
 
@@ -53,6 +56,39 @@ export const Settings = () => {
           <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Preferences</p>
           <h2 className="font-newsreader text-4xl font-bold text-on-surface">Settings</h2>
         </header>
+
+        {/* Appearance */}
+        <section className="bg-surface-container-low rounded-xl p-8 mb-6">
+          <h3 className="font-newsreader text-xl font-semibold mb-1">Appearance</h3>
+          <p className="text-sm text-slate-500 dark:text-slate-400 font-inter mb-6">
+            Choose between light and dark interface.
+          </p>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <span className="material-symbols-outlined text-[20px] text-on-surface-variant">
+                {theme === 'dark' ? 'dark_mode' : 'light_mode'}
+              </span>
+              <span className="text-sm font-semibold text-on-surface">
+                {theme === 'dark' ? 'Dark Mode' : 'Light Mode'}
+              </span>
+            </div>
+            <button
+              onClick={toggleTheme}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                theme === 'dark' ? 'bg-primary' : 'bg-slate-200'
+              }`}
+              role="switch"
+              aria-checked={theme === 'dark'}
+              aria-label="Toggle dark mode"
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                  theme === 'dark' ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+        </section>
 
         <section className="bg-surface-container-low rounded-xl p-8">
           <h3 className="font-newsreader text-xl font-semibold mb-1">Daily Study Goals</h3>

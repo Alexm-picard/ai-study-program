@@ -148,21 +148,9 @@ def get_file_size_limit(tier: SubscriptionTier) -> int:
         return 500 * 1024 * 1024  # 500MB
 
 
-# File types whose extraction pipeline is not yet implemented.
-# Accepting these and queuing them would waste storage and queue capacity,
-# then produce an unhelpful FAILED status in the worker.  Reject early with a
-# clear message so users know what to do instead.
-_UNSUPPORTED_FILE_TYPES = {FileType.IMAGE, FileType.AUDIO}
-_UNSUPPORTED_MESSAGES = {
-    FileType.IMAGE: (
-        "Image files (PNG, JPG) are not yet supported. "
-        "Convert to PDF or extract the text and upload as a .txt or .docx file."
-    ),
-    FileType.AUDIO: (
-        "Audio files (MP3, WAV) are not yet supported. "
-        "Transcribe the audio first and upload the transcript as a .txt or .docx file."
-    ),
-}
+# All registered file types are now supported.
+_UNSUPPORTED_FILE_TYPES: set = set()
+_UNSUPPORTED_MESSAGES: dict = {}
 
 
 def validate_file_type(filename: str, content_type: str) -> FileType:
@@ -241,6 +229,23 @@ async def upload_document(
     file_content = await file.read()
     file_size = len(file_content)
 
+    # Compute SHA-256 hash and reject exact duplicates for this user
+    file_hash = hashlib.sha256(file_content).hexdigest()
+    existing = (
+        db.query(Document)
+        .filter(
+            Document.user_id == current_user.user_id,
+            Document.file_hash == file_hash,
+            Document.deleted_at.is_(None),
+        )
+        .first()
+    )
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"A file with identical content already exists: '{existing.title}'",
+        )
+
     # Validate file size based on tier
     size_limit = get_file_size_limit(current_user.subscription_tier)
     if file_size > size_limit:
@@ -285,6 +290,7 @@ async def upload_document(
         file_type=file_type,
         s3_uri=storage_uri,
         file_size=file_size,
+        file_hash=file_hash,
         processing_status=ProcessingStatus.PENDING,
         chunking_strategy=_choose_chunking_strategy(file_type),
         created_at=datetime.utcnow(),
@@ -734,3 +740,38 @@ async def get_document_chunks(
             for c in chunks
         ],
     )
+
+
+@router.get("/{document_id}/download-url")
+async def get_document_download_url(
+    document_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """
+    Return a short-lived signed URL for private document access (e.g. image preview).
+
+    URL expires in 5 minutes. Only the owning user can request it.
+    """
+    doc = (
+        db.query(Document)
+        .filter(
+            Document.document_id == document_id,
+            Document.user_id == current_user.user_id,
+            Document.deleted_at.is_(None),
+        )
+        .first()
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    # s3_uri format: supabase://{bucket}/{userId}/{documentId}/{filename}
+    storage_path = doc.s3_uri.split("/", 3)[-1]
+    try:
+        storage_client = get_storage_client()
+        signed_url = storage_client.get_signed_url(storage_path, expires_in=300)
+    except Exception as exc:
+        logger.error("Failed to generate signed URL for document %s: %s", document_id, exc)
+        raise HTTPException(status_code=500, detail="Failed to generate download URL")
+
+    return {"signed_url": signed_url, "file_type": doc.file_type.value}

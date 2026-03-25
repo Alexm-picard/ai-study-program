@@ -57,6 +57,10 @@ google-auth-httplib2>=0.2.0
 google-api-python-client>=2.116.0
 cryptography>=42.0.0
 
+# OCR for IMAGE files (requires tesseract-ocr system package on Render)
+pytesseract>=0.3.10
+Pillow>=10.0.0
+
 # Security - Input sanitization
 bleach>=6.1.0
 

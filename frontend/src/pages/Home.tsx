@@ -98,9 +98,11 @@ function getStatusBadge(status: string) {
 }
 
 function timeAgo(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime();
+  const parsed = new Date(dateStr.endsWith('Z') ? dateStr : dateStr + 'Z');
+  const diff = Math.max(0, Date.now() - parsed.getTime());
   const minutes = Math.floor(diff / 60000);
-  if (minutes < 60) return `${minutes || 1} minute${minutes !== 1 ? 's' : ''} ago`;
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} minute${minutes !== 1 ? 's' : ''} ago`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} hour${hours !== 1 ? 's' : ''} ago`;
   const days = Math.floor(hours / 24);
@@ -344,7 +346,7 @@ export const Home = () => {
                           <span className="material-symbols-outlined text-[20px]">{icon}</span>
                         </div>
                         <div>
-                          <h4 className="text-sm font-semibold text-on-surface">{doc.title}</h4>
+                          <h4 className="text-sm font-semibold text-on-surface truncate max-w-[200px]" title={doc.title}>{doc.title}</h4>
                           <p className="text-xs text-on-surface-variant font-inter">
                             {timeAgo(doc.createdAt)}
                           </p>

@@ -30,12 +30,13 @@ function formatBytes(bytes: number): string {
 }
 
 function timeAgo(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime();
+  const parsed = new Date(dateStr.endsWith('Z') ? dateStr : dateStr + 'Z');
+  const diff = Math.max(0, Date.now() - parsed.getTime());
   const days = Math.floor(diff / 86400000);
   if (days === 0) return 'Today';
   if (days === 1) return 'Yesterday';
   if (days < 7) return `${days} days ago`;
-  return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 // ── File card ─────────────────────────────────────────────────────────────────
@@ -52,6 +53,7 @@ function FileCard({
   onRetry: (id: string) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const meta = FILE_META[doc.fileType] ?? FILE_META['TXT'];
   const status = STATUS_META[doc.processingStatus] ?? STATUS_META['PENDING'];
@@ -65,11 +67,28 @@ function FileCard({
     return () => document.removeEventListener('mousedown', onClick);
   }, []);
 
+  const handleThumbnailEnter = async () => {
+    if (doc.fileType !== 'IMAGE' || previewUrl) return;
+    try {
+      const { signedUrl } = await api.getDocumentDownloadUrl(doc.documentId);
+      setPreviewUrl(signedUrl);
+    } catch {
+      // preview is best-effort; fall back to icon
+    }
+  };
+
   return (
     <div className="group relative bg-white rounded-2xl border border-slate-100 hover:border-slate-200 hover:shadow-lg transition-all duration-200 overflow-hidden flex flex-col">
       {/* Thumbnail area */}
-      <div className={`${meta.bg} flex items-center justify-center h-28 flex-shrink-0 relative`}>
-        <span className={`material-symbols-outlined text-5xl ${meta.text}`}>{meta.icon}</span>
+      <div
+        className={`${meta.bg} flex items-center justify-center h-28 flex-shrink-0 relative overflow-hidden`}
+        onMouseEnter={handleThumbnailEnter}
+      >
+        {previewUrl ? (
+          <img src={previewUrl} alt={doc.title} className="w-full h-full object-cover" />
+        ) : (
+          <span className={`material-symbols-outlined text-5xl ${meta.text}`}>{meta.icon}</span>
+        )}
         {/* Status chip */}
         <span className={`absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-tight font-inter ${status.chip}`}>
           {isProcessing
@@ -85,7 +104,7 @@ function FileCard({
 
       {/* Info */}
       <div className="p-3 flex flex-col gap-1 flex-1 min-h-0">
-        <p className="text-sm font-semibold text-on-surface line-clamp-2 leading-snug">{doc.title}</p>
+        <p className="text-sm font-semibold text-on-surface truncate leading-snug" title={doc.title}>{doc.title}</p>
         {doc.errorMessage && (
           <p className="text-xs text-red-500 font-inter truncate">{doc.errorMessage}</p>
         )}

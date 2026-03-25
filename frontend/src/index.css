@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   /* Primary */
   --color-primary: #001944;
@@ -75,8 +77,55 @@
 
 body {
   font-family: "Manrope", sans-serif;
-  background-color: #f8f9fa;
-  color: #191c1d;
+  background-color: var(--color-background);
+  color: var(--color-on-surface);
+}
+
+/* ── Dark mode overrides ──────────────────────────────────────────────────── */
+.dark {
+  --color-primary: #b0c6ff;
+  --color-on-primary: #002c6e;
+  --color-primary-container: #00429c;
+  --color-on-primary-container: #d9e2ff;
+  --color-primary-fixed: #d9e2ff;
+  --color-primary-fixed-dim: #b0c6ff;
+  --color-on-primary-fixed: #001945;
+  --color-on-primary-fixed-variant: #00429c;
+  --color-inverse-primary: #001944;
+
+  --color-secondary: #bbc8d0;
+  --color-on-secondary: #253238;
+  --color-secondary-container: #3c494f;
+  --color-on-secondary-container: #d7e4ec;
+
+  --color-tertiary: #cdbdff;
+  --color-on-tertiary: #320085;
+  --color-tertiary-container: #4f00d0;
+  --color-on-tertiary-container: #e8deff;
+
+  --color-error: #ffb4ab;
+  --color-on-error: #690005;
+  --color-error-container: #93000a;
+  --color-on-error-container: #ffdad6;
+
+  --color-background: #111316;
+  --color-on-background: #e2e3e4;
+  --color-surface: #111316;
+  --color-on-surface: #e2e3e4;
+  --color-surface-variant: #44474e;
+  --color-on-surface-variant: #c4c6cf;
+  --color-inverse-surface: #e2e3e4;
+  --color-inverse-on-surface: #2e3132;
+  --color-surface-bright: #37393e;
+  --color-surface-dim: #111316;
+  --color-surface-container-lowest: #0c0e12;
+  --color-surface-container-low: #191c1f;
+  --color-surface-container: #1d2024;
+  --color-surface-container-high: #272a2e;
+  --color-surface-container-highest: #323539;
+
+  --color-outline: #8e9099;
+  --color-outline-variant: #44474e;
 }
 
 .material-symbols-outlined {

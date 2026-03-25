@@ -18,16 +18,22 @@ const MODE_COLORS: Record<string, string> = {
   flashcard_generation: 'bg-amber-50 text-amber-700',
 };
 
+function parseUTC(dateStr: string): Date {
+  return new Date(dateStr.endsWith('Z') ? dateStr : dateStr + 'Z');
+}
+
 function timeAgo(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime();
+  const parsed = parseUTC(dateStr);
+  const diff = Math.max(0, Date.now() - parsed.getTime());
   const minutes = Math.floor(diff / 60000);
-  if (minutes < 60) return `${minutes || 1}m ago`;
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
   if (days === 1) return 'Yesterday';
   if (days < 7) return `${days} days ago`;
-  return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 function groupSessions(sessions: ChatSession[]): { label: string; sessions: ChatSession[] }[] {
@@ -37,7 +43,7 @@ function groupSessions(sessions: ChatSession[]): { label: string; sessions: Chat
 
   const buckets: Record<string, ChatSession[]> = {};
   for (const s of sessions) {
-    const d = new Date(s.createdAt);
+    const d = parseUTC(s.createdAt);
     const label =
       d.toDateString() === today ? 'Today'
       : d.toDateString() === yesterday ? 'Yesterday'

@@ -79,6 +79,10 @@ class Settings(BaseSettings):
         "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run"
     )
 
+    # GitHub (support tickets)
+    github_token: str = ""
+    github_repo: str = ""  # e.g. "username/repo-name"
+
     # Google OAuth
     google_client_id: str = ""
     google_client_secret: str = ""

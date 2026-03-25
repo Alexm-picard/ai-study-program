@@ -90,6 +90,9 @@ app.include_router(google_drive_router)
 app.include_router(user_router)
 app.include_router(internal_router)
 app.include_router(webhooks_router)
+from api.support import router as support_router  # noqa: E402
+
+app.include_router(support_router)
 
 
 @app.get("/")

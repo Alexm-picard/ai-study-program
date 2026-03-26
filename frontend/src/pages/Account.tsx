@@ -38,7 +38,7 @@ export const Account = () => {
           <div className="grid grid-cols-2 gap-4">
             <div className="bg-surface-container-highest rounded-lg px-4 py-3">
               <p className="text-[10px] uppercase tracking-widest text-slate-500 font-inter font-bold mb-0.5">Plan</p>
-              <p className="font-semibold text-on-surface">{isPro ? 'Pro' : 'Free'}</p>
+              <p className="font-semibold text-on-surface">Free</p>
             </div>
             <div className="bg-surface-container-highest rounded-lg px-4 py-3">
               <p className="text-[10px] uppercase tracking-widest text-slate-500 font-inter font-bold mb-0.5">Member Since</p>

@@ -15,8 +15,8 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.drop_index("ix_users_stripe_customer_id", table_name="users")
-    op.drop_column("users", "stripe_customer_id")
+    op.execute("DROP INDEX IF EXISTS ix_users_stripe_customer_id")
+    op.execute("ALTER TABLE users DROP COLUMN IF EXISTS stripe_customer_id")
 
 
 def downgrade() -> None:

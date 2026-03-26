@@ -34,7 +34,7 @@ class User(Base):
     # use this column. See migration k4l5m6n7o8p9_add_clerk_user_id_to_users.py.
     clerk_user_id = Column(String(255), nullable=True, unique=True, index=True)
     email = Column(String(255), unique=True, nullable=False, index=True)
-    stripe_customer_id = Column(String(255), nullable=True, unique=True, index=True)
+    paypal_subscription_id = Column(String(255), nullable=True, unique=True, index=True)
     subscription_tier = Column(
         Enum(SubscriptionTier), nullable=False, default=SubscriptionTier.FREE
     )

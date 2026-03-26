@@ -10,8 +10,8 @@ export const Account = () => {
   const handleUpgrade = async () => {
     setUpgrading(true);
     try {
-      const { checkoutUrl } = await api.createCheckoutSession('PREMIUM');
-      window.location.href = checkoutUrl;
+      const { approvalUrl } = await api.createPaypalSubscription('PREMIUM');
+      window.location.href = approvalUrl;
     } finally {
       setUpgrading(false);
     }

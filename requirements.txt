@@ -37,8 +37,7 @@ qstash>=2.0.0
 # Redis (Upstash / semantic cache)
 redis>=5.0.1
 
-# Stripe Payments
-stripe>=8.5.0
+# PayPal Payments (uses httpx — no extra SDK needed)
 
 # Resend Email
 resend>=0.7.2

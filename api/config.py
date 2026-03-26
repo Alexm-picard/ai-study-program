@@ -56,12 +56,16 @@ class Settings(BaseSettings):
     # The Upstash dashboard shows the full path URL; strip it to avoid doubling.
     qstash_url: str = "https://qstash.upstash.io"
 
-    # Stripe Payments
-    stripe_secret_key: str = ""
-    stripe_publishable_key: str = ""
-    stripe_webhook_secret: str = ""
-    stripe_price_id_premium: str = ""
-    stripe_price_id_enterprise: str = ""
+    # PayPal Payments
+    paypal_client_id: str = ""
+    paypal_secret: str = ""
+    paypal_plan_id_premium: str = ""  # P-xxx recurring plan ID for Premium tier
+    paypal_plan_id_enterprise: str = ""  # P-xxx recurring plan ID for Enterprise tier
+    paypal_webhook_id: str = ""  # Webhook ID from PayPal dashboard
+    paypal_environment: str = "sandbox"  # "sandbox" or "live"
+
+    # Frontend URL (used for PayPal return/cancel redirects)
+    app_frontend_url: str = "https://study.alexpicard.info"
 
     # Resend Email
     resend_api_key: str = ""

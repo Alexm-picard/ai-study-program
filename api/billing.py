@@ -1,41 +1,45 @@
-"""PayPal billing endpoints for subscription management.
+"""Stripe billing endpoints for subscription management.
 
 # ---------------------------------------------------------------------------
-# MANUAL DASHBOARD SETUP
+# MANUAL DASHBOARD SETUP (Task 7.2)
 # ---------------------------------------------------------------------------
-# Before using these endpoints create the following in the PayPal dashboard
-# (https://developer.paypal.com) — use Sandbox for development.
+# Before using these endpoints you must create the following in the Stripe
+# dashboard (https://dashboard.stripe.com) — use Test Mode for development.
 #
-# Products & Plans
-# ----------------
-# 1. Create a Product in PayPal (Subscriptions → Products → Create product)
-# 2. Create a Plan for each tier under that product:
-#    - PREMIUM  plan → copy Plan ID (P-xxx) → PAYPAL_PLAN_ID_PREMIUM env var
-#    - ENTERPRISE plan → copy Plan ID (P-xxx) → PAYPAL_PLAN_ID_ENTERPRISE env var
+# Products & Prices
+# -----------------
+# 1. FREE tier   — no Stripe product needed (default tier, no charge)
+# 2. PREMIUM tier
+#    - Create a Product named "AI Study Platform Premium"
+#    - Add a recurring Price (e.g. $9.99/month)
+#    - Copy the Price ID (price_xxx) → set as STRIPE_PRICE_ID_PREMIUM in .env
+# 3. ENTERPRISE tier
+#    - Create a Product named "AI Study Platform Enterprise"
+#    - Add a recurring Price (e.g. $49.99/month)
+#    - Copy the Price ID (price_xxx) → set as STRIPE_PRICE_ID_ENTERPRISE in .env
 #
 # Webhook
 # -------
-# - Dashboard → My Apps → your app → Webhooks → Add webhook
-# - URL: https://<your-domain>/webhooks/paypal
-# - Events: BILLING.SUBSCRIPTION.ACTIVATED, BILLING.SUBSCRIPTION.CANCELLED,
-#           BILLING.SUBSCRIPTION.EXPIRED
-# - Copy the Webhook ID → PAYPAL_WEBHOOK_ID env var
+# - In Stripe Dashboard → Developers → Webhooks → Add endpoint
+# - Endpoint URL: https://<your-domain>/webhooks/stripe
+# - Events to listen for:
+#     checkout.session.completed
+#     customer.subscription.deleted
+# - Copy the Signing Secret (whsec_xxx) → set as STRIPE_WEBHOOK_SECRET in .env
 #
 # Required environment variables
 # --------------------------------
-# PAYPAL_CLIENT_ID          — from your PayPal app credentials
-# PAYPAL_SECRET             — from your PayPal app credentials
-# PAYPAL_PLAN_ID_PREMIUM    — P-xxx (recurring plan for Premium tier)
-# PAYPAL_PLAN_ID_ENTERPRISE — P-xxx (recurring plan for Enterprise tier)
-# PAYPAL_WEBHOOK_ID         — webhook ID from PayPal dashboard
-# PAYPAL_ENVIRONMENT        — "sandbox" (default) or "live"
+# STRIPE_SECRET_KEY        — sk_test_xxx  (Stripe secret API key)
+# STRIPE_PUBLISHABLE_KEY   — pk_test_xxx  (Stripe publishable key, frontend)
+# STRIPE_WEBHOOK_SECRET    — whsec_xxx    (Webhook signing secret)
+# STRIPE_PRICE_ID_PREMIUM  — price_xxx    (Premium tier recurring price ID)
+# STRIPE_PRICE_ID_ENTERPRISE — price_xxx  (Enterprise tier recurring price ID)
 # ---------------------------------------------------------------------------
 """
 
-import logging
 from typing import Literal
 
-import httpx
+import stripe
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -43,160 +47,127 @@ from sqlalchemy.orm import Session
 from api.auth import get_current_user
 from api.config import settings
 from models.database import get_db
-from models.user import User, SubscriptionTier
-
-logger = logging.getLogger(__name__)
+from models.user import User
 
 router = APIRouter(prefix="/billing", tags=["billing"])
 
-_TIER_PLAN_MAP = {
-    "PREMIUM": lambda: settings.paypal_plan_id_premium,
-    "ENTERPRISE": lambda: settings.paypal_plan_id_enterprise,
+# Configure Stripe with the secret key
+stripe.api_key = settings.stripe_secret_key
+
+# Map tier names to Stripe price IDs from config
+_TIER_PRICE_MAP: dict[str, str] = {
+    "PREMIUM": settings.stripe_price_id_premium,
+    "ENTERPRISE": settings.stripe_price_id_enterprise,
 }
 
 
-def _paypal_base_url() -> str:
-    if settings.paypal_environment == "live":
-        return "https://api-m.paypal.com"
-    return "https://api-m.sandbox.paypal.com"
+# ---------------------------------------------------------------------------
+# Request / Response models
+# ---------------------------------------------------------------------------
 
 
-async def _get_access_token() -> str:
-    """Exchange client credentials for a PayPal access token."""
-    async with httpx.AsyncClient(timeout=10) as client:
-        resp = await client.post(
-            f"{_paypal_base_url()}/v1/oauth2/token",
-            auth=(settings.paypal_client_id, settings.paypal_secret),
-            data={"grant_type": "client_credentials"},
-        )
-        resp.raise_for_status()
-        return resp.json()["access_token"]
-
-
-class SubscriptionRequest(BaseModel):
+class CheckoutRequest(BaseModel):
     tier: Literal["PREMIUM", "ENTERPRISE"]
+    success_url: str = "https://yourdomain.com/billing/success"
+    cancel_url: str = "https://yourdomain.com/billing/cancel"
 
 
-class SubscriptionResponse(BaseModel):
-    approval_url: str
-    subscription_id: str
+class CheckoutResponse(BaseModel):
+    checkout_url: str
 
 
-@router.post("/create-subscription", response_model=SubscriptionResponse)
-async def create_subscription(
-    body: SubscriptionRequest,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> SubscriptionResponse:
-    """
-    Create a PayPal subscription for the given tier.
+class PortalResponse(BaseModel):
+    portal_url: str
 
-    Returns an approval_url — redirect the user there so they can authorise
-    the subscription on PayPal. After approval PayPal fires a webhook that
-    upgrades the user's tier in the database.
-    """
-    if not settings.paypal_client_id or not settings.paypal_secret:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="PayPal is not configured.",
-        )
 
-    plan_id = _TIER_PLAN_MAP.get(body.tier, lambda: "")()
-    if not plan_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"No PayPal plan configured for tier '{body.tier}'.",
-        )
+# ---------------------------------------------------------------------------
+# Helper: get or create a Stripe customer for the authenticated user
+# ---------------------------------------------------------------------------
 
-    try:
-        token = await _get_access_token()
-    except Exception as exc:
-        logger.error("Failed to get PayPal access token: %s", exc)
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Could not connect to PayPal.",
-        )
 
-    return_base = settings.app_frontend_url or "https://study.alexpicard.info"
-    payload = {
-        "plan_id": plan_id,
-        "subscriber": {"email_address": current_user.email},
-        "application_context": {
-            "return_url": f"{return_base}/account?paypal_success=true",
-            "cancel_url": f"{return_base}/account?paypal_cancelled=true",
-            "user_action": "SUBSCRIBE_NOW",
-            "brand_name": "Kiro Study",
-        },
-        "custom_id": str(current_user.user_id),
-    }
+def _get_or_create_stripe_customer(user: User, db: Session) -> str:
+    """Return the user's Stripe customer ID, creating one if needed."""
+    if user.stripe_customer_id:
+        return user.stripe_customer_id
 
-    async with httpx.AsyncClient(timeout=15) as client:
-        try:
-            resp = await client.post(
-                f"{_paypal_base_url()}/v1/billing/subscriptions",
-                headers={"Authorization": f"Bearer {token}"},
-                json=payload,
-            )
-            resp.raise_for_status()
-        except httpx.HTTPStatusError as exc:
-            logger.error("PayPal create subscription error: %s — %s", exc, exc.response.text)
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Failed to create PayPal subscription.",
-            )
-
-    data = resp.json()
-    approval_url = next(
-        (link["href"] for link in data.get("links", []) if link["rel"] == "approve"),
-        None,
+    customer = stripe.Customer.create(
+        email=user.email,
+        metadata={"user_id": str(user.user_id)},
     )
-    if not approval_url:
-        logger.error("PayPal response missing approval link: %s", data)
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="PayPal did not return an approval URL.",
-        )
-
-    # Store the subscription ID so the webhook can look up the user
-    current_user.paypal_subscription_id = data["id"]
+    user.stripe_customer_id = customer.id
     db.commit()
+    return customer.id
 
-    return SubscriptionResponse(approval_url=approval_url, subscription_id=data["id"])
+
+# ---------------------------------------------------------------------------
+# Endpoints
+# ---------------------------------------------------------------------------
 
 
-@router.post("/cancel-subscription", status_code=status.HTTP_200_OK)
-async def cancel_subscription(
+@router.post("/checkout", response_model=CheckoutResponse)
+async def create_checkout_session(
+    body: CheckoutRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> dict:
-    """Cancel the current user's PayPal subscription and downgrade to FREE."""
-    if not current_user.paypal_subscription_id:
+) -> CheckoutResponse:
+    """
+    Create a Stripe Checkout session for upgrading to PREMIUM or ENTERPRISE.
+
+    Returns a one-time checkout URL that the frontend should redirect the user to.
+    After payment, Stripe fires a `checkout.session.completed` webhook which
+    updates the user's subscription_tier in the database.
+    """
+    price_id = _TIER_PRICE_MAP.get(body.tier)
+    if not price_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No active subscription found.",
+            detail=f"No Stripe price configured for tier '{body.tier}'. "
+            "Set STRIPE_PRICE_ID_PREMIUM / STRIPE_PRICE_ID_ENTERPRISE in .env.",
         )
+
+    customer_id = _get_or_create_stripe_customer(current_user, db)
 
     try:
-        token = await _get_access_token()
-        async with httpx.AsyncClient(timeout=15) as client:
-            resp = await client.post(
-                f"{_paypal_base_url()}/v1/billing/subscriptions"
-                f"/{current_user.paypal_subscription_id}/cancel",
-                headers={"Authorization": f"Bearer {token}"},
-                json={"reason": "User requested cancellation"},
-            )
-            # 204 = success; 422 = already cancelled — both are acceptable
-            if resp.status_code not in (204, 422):
-                resp.raise_for_status()
-    except Exception as exc:
-        logger.error("PayPal cancel subscription error: %s", exc)
+        session = stripe.checkout.Session.create(
+            customer=customer_id,
+            mode="subscription",
+            line_items=[{"price": price_id, "quantity": 1}],
+            success_url=body.success_url,
+            cancel_url=body.cancel_url,
+            metadata={"user_id": str(current_user.user_id), "tier": body.tier},
+        )
+    except stripe.StripeError as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Failed to cancel PayPal subscription.",
+            detail=f"Stripe error: {exc.user_message or str(exc)}",
         )
 
-    current_user.subscription_tier = SubscriptionTier.FREE
-    current_user.paypal_subscription_id = None
-    db.commit()
+    return CheckoutResponse(checkout_url=session.url)
 
-    return {"status": "cancelled"}
+
+@router.post("/portal", response_model=PortalResponse)
+async def create_customer_portal_session(
+    return_url: str = "https://yourdomain.com/billing",
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> PortalResponse:
+    """
+    Create a Stripe Customer Portal session so the user can manage their
+    subscription (upgrade, downgrade, cancel, update payment method).
+
+    Returns a portal URL that the frontend should redirect the user to.
+    """
+    customer_id = _get_or_create_stripe_customer(current_user, db)
+
+    try:
+        portal_session = stripe.billing_portal.Session.create(
+            customer=customer_id,
+            return_url=return_url,
+        )
+    except stripe.StripeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Stripe error: {exc.user_message or str(exc)}",
+        )
+
+    return PortalResponse(portal_url=portal_session.url)

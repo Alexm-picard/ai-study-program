@@ -209,8 +209,12 @@ class ApiClient {
     return response.data;
   }
 
-  async createPaypalSubscription(tier: string): Promise<{ approvalUrl: string; subscriptionId: string }> {
-    const response = await this.client.post('/billing/create-subscription', { tier });
+  async createCheckoutSession(tier: string): Promise<{ checkoutUrl: string }> {
+    const response = await this.client.post('/billing/checkout', {
+      tier,
+      success_url: window.location.origin + '/settings?upgraded=true',
+      cancel_url: window.location.origin + '/settings',
+    });
     return response.data;
   }
 }

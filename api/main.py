@@ -14,7 +14,6 @@ logger = logging.getLogger(__name__)
 
 from api.config import settings
 from api.auth import router as auth_router, get_current_user
-from api.billing import router as billing_router
 from api.documents import router as documents_router
 from api.preferences import router as preferences_router
 from api.study import router as study_router
@@ -82,7 +81,6 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
 # Include routers
 app.include_router(auth_router)
-app.include_router(billing_router)
 app.include_router(documents_router)
 app.include_router(preferences_router)
 app.include_router(study_router)

@@ -209,14 +209,6 @@ class ApiClient {
     return response.data;
   }
 
-  async createCheckoutSession(tier: string): Promise<{ checkoutUrl: string }> {
-    const response = await this.client.post('/billing/checkout', {
-      tier,
-      success_url: window.location.origin + '/settings?upgraded=true',
-      cancel_url: window.location.origin + '/settings',
-    });
-    return response.data;
-  }
 }
 
 export const api = new ApiClient();

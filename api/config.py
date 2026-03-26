@@ -56,13 +56,6 @@ class Settings(BaseSettings):
     # The Upstash dashboard shows the full path URL; strip it to avoid doubling.
     qstash_url: str = "https://qstash.upstash.io"
 
-    # Stripe Payments
-    stripe_secret_key: str = ""
-    stripe_publishable_key: str = ""
-    stripe_webhook_secret: str = ""
-    stripe_price_id_premium: str = ""
-    stripe_price_id_enterprise: str = ""
-
     # Resend Email
     resend_api_key: str = ""
     resend_from_email: str = "noreply@yourdomain.com"

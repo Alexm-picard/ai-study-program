@@ -39,6 +39,30 @@ function timeAgo(dateStr: string): string {
   return parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+// ── PDF thumbnail renderer (lazy-imported to keep initial bundle small) ───────
+
+async function renderPdfThumbnail(url: string): Promise<string | null> {
+  try {
+    const pdfjsLib = await import('pdfjs-dist');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+      'pdfjs-dist/build/pdf.worker.min.mjs',
+      import.meta.url,
+    ).toString();
+    const pdf = await pdfjsLib.getDocument({ url, withCredentials: false }).promise;
+    const page = await pdf.getPage(1);
+    const viewport = page.getViewport({ scale: 1 });
+    const scale = 320 / viewport.width; // render at 320px wide
+    const scaled = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = scaled.width;
+    canvas.height = scaled.height;
+    await page.render({ canvas, canvasContext: canvas.getContext('2d')!, viewport: scaled }).promise;
+    return canvas.toDataURL('image/jpeg', 0.85);
+  } catch {
+    return null;
+  }
+}
+
 // ── File card ─────────────────────────────────────────────────────────────────
 
 function FileCard({
@@ -54,11 +78,16 @@ function FileCard({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const meta = FILE_META[doc.fileType] ?? FILE_META['TXT'];
   const status = STATUS_META[doc.processingStatus] ?? STATUS_META['PENDING'];
   const isProcessing = doc.processingStatus === 'PROCESSING' || doc.processingStatus === 'PENDING';
+  const canPreview = doc.processingStatus === 'COMPLETED' &&
+    (doc.fileType === 'IMAGE' || doc.fileType === 'PDF');
 
+  // Close menu on outside click
   useEffect(() => {
     function onClick(e: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
@@ -67,25 +96,42 @@ function FileCard({
     return () => document.removeEventListener('mousedown', onClick);
   }, []);
 
-  const handleThumbnailEnter = async () => {
-    if (doc.fileType !== 'IMAGE' || previewUrl) return;
-    try {
-      const { signedUrl } = await api.getDocumentDownloadUrl(doc.documentId);
-      setPreviewUrl(signedUrl);
-    } catch {
-      // preview is best-effort; fall back to icon
-    }
-  };
+  // Lazy-load preview when the card scrolls into view
+  useEffect(() => {
+    if (!canPreview) return;
+    const observer = new IntersectionObserver(
+      async ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        setPreviewLoading(true);
+        try {
+          const { signedUrl } = await api.getDocumentDownloadUrl(doc.documentId);
+          if (doc.fileType === 'PDF') {
+            const dataUrl = await renderPdfThumbnail(signedUrl);
+            setPreviewUrl(dataUrl);
+          } else {
+            setPreviewUrl(signedUrl);
+          }
+        } catch {
+          // preview is best-effort; icon fallback remains
+        } finally {
+          setPreviewLoading(false);
+        }
+      },
+      { rootMargin: '150px' },
+    );
+    if (cardRef.current) observer.observe(cardRef.current);
+    return () => observer.disconnect();
+  }, [doc.documentId, canPreview]);
 
   return (
-    <div className="group relative bg-white rounded-2xl border border-slate-100 hover:border-slate-200 hover:shadow-lg transition-all duration-200 overflow-hidden flex flex-col">
+    <div ref={cardRef} className="group relative bg-white rounded-2xl border border-slate-100 hover:border-slate-200 hover:shadow-lg transition-all duration-200 overflow-hidden flex flex-col">
       {/* Thumbnail area */}
-      <div
-        className={`${meta.bg} flex items-center justify-center h-28 flex-shrink-0 relative overflow-hidden`}
-        onMouseEnter={handleThumbnailEnter}
-      >
+      <div className={`${previewUrl ? 'bg-slate-100' : meta.bg} flex items-center justify-center h-28 flex-shrink-0 relative overflow-hidden`}>
         {previewUrl ? (
           <img src={previewUrl} alt={doc.title} className="w-full h-full object-cover" />
+        ) : previewLoading ? (
+          <div className="w-full h-full bg-slate-200 animate-pulse" />
         ) : (
           <span className={`material-symbols-outlined text-5xl ${meta.text}`}>{meta.icon}</span>
         )}
@@ -96,8 +142,8 @@ function FileCard({
             : <span className="material-symbols-outlined text-[11px]">{status.icon}</span>}
           {status.label}
         </span>
-        {/* File-type badge */}
-        <span className={`absolute bottom-2 left-2 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded font-inter ${meta.bg} ${meta.text} border border-current/20`}>
+        {/* File-type badge — always visible for quick identification */}
+        <span className={`absolute bottom-2 left-2 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded font-inter backdrop-blur-sm ${previewUrl ? 'bg-white/80 text-slate-700 border border-white/40' : `${meta.bg} ${meta.text} border border-current/20`}`}>
           {meta.label}
         </span>
       </div>

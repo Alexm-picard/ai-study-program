@@ -16,11 +16,12 @@
     "@clerk/clerk-react": "^5.61.4",
     "@sentry/react": "^8.55.0",
     "@tailwindcss/postcss": "^4.2.2",
+    "axios": "^1.9.0",
+    "pdfjs-dist": "^5.5.207",
     "posthog-js": "^1.363.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "^7.13.1",
-    "axios": "^1.9.0"
+    "react-router-dom": "^7.13.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

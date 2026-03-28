@@ -44,42 +44,70 @@ def _make_user_created_payload(
 
 
 def test_clerk_webhook_returns_400_when_svix_headers_missing(client):
-    response = client.post(
-        "/webhooks/clerk",
-        content=json.dumps({"type": "user.created"}),
-        headers={"content-type": "application/json"},
-    )
-    assert response.status_code == 400
+    from api.config import settings
+
+    original = settings.clerk_webhook_secret
+    try:
+        settings.clerk_webhook_secret = "whsec_test_secret"
+        response = client.post(
+            "/webhooks/clerk",
+            content=json.dumps({"type": "user.created"}),
+            headers={"content-type": "application/json"},
+        )
+        assert response.status_code == 400
+    finally:
+        settings.clerk_webhook_secret = original
 
 
 def test_clerk_webhook_returns_400_when_svix_id_missing(client):
-    headers = {k: v for k, v in VALID_HEADERS.items() if k != "svix-id"}
-    response = client.post(
-        "/webhooks/clerk",
-        content=b"{}",
-        headers=headers,
-    )
-    assert response.status_code == 400
+    from api.config import settings
+
+    original = settings.clerk_webhook_secret
+    try:
+        settings.clerk_webhook_secret = "whsec_test_secret"
+        headers = {k: v for k, v in VALID_HEADERS.items() if k != "svix-id"}
+        response = client.post(
+            "/webhooks/clerk",
+            content=b"{}",
+            headers=headers,
+        )
+        assert response.status_code == 400
+    finally:
+        settings.clerk_webhook_secret = original
 
 
 def test_clerk_webhook_returns_400_when_svix_timestamp_missing(client):
-    headers = {k: v for k, v in VALID_HEADERS.items() if k != "svix-timestamp"}
-    response = client.post(
-        "/webhooks/clerk",
-        content=b"{}",
-        headers=headers,
-    )
-    assert response.status_code == 400
+    from api.config import settings
+
+    original = settings.clerk_webhook_secret
+    try:
+        settings.clerk_webhook_secret = "whsec_test_secret"
+        headers = {k: v for k, v in VALID_HEADERS.items() if k != "svix-timestamp"}
+        response = client.post(
+            "/webhooks/clerk",
+            content=b"{}",
+            headers=headers,
+        )
+        assert response.status_code == 400
+    finally:
+        settings.clerk_webhook_secret = original
 
 
 def test_clerk_webhook_returns_400_when_svix_signature_missing(client):
-    headers = {k: v for k, v in VALID_HEADERS.items() if k != "svix-signature"}
-    response = client.post(
-        "/webhooks/clerk",
-        content=b"{}",
-        headers=headers,
-    )
-    assert response.status_code == 400
+    from api.config import settings
+
+    original = settings.clerk_webhook_secret
+    try:
+        settings.clerk_webhook_secret = "whsec_test_secret"
+        headers = {k: v for k, v in VALID_HEADERS.items() if k != "svix-signature"}
+        response = client.post(
+            "/webhooks/clerk",
+            content=b"{}",
+            headers=headers,
+        )
+        assert response.status_code == 400
+    finally:
+        settings.clerk_webhook_secret = original
 
 
 # ---------------------------------------------------------------------------

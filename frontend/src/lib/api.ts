@@ -141,17 +141,17 @@ class ApiClient {
 
   // Google Drive endpoints
   async getGoogleDriveAuthUrl(): Promise<{ authorizationUrl: string }> {
-    const response = await this.client.get('/integrations/google-drive/auth');
+    const response = await this.client.get('/integrations/google-drive/authorize');
     return response.data;
   }
 
   async listGoogleDriveFiles(folderId?: string): Promise<DriveFileList> {
-    const response = await this.client.get('/integrations/google-drive/files', { params: { folderId } });
+    const response = await this.client.get('/integrations/google-drive/files', { params: { folder_id: folderId } });
     return response.data;
   }
 
   async importGoogleDriveFile(fileId: string): Promise<UploadResponse> {
-    const response = await this.client.post('/integrations/google-drive/import', { fileId });
+    const response = await this.client.post('/integrations/google-drive/import', { drive_file_id: fileId });
     return response.data;
   }
 

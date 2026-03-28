@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useTheme } from '../contexts/ThemeContext';
+import { useAuth } from '../contexts/AuthContext';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -85,7 +86,7 @@ function LandingNav() {
   }, []);
 
   const scrolledBg = theme === 'dark'
-    ? 'bg-[#09090b]/90 backdrop-blur-xl border-b border-white/[0.06]'
+    ? 'bg-zinc-950/90 backdrop-blur-xl border-b border-white/[0.06]'
     : 'bg-white/90 backdrop-blur-xl border-b border-black/[0.06]';
 
   return (
@@ -104,10 +105,10 @@ function LandingNav() {
               className="material-symbols-outlined text-white"
               style={{ fontVariationSettings: "'FILL' 1", fontSize: '17px' }}
             >
-              school
+              lightbulb
             </span>
           </div>
-          <span className="landing-brand-name font-bold text-lg tracking-tight">kiro</span>
+          <span className="landing-brand-name brand-wordmark text-lg"><span className="brand-study">Study</span><span className="brand-foresight">Foresight</span></span>
         </Link>
 
         {/* Desktop CTAs */}
@@ -168,6 +169,12 @@ function SocialProofStrip() {
 // ── Page ──────────────────────────────────────────────────────────────────
 
 export const Landing = () => {
+  const { user, loading } = useAuth();
+
+  if (!loading && user) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
   return (
     <div className="landing-root">
       <LandingNav />
@@ -191,16 +198,16 @@ export const Landing = () => {
 
           {/* Headline */}
           <h1 className="landing-headline animate-fade-up" style={{ animationDelay: '60ms' }}>
-            Study smarter,
+            Master your material.
             <br />
-            <span className="landing-headline-accent">not harder</span>
+            <span className="landing-headline-accent">Before it matters.</span>
           </h1>
 
           {/* Subheadline */}
           <p className="landing-subheadline animate-fade-up" style={{ animationDelay: '120ms' }}>
             Upload any document — PDFs, notes, textbooks, even audio.
             <br className="hidden sm:block" />
-            Kiro generates flashcards, indexes your content, and becomes your AI tutor.
+            StudyForesight generates flashcards, indexes your content, and becomes your AI tutor.
           </p>
 
           {/* CTAs */}
@@ -231,7 +238,7 @@ export const Landing = () => {
             <p className="landing-eyebrow">Features</p>
             <h2 className="landing-section-title">Everything you need to learn faster</h2>
             <p className="landing-section-sub">
-              Kiro combines AI, proven memory science, and a beautiful interface
+              StudyForesight combines AI, proven memory science, and a beautiful interface
               <br className="hidden sm:block" />
               to make studying genuinely effective.
             </p>
@@ -273,7 +280,7 @@ export const Landing = () => {
             <p className="landing-eyebrow">How it works</p>
             <h2 className="landing-section-title">From document to mastery in minutes</h2>
             <p className="landing-section-sub">
-              Four simple steps — then Kiro handles the rest forever.
+              Four simple steps — then StudyForesight handles the rest forever.
             </p>
           </div>
 
@@ -281,12 +288,12 @@ export const Landing = () => {
             <Step
               number={1}
               title="Upload a document"
-              description="Drag and drop any PDF, Word doc, text file, image, or audio recording. Kiro accepts them all."
+              description="Drag and drop any PDF, Word doc, text file, image, or audio recording. StudyForesight accepts them all."
             />
             <Step
               number={2}
               title="AI generates flashcards and indexes your content"
-              description="Kiro extracts key concepts, creates spaced-repetition flashcards, and builds a searchable vector index of your material."
+              description="StudyForesight extracts key concepts, creates spaced-repetition flashcards, and builds a searchable vector index of your material."
             />
             <Step
               number={3}
@@ -340,13 +347,13 @@ export const Landing = () => {
                 className="material-symbols-outlined text-white"
                 style={{ fontVariationSettings: "'FILL' 1", fontSize: '13px' }}
               >
-                school
+                lightbulb
               </span>
             </div>
-            <span className="text-sm font-bold text-zinc-400">kiro</span>
+            <span className="brand-wordmark text-sm text-zinc-400"><span className="brand-study">Study</span><span className="brand-foresight">Foresight</span></span>
           </div>
           <p className="text-sm text-zinc-600">
-            &copy; {new Date().getFullYear()} Kiro. All rights reserved.
+            &copy; {new Date().getFullYear()} StudyForesight. All rights reserved.
           </p>
           <div className="flex items-center gap-5">
             <Link to="/login" className="text-sm text-zinc-500 hover:text-zinc-300 transition-colors">

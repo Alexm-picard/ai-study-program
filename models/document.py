@@ -5,7 +5,7 @@ from enum import Enum as PyEnum
 from uuid import uuid4
 
 from sqlalchemy import Column, String, Integer, DateTime, Enum, ForeignKey, Text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
 from models.database import Base
@@ -65,6 +65,11 @@ class Document(Base):
     file_hash = Column(
         String(64), nullable=True, index=True
     )  # SHA-256 hex digest for duplicate detection
+
+    # Preview generation fields
+    preview_status = Column(String(20), nullable=False, default="pending", server_default="pending")
+    preview_type = Column(String(20), nullable=True)  # "image" | "html" | "text" | "audio"
+    preview_data = Column(JSONB, nullable=True)  # Full preview result as JSON
 
     # Relationships
     user = relationship("User", back_populates="documents")

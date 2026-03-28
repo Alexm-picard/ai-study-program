@@ -149,7 +149,7 @@ function StudyStatsPanel({ onClose }: { onClose: () => void }) {
       <div className="p-4 border-b border-outline-variant">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-surface-container-high flex items-center justify-center flex-shrink-0">
-            <span className="material-symbols-outlined text-[20px]" style={{ color: '#f59e0b' }}>local_fire_department</span>
+            <span className="material-symbols-outlined text-[20px] text-warning">local_fire_department</span>
           </div>
           <div>
             {loading ? (
@@ -312,10 +312,10 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                 className="material-symbols-outlined text-on-primary text-[17px]"
                 style={{ fontVariationSettings: "'FILL' 1" }}
               >
-                school
+                lightbulb
               </span>
             </div>
-            <span className="text-base font-bold text-on-surface tracking-tight">Kiro</span>
+            <span className="brand-wordmark"><span className="brand-study">Study</span><span className="brand-foresight">Foresight</span></span>
           </Link>
         </div>
 

@@ -18,6 +18,7 @@
   --color-on-primary-fixed:         #4c1d95;
   --color-on-primary-fixed-variant: #5b21b6;   /* violet-800 */
   --color-inverse-primary:          #a78bfa;   /* violet-400 */
+  --color-primary-glow:             rgba(109, 40, 217, 0.15); /* ambient violet glow */
 
   /* ── Secondary (muted zinc) ───────────────────────────────────────────── */
   --color-secondary:                #52525b;   /* zinc-600 */
@@ -38,6 +39,11 @@
   --color-tertiary-fixed-dim:       #99f6e4;   /* teal-200 */
   --color-on-tertiary-fixed:        #134e4a;
   --color-on-tertiary-fixed-variant:#0f766e;   /* teal-700 */
+
+  /* ── Warning (Amber) ─────────────────────────────────────────────────── */
+  --color-warning:                  #d97706;   /* amber-600 — readable on light bg */
+  --color-warning-container:        #fef3c7;   /* amber-100 */
+  --color-on-warning-container:     #78350f;   /* amber-900 */
 
   /* ── Error ────────────────────────────────────────────────────────────── */
   --color-error:                    #dc2626;   /* red-600 */
@@ -106,6 +112,11 @@
   --color-on-tertiary:              #042f2e;
   --color-tertiary-container:       #134e4a;
   --color-on-tertiary-container:    #99f6e4;
+
+  /* ── Warning ────────────────────────────────────────────────────────── */
+  --color-warning:                  #fbbf24;   /* amber-400 — bright on dark bg */
+  --color-warning-container:        #451a03;   /* amber-950 */
+  --color-on-warning-container:     #fde68a;   /* amber-200 */
 
   /* ── Error ───────────────────────────────────────────────────────────── */
   --color-error:                    #f87171;   /* red-400 */
@@ -284,10 +295,9 @@ input[type="range"] {
 }
 
 .chip-warning {
-  background-color: color-mix(in srgb, #f59e0b 12%, transparent);
-  color: #d97706;
+  background-color: color-mix(in srgb, var(--color-warning) 12%, transparent);
+  color: var(--color-warning);
 }
-.dark .chip-warning { color: #fbbf24; }
 
 .chip-info {
   background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
@@ -790,8 +800,8 @@ input[type="range"] {
 }
 
 .landing-icon-amber {
-  background-color: rgba(217, 119, 6, 0.15);
-  color: #fbbf24;
+  background-color: color-mix(in srgb, var(--color-warning) 15%, transparent);
+  color: var(--color-warning);
 }
 
 .landing-icon-rose {
@@ -1071,3 +1081,47 @@ html:not(.dark) .landing-footer .hover\:text-zinc-300:hover { color: #18181b; }
 
 /* ── Social proof strip label — dark mode boost ──────────────────────────── */
 .landing-social-strip .text-zinc-500 { color: #a1a1aa; } /* boost from zinc-500 to zinc-400 */
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   BRAND WORDMARK — Study (400) + Foresight (700) typographic lockup
+───────────────────────────────────────────────────────────────────────────── */
+
+.brand-wordmark {
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+  color: var(--color-on-surface);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.brand-wordmark .brand-study {
+  font-weight: 400;
+}
+
+.brand-wordmark .brand-foresight {
+  font-weight: 700;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   REDUCED MOTION
+───────────────────────────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-fade-up > * {
+    animation: none;
+  }
+  .skeleton {
+    animation: none;
+    background: var(--color-surface-container-high);
+  }
+  .flip-card-inner {
+    transition: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

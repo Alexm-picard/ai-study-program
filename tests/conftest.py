@@ -1,5 +1,5 @@
 """
-Shared pytest fixtures for kiro-app tests.
+Shared pytest fixtures for StudyForesight tests.
 
 Strategy:
 - Stub all third-party modules that are not installed / unavailable in test
@@ -245,6 +245,76 @@ sys.modules["workers.document_processor"] = _doc_processor_mod
 _idempotency_mod = ModuleType("workers.idempotency")
 _idempotency_mod.try_claim = MagicMock(return_value=True)
 sys.modules["workers.idempotency"] = _idempotency_mod
+
+# PyMuPDF (fitz) — heavy native dep, stub it
+if "fitz" not in sys.modules:
+    _install_stub("fitz")
+
+# mammoth — DOCX to HTML converter
+if "mammoth" not in sys.modules:
+    _install_stub("mammoth")
+
+# pydub — audio processing
+for _mod in ["pydub", "pydub.audio_segment"]:
+    if _mod not in sys.modules:
+        _install_stub(_mod)
+
+# python-magic — MIME detection
+if "magic" not in sys.modules:
+    _magic_stub = _install_stub("magic")
+    _magic_stub.from_buffer = MagicMock(return_value="application/octet-stream")
+
+# workers.preview package and submodules — stub to avoid heavy deps
+_preview_pkg = ModuleType("workers.preview")
+sys.modules["workers.preview"] = _preview_pkg
+
+_preview_base = ModuleType("workers.preview.base")
+
+
+class _MockPreviewResult:
+    def __init__(self, preview_type="text", content=None, metadata=None):
+        self.preview_type = preview_type
+        self.content = content or []
+        self.metadata = metadata
+
+
+_preview_base.PreviewResult = _MockPreviewResult
+sys.modules["workers.preview.base"] = _preview_base
+
+for _sub in [
+    "workers.preview.pdf_preview",
+    "workers.preview.docx_preview",
+    "workers.preview.txt_preview",
+    "workers.preview.image_preview",
+    "workers.preview.audio_preview",
+]:
+    _install_stub(_sub)
+
+_preview_dispatcher = ModuleType("workers.preview.dispatcher")
+_preview_dispatcher.detect_mime = MagicMock(return_value="text/plain")
+_preview_dispatcher.get_preview_handler = MagicMock(return_value=None)
+_preview_dispatcher.MIME_TO_HANDLER = {}
+sys.modules["workers.preview.dispatcher"] = _preview_dispatcher
+
+# workers.preview_worker — stub to avoid heavy deps in tests
+_preview_worker_mod = ModuleType("workers.preview_worker")
+_preview_worker_mod.process_preview = MagicMock(return_value=None)
+_preview_worker_mod.process_preview_background = MagicMock(return_value=None)
+sys.modules["workers.preview_worker"] = _preview_worker_mod
+
+# workers.preview_generator — stub so document_processor tests don't need PyMuPDF/pydub
+_preview_gen_mod = ModuleType("workers.preview_generator")
+_preview_gen_mod.generate_preview = MagicMock(
+    return_value={"type": "text", "content": [], "metadata": None}
+)
+_preview_gen_mod.FILE_TYPE_TO_MIME = {
+    "PDF": "application/pdf",
+    "DOCX": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "TEXT": "text/plain",
+    "IMAGE": "image/jpeg",
+    "AUDIO": "audio/mpeg",
+}
+sys.modules["workers.preview_generator"] = _preview_gen_mod
 
 # ---------------------------------------------------------------------------
 # Now it is safe to import app modules

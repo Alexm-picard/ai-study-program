@@ -33,6 +33,9 @@ logger = logging.getLogger(__name__)
 # Router for Google Drive endpoints
 router = APIRouter(prefix="/integrations/google-drive", tags=["google-drive"])
 
+# Unprefixed router for the OAuth redirect URI that Google calls back to
+oauth_router = APIRouter(tags=["google-drive"])
+
 # ---------------------------------------------------------------------------
 # OAuth state storage — Redis with TTL (replaces in-memory dict which lost
 # all in-flight sessions on every pod restart / deploy).
@@ -233,6 +236,20 @@ async def initiate_oauth(
         state=state,
         prompt="consent",
     )
+
+    # Persist PKCE code verifier so the callback can use the same value.
+    # google-auth-oauthlib stores it on flow._code_verifier after calling
+    # authorization_url(); the callback creates a fresh Flow instance and
+    # therefore has a different (wrong) verifier without this step.
+    code_verifier = getattr(flow, "_code_verifier", None)
+    if code_verifier:
+        try:
+            r = _get_redis()
+            r.setex(f"oauth_verifier:{state}", _STATE_TTL_SECONDS, code_verifier)
+            logger.debug("Stored PKCE code verifier for state=%s", state)
+        except Exception as exc:
+            logger.warning("Could not save code verifier to Redis: %s", exc)
+
     return OAuthUrlResponse(authorization_url=authorization_url, state=state)
 
 
@@ -497,3 +514,96 @@ async def import_file_from_drive(
             document_id=None,
             message="Failed to import from Google Drive. Please try again.",
         )
+
+
+# ---------------------------------------------------------------------------
+# OAuth redirect handler (Google calls this URL after user authorizes)
+# Registered as GET /oauth/google/callback in main.py
+# ---------------------------------------------------------------------------
+
+
+@oauth_router.get("/oauth/google/callback")
+async def google_oauth_redirect(
+    code: str = Query(...),
+    state: str = Query(...),
+    db: Session = Depends(get_db),
+):
+    """
+    Handle the OAuth redirect from Google.
+
+    Google sends GET /oauth/google/callback?code=...&state=...
+    We exchange the code for tokens, store them, then redirect the browser
+    back to the frontend's /drive page.
+    """
+    from fastapi.responses import RedirectResponse
+
+    # Determine frontend origin from allowed_origins (first entry)
+    frontend_url = (
+        settings.allowed_origins[0] if settings.allowed_origins else "http://localhost:5173"
+    )
+
+    user_id_str = _pop_oauth_state(state)
+    if not user_id_str:
+        return RedirectResponse(
+            url=f"{frontend_url}/drive?error=invalid_state",
+            status_code=302,
+        )
+
+    user_id = UUID(user_id_str)
+
+    # Retrieve the PKCE code verifier saved during /authorize
+    code_verifier = None
+    try:
+        r = _get_redis()
+        code_verifier = r.getdel(f"oauth_verifier:{state}")
+        if code_verifier:
+            logger.debug("Retrieved PKCE code verifier for state=%s", state)
+        else:
+            logger.debug("No PKCE code verifier found for state=%s (non-PKCE flow)", state)
+    except Exception as exc:
+        logger.warning("Could not retrieve code verifier from Redis: %s", exc)
+
+    try:
+        flow = get_oauth_flow()
+        await asyncio.to_thread(lambda: flow.fetch_token(code=code, code_verifier=code_verifier))
+        credentials = flow.credentials
+    except Exception as exc:
+        logger.warning("OAuth token exchange failed: %s", exc)
+        return RedirectResponse(
+            url=f"{frontend_url}/drive?error=token_exchange_failed",
+            status_code=302,
+        )
+
+    encrypted_access_token = encryption_service.encrypt(credentials.token)
+    encrypted_refresh_token = (
+        encryption_service.encrypt(credentials.refresh_token) if credentials.refresh_token else None
+    )
+    expires_at = datetime.utcnow() + timedelta(seconds=3600)
+    if credentials.expiry:
+        expires_at = credentials.expiry.replace(tzinfo=None)
+
+    existing_token = (
+        db.query(OAuthToken)
+        .filter(OAuthToken.user_id == user_id, OAuthToken.provider == "google_drive")
+        .first()
+    )
+    if existing_token:
+        existing_token.encrypted_access_token = encrypted_access_token
+        existing_token.encrypted_refresh_token = encrypted_refresh_token
+        existing_token.expires_at = expires_at
+        existing_token.updated_at = datetime.utcnow()
+    else:
+        db.add(
+            OAuthToken(
+                token_id=uuid4(),
+                user_id=user_id,
+                provider="google_drive",
+                encrypted_access_token=encrypted_access_token,
+                encrypted_refresh_token=encrypted_refresh_token,
+                expires_at=expires_at,
+            )
+        )
+    db.commit()
+
+    logger.info("Google Drive connected for user_id=%s", user_id)
+    return RedirectResponse(url=f"{frontend_url}/drive?connected=1", status_code=302)

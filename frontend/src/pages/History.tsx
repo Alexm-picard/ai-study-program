@@ -132,7 +132,8 @@ export const History = () => {
             placeholder="Search sessions…"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="input pl-10"
+            className="input"
+            style={{ paddingLeft: '2.5rem' }}
           />
         </div>
 

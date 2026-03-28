@@ -120,6 +120,9 @@ class DocumentProcessor:
             # Step 3: Extract text
             extracted_text = self.text_extractor.extract_text(s3_uri, document.file_type)
 
+            # Step 3.5: Generate preview (non-fatal — never aborts the RAG pipeline)
+            self._generate_preview(document, s3_uri)
+
             # Step 4: Chunk text
             chunk_data_list = self.text_chunker.chunk_text(
                 extracted_text, document.chunking_strategy
@@ -315,6 +318,40 @@ class DocumentProcessor:
             len(vectors),
             document_id,
         )
+
+    def _generate_preview(self, document, s3_uri: str) -> None:
+        """Generate and persist a preview for the document.
+
+        Runs after text extraction.  Errors are caught and stored as
+        preview_status="failed" so they never abort the main pipeline.
+        """
+        from workers.preview_generator import generate_preview, FILE_TYPE_TO_MIME
+
+        document.preview_status = "processing"
+        self.db.commit()
+
+        try:
+            mime_type = FILE_TYPE_TO_MIME.get(document.file_type.value, "application/octet-stream")
+            result = generate_preview(s3_uri, mime_type)
+            document.preview_type = result.get("type")
+            document.preview_data = result
+            document.preview_status = "completed"
+            logger.info(
+                "Preview generated document_id=%s type=%s",
+                document.document_id,
+                result.get("type"),
+            )
+        except Exception as exc:
+            logger.warning(
+                "Preview generation failed (non-fatal) document_id=%s error=%s",
+                document.document_id,
+                exc,
+            )
+            document.preview_type = "error"
+            document.preview_data = {"type": "error", "content": None, "error": str(exc)}
+            document.preview_status = "failed"
+        finally:
+            self.db.commit()
 
     def _get_user_email(self, user_id: UUID) -> str | None:
         """Return the email address for a user, or None if not found."""

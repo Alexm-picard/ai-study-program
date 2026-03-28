@@ -10,13 +10,13 @@ export const Register = () => {
               className="material-symbols-outlined text-on-primary text-[22px]"
               style={{ fontVariationSettings: "'FILL' 1" }}
             >
-              school
+              lightbulb
             </span>
           </div>
           <h1 className="text-2xl font-bold text-on-surface tracking-tight">Create your account</h1>
-          <p className="text-sm text-on-surface-variant mt-1">Start studying smarter with Kiro</p>
+          <p className="text-sm text-on-surface-variant mt-1">Start studying smarter with StudyForesight</p>
         </div>
-        <SignUp routing="path" path="/register" signInUrl="/login" />
+        <SignUp routing="path" path="/register" signInUrl="/login" forceRedirectUrl="/dashboard" />
       </div>
     </div>
   );

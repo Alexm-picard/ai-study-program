@@ -283,7 +283,7 @@ export const Settings = () => {
         </SettingsSection>
 
         {/* About */}
-        <SettingsSection title="About Kiro">
+        <SettingsSection title="About StudyForesight">
           <div className="flex items-center justify-between py-1">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center">
@@ -291,11 +291,11 @@ export const Settings = () => {
                   className="material-symbols-outlined text-on-primary text-[17px]"
                   style={{ fontVariationSettings: "'FILL' 1" }}
                 >
-                  school
+                  lightbulb
                 </span>
               </div>
               <div>
-                <p className="text-sm font-semibold text-on-surface">Kiro</p>
+                <p className="text-sm font-semibold text-on-surface">StudyForesight</p>
                 <p className="text-xs text-on-surface-variant">AI-powered study platform</p>
               </div>
             </div>

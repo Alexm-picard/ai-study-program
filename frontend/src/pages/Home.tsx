@@ -189,9 +189,9 @@ export const Home = () => {
               </span>
             </div>
             <div className="flex-1">
-              <h2 className="font-semibold text-on-surface text-base mb-1">Welcome to Kiro</h2>
+              <h2 className="font-semibold text-on-surface text-base mb-1">Welcome to StudyForesight</h2>
               <p className="text-sm text-on-surface-variant leading-relaxed mb-5 max-w-prose">
-                Upload a document to get started — Kiro will extract key concepts, generate flashcards with spaced repetition scheduling, and let you chat with your notes using AI.
+                Upload a document to get started — StudyForesight will extract key concepts, generate flashcards with spaced repetition scheduling, and let you chat with your notes using AI.
               </p>
               <div className="flex items-center gap-3 flex-wrap">
                 <Link to="/documents" className="btn btn-primary btn-md">

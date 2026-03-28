@@ -17,7 +17,10 @@ from api.auth import router as auth_router, get_current_user
 from api.documents import router as documents_router
 from api.preferences import router as preferences_router
 from api.study import router as study_router
-from api.google_drive import router as google_drive_router
+from api.google_drive import (
+    router as google_drive_router,
+    oauth_router as google_drive_oauth_router,
+)  # noqa: F401
 from api.user import router as user_router
 from api.internal import router as internal_router
 from api.webhooks import router as webhooks_router
@@ -40,8 +43,8 @@ if settings.sentry_dsn:
     )
 
 app = FastAPI(
-    title="AI Study Platform",
-    description="Transform passive note-taking into active learning",
+    title="StudyForesight",
+    description="StudyForesight — AI-powered study platform with spaced repetition and document RAG",
     version="0.1.0",
 )
 
@@ -85,12 +88,15 @@ app.include_router(documents_router)
 app.include_router(preferences_router)
 app.include_router(study_router)
 app.include_router(google_drive_router)
+app.include_router(google_drive_oauth_router)
 app.include_router(user_router)
 app.include_router(internal_router)
 app.include_router(webhooks_router)
 from api.support import router as support_router  # noqa: E402
+from api.preview import router as preview_router  # noqa: E402
 
 app.include_router(support_router)
+app.include_router(preview_router)
 
 
 @app.get("/")

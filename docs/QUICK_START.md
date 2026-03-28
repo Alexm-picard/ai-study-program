@@ -238,8 +238,8 @@ OPENAI_API_KEY=sk-your-actual-key-here
    ```
 
 3. **Start Development**
-   - Check the tasks in `.kiro/specs/ai-study-platform/tasks.md`
-   - Review the design in `.kiro/specs/ai-study-platform/design.md`
+   - Review the architecture in `docs/ARCHITECTURE.md`
+   - Check `CLAUDE.md` for project conventions and stack details
 
 ## Getting Help
 

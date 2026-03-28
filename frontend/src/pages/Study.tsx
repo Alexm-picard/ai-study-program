@@ -453,7 +453,7 @@ export const Study = () => {
                 </div>
                 <p className="text-lg font-bold text-on-surface mb-1">Start a conversation</p>
                 <p className="text-sm text-on-surface-variant max-w-xs leading-relaxed">
-                  Ask anything about your study materials. Kiro uses your uploaded documents to answer.
+                  Ask anything about your study materials. StudyForesight uses your uploaded documents to answer.
                 </p>
                 <button
                   onClick={startNewSession}

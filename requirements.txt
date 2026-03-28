@@ -59,6 +59,12 @@ cryptography>=42.0.0
 rapidocr-onnxruntime>=1.2.0
 Pillow>=10.0.0
 
+# Document preview generation
+PyMuPDF>=1.24.0
+mammoth>=1.6.0
+pydub>=0.25.0
+python-magic>=0.4.27
+
 # Security - Input sanitization
 bleach>=6.1.0
 

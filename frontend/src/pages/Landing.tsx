@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useTheme } from '../contexts/ThemeContext';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -51,11 +52,31 @@ function Step({ number, title, description }: StepProps) {
   );
 }
 
+// ── Theme toggle button ───────────────────────────────────────────────────
+
+function ThemeToggle() {
+  const { theme, toggleTheme } = useTheme();
+  return (
+    <button
+      onClick={toggleTheme}
+      className="landing-theme-toggle"
+      aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+    >
+      <span
+        className="material-symbols-outlined"
+        style={{ fontVariationSettings: "'FILL' 1", fontSize: '18px' }}
+      >
+        {theme === 'dark' ? 'light_mode' : 'dark_mode'}
+      </span>
+    </button>
+  );
+}
+
 // ── Navbar ────────────────────────────────────────────────────────────────
 
 function LandingNav() {
   const [scrolled, setScrolled] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { theme } = useTheme();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10);
@@ -63,15 +84,16 @@ function LandingNav() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  const scrolledBg = theme === 'dark'
+    ? 'bg-[#09090b]/90 backdrop-blur-xl border-b border-white/[0.06]'
+    : 'bg-white/90 backdrop-blur-xl border-b border-black/[0.06]';
+
   return (
     <nav
       className={`
         fixed top-0 left-0 right-0 z-50
         transition-all duration-200
-        ${scrolled
-          ? 'bg-[#09090b]/90 backdrop-blur-xl border-b border-white/[0.06]'
-          : 'bg-transparent'
-        }
+        ${scrolled ? scrolledBg : 'bg-transparent'}
       `}
     >
       <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between">
@@ -85,48 +107,29 @@ function LandingNav() {
               school
             </span>
           </div>
-          <span className="text-white font-bold text-lg tracking-tight">kiro</span>
+          <span className="landing-brand-name font-bold text-lg tracking-tight">kiro</span>
         </Link>
 
         {/* Desktop CTAs */}
         <div className="hidden sm:flex items-center gap-3">
-          <Link
-            to="/login"
-            className="text-sm font-medium text-zinc-400 hover:text-white transition-colors px-3 py-1.5"
-          >
+          <Link to="/login" className="landing-nav-link">
             Sign in
           </Link>
-          <Link
-            to="/register"
-            className="landing-btn-primary"
-          >
+          <Link to="/register" className="landing-btn-primary">
             Get started free
           </Link>
+          <ThemeToggle />
         </div>
 
         {/* Mobile CTAs */}
         <div className="sm:hidden flex items-center gap-2">
-          <Link
-            to="/login"
-            className="text-sm font-medium text-zinc-400 hover:text-white transition-colors px-2 py-1.5"
-          >
+          <Link to="/login" className="landing-nav-link text-sm px-2 py-1.5">
             Sign in
           </Link>
-          <Link
-            to="/register"
-            className="landing-btn-primary text-xs px-3 py-1.5"
-          >
+          <Link to="/register" className="landing-btn-primary text-xs px-3 py-1.5">
             Get started
           </Link>
-          <button
-            onClick={() => setMobileMenuOpen(p => !p)}
-            className="ml-1 p-1.5 text-zinc-400 hover:text-white rounded-lg transition-colors"
-            aria-label="Toggle menu"
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '22px' }}>
-              {mobileMenuOpen ? 'close' : 'menu'}
-            </span>
-          </button>
+          <ThemeToggle />
         </div>
       </div>
     </nav>
@@ -163,7 +166,7 @@ function SocialProofStrip() {
 
 export const Landing = () => {
   return (
-    <div className="dark landing-root">
+    <div className="landing-root">
       <LandingNav />
 
       {/* ── Hero ──────────────────────────────────────────────────────── */}

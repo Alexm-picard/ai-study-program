@@ -157,6 +157,9 @@ function SocialProofStrip() {
             </div>
           ))}
         </div>
+        <p className="text-center text-xs text-zinc-600 mt-6">
+          * These stats are for visual purposes and aren't real statistics of the app.
+        </p>
       </div>
     </div>
   );

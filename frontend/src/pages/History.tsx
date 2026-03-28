@@ -6,15 +6,15 @@ import type { ChatSession } from '../types/index';
 
 const MODE_LABELS: Record<string, string> = {
   socratic_questioning: 'Socratic',
-  direct_explanation: 'Direct',
-  active_recall: 'Recall',
+  direct_explanation:   'Direct',
+  active_recall:        'Recall',
   flashcard_generation: 'Generate',
 };
 
 const MODE_COLORS: Record<string, string> = {
   socratic_questioning: 'chip-info',
-  direct_explanation: 'chip-muted',
-  active_recall: 'chip-success',
+  direct_explanation:   'chip-muted',
+  active_recall:        'chip-success',
   flashcard_generation: 'chip-warning',
 };
 
@@ -45,9 +45,9 @@ function groupSessions(sessions: ChatSession[]): { label: string; sessions: Chat
   for (const s of sessions) {
     const d = parseUTC(s.createdAt);
     const label =
-      d.toDateString() === today ? 'Today'
+      d.toDateString() === today     ? 'Today'
       : d.toDateString() === yesterday ? 'Yesterday'
-      : d > weekAgo ? 'This Week'
+      : d > weekAgo                    ? 'This Week'
       : d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
     if (!buckets[label]) buckets[label] = [];
     buckets[label].push(s);
@@ -81,19 +81,49 @@ export const History = () => {
   );
   const groups = groupSessions(filtered);
 
+  // Analytics
+  const totalMessages = sessions.reduce((sum, s) => sum + s.messageCount, 0);
+
   return (
     <Layout>
       <div className="max-w-3xl mx-auto">
 
-        <header className="mb-10">
-          <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Chat History</p>
-          <h2 className="text-4xl font-bold text-on-surface">Study Sessions</h2>
-        </header>
+        {/* Header */}
+        <div className="mb-8 flex items-center justify-between gap-4 flex-wrap">
+          <div>
+            <p className="page-eyebrow">Chat History</p>
+            <h1 className="page-title">Study Sessions</h1>
+          </div>
+          <Link to="/study" className="btn btn-primary btn-md">
+            <span className="material-symbols-outlined text-[17px]">add</span>
+            New Session
+          </Link>
+        </div>
+
+        {/* Quick stats */}
+        {!loading && sessions.length > 0 && (
+          <div className="grid grid-cols-3 gap-4 mb-8">
+            <div className="bg-surface-container-low border border-outline-variant rounded-xl p-4 text-center">
+              <p className="text-2xl font-bold text-on-surface">{sessions.length}</p>
+              <p className="text-xs text-on-surface-variant mt-0.5 font-medium uppercase tracking-wide">Sessions</p>
+            </div>
+            <div className="bg-surface-container-low border border-outline-variant rounded-xl p-4 text-center">
+              <p className="text-2xl font-bold text-on-surface">{totalMessages}</p>
+              <p className="text-xs text-on-surface-variant mt-0.5 font-medium uppercase tracking-wide">Messages</p>
+            </div>
+            <div className="bg-surface-container-low border border-outline-variant rounded-xl p-4 text-center">
+              <p className="text-2xl font-bold text-on-surface">
+                {sessions.length > 0 ? Math.round(totalMessages / sessions.length) : 0}
+              </p>
+              <p className="text-xs text-on-surface-variant mt-0.5 font-medium uppercase tracking-wide">Avg. msgs</p>
+            </div>
+          </div>
+        )}
 
         {/* Search */}
-        <div className="relative mb-8">
-          <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-on-surface-variant">
-            <span className="material-symbols-outlined text-[18px]">search</span>
+        <div className="relative mb-7">
+          <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none">
+            <span className="material-symbols-outlined text-[17px] text-on-surface-variant">search</span>
           </span>
           <input
             id="history-search"
@@ -102,7 +132,7 @@ export const History = () => {
             placeholder="Search sessions…"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-3 bg-surface-container-low rounded-xl text-sm font-inter border-0 outline-none focus:ring-1 focus:ring-primary/20 placeholder:text-on-surface-variant/50"
+            className="input pl-10"
           />
         </div>
 
@@ -114,16 +144,18 @@ export const History = () => {
           </div>
         ) : groups.length === 0 ? (
           <div className="text-center py-20">
-            <span className="material-symbols-outlined text-5xl text-outline-variant block mb-4">chat</span>
-            <p className="font-semibold text-on-surface-variant">
+            <div className="w-16 h-16 rounded-2xl bg-surface-container-high flex items-center justify-center mx-auto mb-4">
+              <span className="material-symbols-outlined text-on-surface-variant text-2xl">chat_bubble_outline</span>
+            </div>
+            <p className="font-semibold text-on-surface-variant text-sm">
               {search ? 'No sessions match your search.' : 'No study sessions yet.'}
             </p>
             {!search && (
               <Link
                 to="/study"
-                className="mt-4 inline-flex items-center gap-2 bg-primary text-on-primary px-5 py-3 rounded-xl text-sm font-bold hover:opacity-90 transition-all"
+                className="btn btn-primary btn-md mt-5 inline-flex"
               >
-                <span className="material-symbols-outlined text-[18px]">add</span>
+                <span className="material-symbols-outlined text-[17px]">add</span>
                 Start Your First Session
               </Link>
             )}
@@ -132,39 +164,42 @@ export const History = () => {
           <div className="space-y-8">
             {groups.map(({ label, sessions: group }) => (
               <div key={label}>
-                <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant/50 font-inter mb-3">
+                <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant/50 mb-3">
                   {label}
                 </p>
-                <div className="space-y-2">
-                  {group.map(session => {
-                    const modeKey = session.tutoringMode?.toLowerCase() ?? '';
-                    const modeLabel = MODE_LABELS[modeKey] ?? 'Chat';
-                    const modeColor = MODE_COLORS[modeKey] ?? 'chip-muted';
-                    return (
-                      <button
-                        key={session.sessionId}
-                        onClick={() => navigate(`/study?session=${session.sessionId}`)}
-                        className="w-full flex items-center gap-4 p-4 bg-surface-container-low hover:bg-surface-container rounded-xl transition-all text-left group"
-                      >
-                        <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-                          <span className="material-symbols-outlined text-primary text-[20px]">chat</span>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-sm text-on-surface truncate">{session.title}</p>
-                          <p className="text-xs text-on-surface-variant font-inter mt-0.5">
-                            {session.messageCount} message{session.messageCount !== 1 ? 's' : ''}{' '}
-                            · {timeAgo(session.lastMessageAt || session.createdAt)}
-                          </p>
-                        </div>
-                        <span className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full flex-shrink-0 font-inter ${modeColor}`}>
-                          {modeLabel}
-                        </span>
-                        <span className="material-symbols-outlined text-outline group-hover:text-primary transition-colors text-[20px]">
-                          chevron_right
-                        </span>
-                      </button>
-                    );
-                  })}
+                <div className="bg-surface-container-low border border-outline-variant rounded-2xl overflow-hidden">
+                  <div className="divide-y divide-outline-variant">
+                    {group.map(session => {
+                      const modeKey = session.tutoringMode?.toLowerCase() ?? '';
+                      const modeLabel = MODE_LABELS[modeKey] ?? 'Chat';
+                      const modeColor = MODE_COLORS[modeKey] ?? 'chip-muted';
+                      return (
+                        <button
+                          key={session.sessionId}
+                          onClick={() => navigate(`/study?session=${session.sessionId}`)}
+                          className="w-full flex items-center gap-4 px-5 py-4 hover:bg-surface-container transition-colors text-left group"
+                        >
+                          <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+                            <span className="material-symbols-outlined text-primary text-[17px]">chat</span>
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-semibold text-sm text-on-surface truncate">
+                              {session.title || 'Untitled Session'}
+                            </p>
+                            <p className="text-xs text-on-surface-variant mt-0.5">
+                              {session.messageCount} message{session.messageCount !== 1 ? 's' : ''} &middot; {timeAgo(session.lastMessageAt || session.createdAt)}
+                            </p>
+                          </div>
+                          <span className={`text-[10px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-full flex-shrink-0 ${modeColor}`}>
+                            {modeLabel}
+                          </span>
+                          <span className="material-symbols-outlined text-on-surface-variant/30 group-hover:text-primary transition-colors text-[18px]">
+                            chevron_right
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             ))}

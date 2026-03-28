@@ -4,6 +4,71 @@ import { api } from '../lib/api';
 import type { UserPreferences } from '../types/index';
 import { useTheme } from '../contexts/ThemeContext';
 
+// ── Toggle switch ─────────────────────────────────────────────────────────
+
+function Toggle({
+  checked,
+  onChange,
+  label,
+  ariaLabel,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label?: string;
+  ariaLabel?: string;
+}) {
+  return (
+    <label className="flex items-center gap-3 cursor-pointer group" aria-label={ariaLabel}>
+      <div className="relative">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={checked}
+          onClick={() => onChange(!checked)}
+          className={`relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+            checked ? 'bg-primary' : 'bg-surface-container-highest'
+          }`}
+        >
+          <span
+            className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow transform transition-transform duration-200 ${
+              checked ? 'translate-x-5' : 'translate-x-0'
+            }`}
+          />
+        </button>
+      </div>
+      {label && <span className="text-sm font-medium text-on-surface">{label}</span>}
+    </label>
+  );
+}
+
+// ── Section wrapper ───────────────────────────────────────────────────────
+
+function SettingsSection({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="bg-surface-container-low border border-outline-variant rounded-2xl overflow-hidden mb-4">
+      <div className="px-6 py-5 border-b border-outline-variant">
+        <h2 className="font-semibold text-on-surface">{title}</h2>
+        {description && (
+          <p className="text-sm text-on-surface-variant mt-0.5">{description}</p>
+        )}
+      </div>
+      <div className="px-6 py-5">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+// ── Page ──────────────────────────────────────────────────────────────────
+
 export const Settings = () => {
   const [prefs, setPrefs] = useState<UserPreferences | null>(null);
   const [loading, setLoading] = useState(true);
@@ -13,6 +78,8 @@ export const Settings = () => {
 
   const [flashcardsGoal, setFlashcardsGoal] = useState(20);
   const [minutesGoal, setMinutesGoal] = useState(30);
+
+  const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
     api.getPreferences()
@@ -43,98 +110,115 @@ export const Settings = () => {
     }
   };
 
-  const { theme, toggleTheme } = useTheme();
-
-  // Suppress unused prefs warning — used to populate initial slider values
+  // Suppress unused prefs warning
   void prefs;
 
   return (
     <Layout>
       <div className="max-w-2xl mx-auto">
 
-        <header className="mb-10">
-          <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Preferences</p>
-          <h2 className="text-4xl font-bold text-on-surface">Settings</h2>
-        </header>
+        {/* Header */}
+        <div className="mb-8">
+          <p className="page-eyebrow">Preferences</p>
+          <h1 className="page-title">Settings</h1>
+        </div>
 
         {/* Appearance */}
-        <section className="bg-surface-container-low rounded-xl p-8 mb-6">
-          <h3 className="text-xl font-semibold mb-1">Appearance</h3>
-          <p className="text-sm text-on-surface-variant font-inter mb-6">
-            Choose between light and dark interface.
-          </p>
+        <SettingsSection
+          title="Appearance"
+          description="Choose your preferred interface theme."
+        >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <span className="material-symbols-outlined text-[20px] text-on-surface-variant">
-                {theme === 'dark' ? 'dark_mode' : 'light_mode'}
-              </span>
-              <span className="text-sm font-semibold text-on-surface">
-                {theme === 'dark' ? 'Dark Mode' : 'Light Mode'}
-              </span>
+              <div className="w-9 h-9 rounded-xl bg-surface-container-high flex items-center justify-center">
+                <span className="material-symbols-outlined text-[18px] text-on-surface-variant">
+                  {theme === 'dark' ? 'dark_mode' : 'light_mode'}
+                </span>
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-on-surface">
+                  {theme === 'dark' ? 'Dark mode' : 'Light mode'}
+                </p>
+                <p className="text-xs text-on-surface-variant">
+                  {theme === 'dark' ? 'Dark backgrounds, easy on the eyes' : 'Clean light interface'}
+                </p>
+              </div>
             </div>
-            <button
-              onClick={toggleTheme}
-              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                theme === 'dark' ? 'bg-primary' : 'bg-surface-container-highest'
-              }`}
-              role="switch"
-              aria-checked={theme === 'dark'}
-              aria-label="Toggle dark mode"
-            >
-              <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-                  theme === 'dark' ? 'translate-x-6' : 'translate-x-1'
-                }`}
-              />
-            </button>
+            <Toggle
+              checked={theme === 'dark'}
+              onChange={toggleTheme}
+              ariaLabel="Toggle dark mode"
+            />
           </div>
-        </section>
+        </SettingsSection>
 
-        <section className="bg-surface-container-low rounded-xl p-8">
-          <h3 className="text-xl font-semibold mb-1">Daily Study Goals</h3>
-          <p className="text-sm text-on-surface-variant font-inter mb-6">
-            Adjust your targets to match your schedule — ramp up during exam season.
-          </p>
-
+        {/* Study Goals */}
+        <SettingsSection
+          title="Daily Study Goals"
+          description="Adjust your targets to match your schedule."
+        >
           {loading ? (
-            <div className="space-y-6">
+            <div className="space-y-8">
               {[0, 1].map(i => (
-                <div key={i} className="space-y-2">
-                  <div className="h-4 w-40 skeleton rounded" />
-                  <div className="h-6 skeleton rounded-full" />
+                <div key={i} className="space-y-3">
+                  <div className="skeleton h-4 w-40 rounded" />
+                  <div className="skeleton h-3 rounded-full" />
                 </div>
               ))}
             </div>
           ) : (
             <div className="space-y-8">
+              {/* Flashcards slider */}
               <div>
-                <div className="flex justify-between items-center mb-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-on-surface-variant font-inter">
-                    Flashcards per day
-                  </label>
-                  <span className="font-bold text-primary text-sm bg-primary/10 rounded-lg px-3 py-1 font-inter">
+                <div className="flex justify-between items-center mb-3">
+                  <div>
+                    <label
+                      htmlFor="flashcards-goal"
+                      className="text-xs font-bold uppercase tracking-wider text-on-surface-variant block"
+                    >
+                      Flashcards per day
+                    </label>
+                    <p className="text-xs text-on-surface-variant/60 mt-0.5">
+                      Reviewed with spaced repetition
+                    </p>
+                  </div>
+                  <span className="font-bold text-primary text-sm bg-primary/10 rounded-lg px-3 py-1.5">
                     {flashcardsGoal}
                   </span>
                 </div>
                 <input
                   id="flashcards-goal"
                   name="flashcards-goal"
-                  type="range" min={5} max={200} step={5}
+                  type="range"
+                  min={5}
+                  max={200}
+                  step={5}
                   value={flashcardsGoal}
                   onChange={e => setFlashcardsGoal(Number(e.target.value))}
-                  className="w-full accent-primary"
+                  className="w-full"
                 />
-                <div className="flex justify-between text-xs text-on-surface-variant/60 font-inter mt-1">
-                  <span>5 – light</span><span>100 – intense</span><span>200 – cram</span>
+                <div className="flex justify-between text-xs text-on-surface-variant/50 mt-1.5">
+                  <span>5 — light</span>
+                  <span>100 — intense</span>
+                  <span>200 — cram mode</span>
                 </div>
               </div>
 
+              {/* Minutes slider */}
               <div>
-                <div className="flex justify-between items-center mb-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-on-surface-variant font-inter">
-                    Study minutes per day
-                  </label>
-                  <span className="font-bold text-primary text-sm bg-primary/10 rounded-lg px-3 py-1 font-inter">
+                <div className="flex justify-between items-center mb-3">
+                  <div>
+                    <label
+                      htmlFor="minutes-goal"
+                      className="text-xs font-bold uppercase tracking-wider text-on-surface-variant block"
+                    >
+                      Study minutes per day
+                    </label>
+                    <p className="text-xs text-on-surface-variant/60 mt-0.5">
+                      Total study time goal
+                    </p>
+                  </div>
+                  <span className="font-bold text-primary text-sm bg-primary/10 rounded-lg px-3 py-1.5">
                     {minutesGoal >= 60
                       ? `${Math.floor(minutesGoal / 60)}h${minutesGoal % 60 > 0 ? ` ${minutesGoal % 60}m` : ''}`
                       : `${minutesGoal}m`}
@@ -143,34 +227,81 @@ export const Settings = () => {
                 <input
                   id="minutes-goal"
                   name="minutes-goal"
-                  type="range" min={5} max={240} step={5}
+                  type="range"
+                  min={5}
+                  max={240}
+                  step={5}
                   value={minutesGoal}
                   onChange={e => setMinutesGoal(Number(e.target.value))}
-                  className="w-full accent-primary"
+                  className="w-full"
                 />
-                <div className="flex justify-between text-xs text-on-surface-variant/60 font-inter mt-1">
-                  <span>5m</span><span>2h</span><span>4h</span>
+                <div className="flex justify-between text-xs text-on-surface-variant/50 mt-1.5">
+                  <span>5m</span>
+                  <span>2h</span>
+                  <span>4h</span>
                 </div>
               </div>
 
-              {error && <p className="text-sm text-error font-inter">{error}</p>}
+              {error && (
+                <div className="flex items-center gap-2 text-sm text-error bg-error-container/20 border border-error/15 rounded-lg px-3 py-2.5">
+                  <span className="material-symbols-outlined text-[16px]">error</span>
+                  {error}
+                </div>
+              )}
 
-              <button
-                onClick={handleSave}
-                disabled={saving}
-                className="flex items-center gap-2 bg-primary text-on-primary px-6 py-3 rounded-xl text-sm font-bold hover:opacity-90 transition-all disabled:opacity-60"
-              >
-                {saving ? (
-                  <><span className="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>Saving…</>
-                ) : saved ? (
-                  <><span className="material-symbols-outlined text-[18px]">check_circle</span>Saved!</>
-                ) : (
-                  <><span className="material-symbols-outlined text-[18px]">save</span>Save Goals</>
-                )}
-              </button>
+              <div className="pt-2">
+                <button
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="btn btn-primary btn-md"
+                >
+                  {saving ? (
+                    <>
+                      <span className="material-symbols-outlined text-[17px] animate-spin">progress_activity</span>
+                      Saving…
+                    </>
+                  ) : saved ? (
+                    <>
+                      <span
+                        className="material-symbols-outlined text-[17px]"
+                        style={{ fontVariationSettings: "'FILL' 1" }}
+                      >
+                        check_circle
+                      </span>
+                      Saved!
+                    </>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined text-[17px]">save</span>
+                      Save Goals
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           )}
-        </section>
+        </SettingsSection>
+
+        {/* About */}
+        <SettingsSection title="About Kiro">
+          <div className="flex items-center justify-between py-1">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center">
+                <span
+                  className="material-symbols-outlined text-on-primary text-[17px]"
+                  style={{ fontVariationSettings: "'FILL' 1" }}
+                >
+                  school
+                </span>
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-on-surface">Kiro</p>
+                <p className="text-xs text-on-surface-variant">AI-powered study platform</p>
+              </div>
+            </div>
+            <span className="text-xs text-on-surface-variant/50 font-medium">v1.0</span>
+          </div>
+        </SettingsSection>
 
       </div>
     </Layout>

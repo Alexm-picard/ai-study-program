@@ -82,8 +82,13 @@ function NotificationPanel({ onClose }: { onClose: () => void }) {
         </div>
       ) : !hasItems ? (
         <div className="p-8 text-center">
-          <span className="material-symbols-outlined text-3xl text-on-surface-variant/30 block mb-2">check_circle</span>
-          <p className="text-sm font-medium text-on-surface">All caught up</p>
+          <span
+            className="material-symbols-outlined text-3xl text-on-surface-variant/30 block mb-2"
+            style={{ fontVariationSettings: "'FILL' 1" }}
+          >
+            check_circle
+          </span>
+          <p className="text-sm font-semibold text-on-surface">All caught up</p>
           <p className="text-xs text-on-surface-variant mt-1">No pending reviews or documents.</p>
         </div>
       ) : (
@@ -143,7 +148,7 @@ function StudyStatsPanel({ onClose }: { onClose: () => void }) {
     <div className="absolute right-0 top-11 w-64 bg-surface-container-low border border-outline-variant rounded-xl shadow-2xl z-50 overflow-hidden">
       <div className="p-4 border-b border-outline-variant">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-surface-container-high flex items-center justify-center flex-shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-surface-container-high flex items-center justify-center flex-shrink-0">
             <span className="material-symbols-outlined text-[20px]" style={{ color: '#f59e0b' }}>local_fire_department</span>
           </div>
           <div>
@@ -161,20 +166,58 @@ function StudyStatsPanel({ onClose }: { onClose: () => void }) {
       <div className="p-3 space-y-2">
         <button
           onClick={() => { navigate('/study'); onClose(); }}
-          className="w-full flex items-center gap-2.5 px-3 py-2.5 bg-primary text-on-primary rounded-lg text-sm font-medium hover:opacity-90 transition-opacity"
+          className="w-full flex items-center gap-2.5 px-3 py-2.5 bg-primary text-on-primary rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
         >
           <span className="material-symbols-outlined text-[17px]">psychology</span>
           Start Study Session
         </button>
         <button
           onClick={() => { navigate('/flashcards'); onClose(); }}
-          className="w-full flex items-center gap-2.5 px-3 py-2.5 bg-surface-container text-on-surface rounded-lg text-sm font-medium hover:bg-surface-container-high transition-colors"
+          className="w-full flex items-center gap-2.5 px-3 py-2.5 bg-surface-container text-on-surface rounded-lg text-sm font-semibold hover:bg-surface-container-high transition-colors"
         >
           <span className="material-symbols-outlined text-[17px]">quiz</span>
           Review Flashcards
         </button>
       </div>
     </div>
+  );
+}
+
+// ── Nav item ───────────────────────────────────────────────────────────────
+
+function NavItem({
+  icon,
+  label,
+  to,
+  active,
+  onClick,
+}: {
+  icon: string;
+  label: string;
+  to: string;
+  active: boolean;
+  onClick?: () => void;
+}) {
+  return (
+    <Link
+      to={to}
+      onClick={onClick}
+      className={`
+        flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-100
+        ${active
+          ? 'bg-primary/10 text-primary font-semibold'
+          : 'text-on-surface-variant font-medium hover:text-on-surface hover:bg-surface-container'
+        }
+      `}
+    >
+      <span
+        className="material-symbols-outlined text-[18px] flex-shrink-0"
+        style={{ fontVariationSettings: active ? "'FILL' 1" : "'FILL' 0" }}
+      >
+        {icon}
+      </span>
+      <span className="truncate">{label}</span>
+    </Link>
   );
 }
 
@@ -232,13 +275,15 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     return location.pathname.startsWith(to);
   };
 
+  const initials = (user?.firstName?.[0] ?? '') + (user?.lastName?.[0] ?? '') || 'U';
+
   return (
-    <div className="min-h-screen bg-background text-on-surface" style={{ fontFamily: '"Inter", system-ui, sans-serif' }}>
+    <div className="min-h-screen bg-background text-on-surface">
 
       {/* ── Mobile sidebar backdrop ─────────────────────────────────────── */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 lg:hidden"
+          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40 lg:hidden"
           onClick={() => setSidebarOpen(false)}
           aria-hidden="true"
         />
@@ -247,7 +292,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       {/* ── Sidebar ────────────────────────────────────────────────────── */}
       <nav
         className={`
-          fixed left-0 top-0 h-screen w-56 flex flex-col
+          fixed left-0 top-0 h-screen w-60 flex flex-col
           bg-surface-container-low
           border-r border-outline-variant
           z-50 transition-transform duration-200
@@ -257,99 +302,69 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       >
         {/* Brand */}
         <div className="h-14 flex items-center px-5 border-b border-outline-variant flex-shrink-0">
-          <Link to="/" className="flex items-center gap-2.5 group" onClick={() => setSidebarOpen(false)}>
-            <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center flex-shrink-0">
-              <span className="material-symbols-outlined text-on-primary text-[16px]" style={{ fontVariationSettings: "'FILL' 1" }}>school</span>
+          <Link
+            to="/"
+            className="flex items-center gap-2.5"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center flex-shrink-0">
+              <span
+                className="material-symbols-outlined text-on-primary text-[17px]"
+                style={{ fontVariationSettings: "'FILL' 1" }}
+              >
+                school
+              </span>
             </div>
-            <span className="text-sm font-semibold text-on-surface tracking-tight">Kiro</span>
+            <span className="text-base font-bold text-on-surface tracking-tight">Kiro</span>
           </Link>
         </div>
 
-        {/* Nav links */}
-        <div className="flex-1 overflow-y-auto py-3 px-2">
+        {/* Primary nav */}
+        <div className="flex-1 overflow-y-auto py-4 px-3">
           <div className="space-y-0.5">
-            {navItems.map(({ icon, label, to }) => {
-              const active = isActive(to);
-              return (
-                <Link
-                  key={label}
-                  to={to}
-                  onClick={() => setSidebarOpen(false)}
-                  className={`
-                    flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors duration-100
-                    ${active
-                      ? 'bg-primary/10 text-primary font-semibold'
-                      : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'
-                    }
-                  `}
-                >
-                  <span
-                    className="material-symbols-outlined text-[18px] flex-shrink-0"
-                    style={{ fontVariationSettings: active ? "'FILL' 1" : "'FILL' 0" }}
-                  >
-                    {icon}
-                  </span>
-                  <span>{label}</span>
-                </Link>
-              );
-            })}
+            {navItems.map(({ icon, label, to }) => (
+              <NavItem
+                key={label}
+                icon={icon}
+                label={label}
+                to={to}
+                active={isActive(to)}
+                onClick={() => setSidebarOpen(false)}
+              />
+            ))}
           </div>
 
           {/* Divider + secondary nav */}
-          <div className="mt-3 pt-3 border-t border-outline-variant space-y-0.5">
-            <Link
+          <div className="mt-4 pt-4 border-t border-outline-variant space-y-0.5">
+            <NavItem
+              icon="settings"
+              label="Settings"
               to="/settings"
+              active={isActive('/settings')}
               onClick={() => setSidebarOpen(false)}
-              className={`
-                flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors duration-100
-                ${isActive('/settings')
-                  ? 'bg-primary/10 text-primary font-semibold'
-                  : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'
-                }
-              `}
-            >
-              <span
-                className="material-symbols-outlined text-[18px] flex-shrink-0"
-                style={{ fontVariationSettings: isActive('/settings') ? "'FILL' 1" : "'FILL' 0" }}
-              >
-                settings
-              </span>
-              <span>Settings</span>
-            </Link>
-            <Link
+            />
+            <NavItem
+              icon="person"
+              label="Account"
               to="/account"
+              active={isActive('/account')}
               onClick={() => setSidebarOpen(false)}
-              className={`
-                flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors duration-100
-                ${isActive('/account')
-                  ? 'bg-primary/10 text-primary font-semibold'
-                  : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'
-                }
-              `}
-            >
-              <span
-                className="material-symbols-outlined text-[18px] flex-shrink-0"
-                style={{ fontVariationSettings: isActive('/account') ? "'FILL' 1" : "'FILL' 0" }}
-              >
-                person
-              </span>
-              <span>Account</span>
-            </Link>
+            />
           </div>
         </div>
 
-        {/* Bottom */}
-        <div className="border-t border-outline-variant p-2 flex-shrink-0 space-y-0.5">
+        {/* Bottom actions */}
+        <div className="border-t border-outline-variant p-3 flex-shrink-0 space-y-0.5">
           <button
             onClick={() => setShowSupport(true)}
-            className="flex items-center gap-2.5 px-3 py-2 rounded-lg w-full text-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
+            className="flex items-center gap-3 px-3 py-2.5 rounded-xl w-full text-sm font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
           >
             <span className="material-symbols-outlined text-[18px]">help_outline</span>
             <span>Support</span>
           </button>
           <button
             onClick={handleLogout}
-            className="flex items-center gap-2.5 px-3 py-2 rounded-lg w-full text-sm text-on-surface-variant hover:text-error hover:bg-error/5 transition-colors"
+            className="flex items-center gap-3 px-3 py-2.5 rounded-xl w-full text-sm font-medium text-on-surface-variant hover:text-error hover:bg-error/5 transition-colors"
           >
             <span className="material-symbols-outlined text-[18px]">logout</span>
             <span>Sign out</span>
@@ -360,7 +375,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       {/* ── Top Header ─────────────────────────────────────────────────── */}
       <header
         className={`
-          fixed top-0 left-0 right-0 lg:left-56 z-40 h-14
+          fixed top-0 left-0 right-0 lg:left-60 z-40 h-14
           flex items-center justify-between px-4 lg:px-6
           bg-background/90 backdrop-blur-xl
           transition-[border-color] duration-150
@@ -379,9 +394,9 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
             </span>
           </button>
 
-          <div className="relative flex-1">
-            <span className="absolute inset-y-0 left-0 flex items-center pl-2.5 pointer-events-none">
-              <span className="material-symbols-outlined text-[16px] text-on-surface-variant">search</span>
+          <div className="relative flex-1 hidden sm:block">
+            <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+              <span className="material-symbols-outlined text-[15px] text-on-surface-variant">search</span>
             </span>
             <input
               id="library-search"
@@ -393,10 +408,10 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               onChange={e => setSearchQuery(e.target.value)}
               onKeyDown={handleSearchKeyDown}
               className="
-                w-full h-8 pl-8 pr-3 text-sm
+                w-full h-8 pl-9 pr-3 text-sm
                 bg-surface-container border border-outline-variant rounded-lg
-                text-on-surface placeholder:text-on-surface-variant
-                focus:outline-none focus:ring-1 focus:ring-primary/50 focus:border-primary/50
+                text-on-surface placeholder:text-on-surface-variant/50
+                focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/10
                 transition-[border-color,box-shadow] duration-150
               "
             />
@@ -408,29 +423,29 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
           {/* Bell */}
           <div ref={notifRef} className="relative">
             <button
-              onClick={() => { setShowNotifications(p => !p); setShowStats(false); }}
-              className="p-1.5 text-on-surface-variant hover:text-on-surface rounded-lg hover:bg-surface-container transition-colors"
+              onClick={() => { setShowNotifications(p => !p); setShowStats(false); setShowAvatarMenu(false); }}
+              className="p-2 text-on-surface-variant hover:text-on-surface rounded-lg hover:bg-surface-container transition-colors"
               aria-label="Notifications"
             >
-              <span className="material-symbols-outlined text-[20px]">notifications</span>
+              <span className="material-symbols-outlined text-[19px]">notifications</span>
             </button>
             {showNotifications && <NotificationPanel onClose={() => setShowNotifications(false)} />}
           </div>
 
-          {/* Streak bolt */}
+          {/* Streak */}
           <div ref={statsRef} className="relative">
             <button
-              onClick={() => { setShowStats(p => !p); setShowNotifications(false); }}
-              className="p-1.5 text-on-surface-variant hover:text-on-surface rounded-lg hover:bg-surface-container transition-colors"
+              onClick={() => { setShowStats(p => !p); setShowNotifications(false); setShowAvatarMenu(false); }}
+              className="p-2 text-on-surface-variant hover:text-on-surface rounded-lg hover:bg-surface-container transition-colors"
               aria-label="Study streak"
             >
-              <span className="material-symbols-outlined text-[20px]">bolt</span>
+              <span className="material-symbols-outlined text-[19px]">bolt</span>
             </button>
             {showStats && <StudyStatsPanel onClose={() => setShowStats(false)} />}
           </div>
 
           {/* Divider */}
-          <div className="w-px h-5 bg-outline-variant mx-1" />
+          <div className="w-px h-5 bg-outline-variant mx-1.5" />
 
           {/* Upload CTA */}
           <Link
@@ -438,7 +453,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
             className="
               flex items-center gap-1.5 h-8 px-3
               bg-primary text-on-primary
-              rounded-lg text-sm font-medium
+              rounded-lg text-sm font-semibold
               hover:opacity-90 active:scale-[0.97]
               transition-[opacity,transform] duration-100
             "
@@ -450,8 +465,8 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
           {/* Avatar + dropdown */}
           <div ref={avatarRef} className="relative ml-1">
             <button
-              onClick={() => setShowAvatarMenu(p => !p)}
-              className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-outline-variant hover:ring-primary/40 transition-[box-shadow] flex-shrink-0"
+              onClick={() => { setShowAvatarMenu(p => !p); setShowNotifications(false); setShowStats(false); }}
+              className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-outline-variant hover:ring-primary/30 transition-shadow flex-shrink-0"
               aria-label="User menu"
               aria-expanded={showAvatarMenu}
             >
@@ -459,47 +474,45 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                 <img src={user.imageUrl} alt={user.firstName ?? 'User'} className="w-full h-full object-cover" />
               ) : (
                 <div className="w-full h-full bg-primary flex items-center justify-center text-on-primary text-xs font-bold">
-                  {user?.firstName?.[0] ?? 'U'}
+                  {initials}
                 </div>
               )}
             </button>
 
             {showAvatarMenu && (
-              <div className="absolute right-0 top-10 w-52 bg-surface-container-low border border-outline-variant rounded-xl shadow-2xl py-1 z-50">
-                <div className="px-4 py-2.5 border-b border-outline-variant">
+              <div className="absolute right-0 top-10 w-52 bg-surface-container-low border border-outline-variant rounded-xl shadow-2xl py-1.5 z-50">
+                <div className="px-4 py-2.5 border-b border-outline-variant mb-1">
                   <p className="text-sm font-semibold text-on-surface truncate">
                     {user?.firstName} {user?.lastName}
                   </p>
                   <p className="text-xs text-on-surface-variant truncate mt-0.5">
-                    {user?.primaryEmailAddress?.emailAddress}
+                    {(user as { primaryEmailAddress?: { emailAddress?: string } })?.primaryEmailAddress?.emailAddress}
                   </p>
                 </div>
-                <div className="py-1">
-                  <Link
-                    to="/account"
-                    onClick={() => setShowAvatarMenu(false)}
-                    className="flex items-center gap-2.5 px-4 py-2 text-sm text-on-surface hover:bg-surface-container transition-colors"
-                  >
-                    <span className="material-symbols-outlined text-[16px] text-on-surface-variant">person</span>
-                    Account
-                  </Link>
-                  <Link
-                    to="/settings"
-                    onClick={() => setShowAvatarMenu(false)}
-                    className="flex items-center gap-2.5 px-4 py-2 text-sm text-on-surface hover:bg-surface-container transition-colors"
-                  >
-                    <span className="material-symbols-outlined text-[16px] text-on-surface-variant">settings</span>
-                    Settings
-                  </Link>
-                  <div className="border-t border-outline-variant my-1" />
-                  <button
-                    onClick={handleLogout}
-                    className="flex items-center gap-2.5 px-4 py-2 text-sm text-error hover:bg-error/5 transition-colors w-full text-left"
-                  >
-                    <span className="material-symbols-outlined text-[16px]">logout</span>
-                    Sign out
-                  </button>
-                </div>
+                <Link
+                  to="/account"
+                  onClick={() => setShowAvatarMenu(false)}
+                  className="flex items-center gap-2.5 px-4 py-2 text-sm text-on-surface hover:bg-surface-container transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[15px] text-on-surface-variant">person</span>
+                  Account
+                </Link>
+                <Link
+                  to="/settings"
+                  onClick={() => setShowAvatarMenu(false)}
+                  className="flex items-center gap-2.5 px-4 py-2 text-sm text-on-surface hover:bg-surface-container transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[15px] text-on-surface-variant">settings</span>
+                  Settings
+                </Link>
+                <div className="border-t border-outline-variant my-1" />
+                <button
+                  onClick={handleLogout}
+                  className="flex items-center gap-2.5 px-4 py-2 text-sm text-error hover:bg-error/5 transition-colors w-full text-left"
+                >
+                  <span className="material-symbols-outlined text-[15px]">logout</span>
+                  Sign out
+                </button>
               </div>
             )}
           </div>
@@ -507,8 +520,8 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       </header>
 
       {/* ── Main Content ────────────────────────────────────────────────── */}
-      <main className="pt-14 pb-16 px-4 lg:px-8 lg:ml-56 min-h-screen">
-        <div className="max-w-7xl mx-auto py-8 animate-fade-up">
+      <main className="pt-14 pb-16 lg:ml-60 min-h-screen">
+        <div className="px-5 lg:px-8 max-w-screen-xl mx-auto py-8 animate-fade-up">
           {children}
         </div>
       </main>

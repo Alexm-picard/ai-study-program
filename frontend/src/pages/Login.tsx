@@ -2,8 +2,22 @@ import { SignIn } from '@clerk/clerk-react';
 
 export const Login = () => {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <SignIn routing="path" path="/login" signUpUrl="/register" />
+    <div className="auth-page">
+      <div className="w-full max-w-sm">
+        <div className="text-center mb-8">
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-primary mb-4">
+            <span
+              className="material-symbols-outlined text-on-primary text-[22px]"
+              style={{ fontVariationSettings: "'FILL' 1" }}
+            >
+              school
+            </span>
+          </div>
+          <h1 className="text-2xl font-bold text-on-surface tracking-tight">Welcome back</h1>
+          <p className="text-sm text-on-surface-variant mt-1">Sign in to your Kiro account</p>
+        </div>
+        <SignIn routing="path" path="/login" signUpUrl="/register" />
+      </div>
     </div>
   );
 };

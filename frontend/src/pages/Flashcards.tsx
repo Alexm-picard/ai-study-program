@@ -1,15 +1,39 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import type { Flashcard } from '../types';
 import { Layout } from '../components/Layout';
 
-// SM-2 quality → simplified 4-button UX
+// SM-2 quality → 4-button UX
 const REVIEW_OPTIONS = [
-  { quality: 0, label: 'Again',  sublabel: 'Forgot',     className: 'bg-error-container text-error border-error/20 hover:bg-error-container/80' },
-  { quality: 2, label: 'Hard',   sublabel: 'Difficult',  className: 'bg-surface-container text-on-surface-variant border-outline-variant hover:bg-surface-container-high' },
-  { quality: 4, label: 'Good',   sublabel: 'Remembered', className: 'bg-tertiary-container text-tertiary border-tertiary/20 hover:bg-tertiary-container/80' },
-  { quality: 5, label: 'Easy',   sublabel: 'Perfect',    className: 'bg-primary/10 text-primary border-primary/20 hover:bg-primary/20' },
+  {
+    quality: 0,
+    label: 'Again',
+    sublabel: 'Forgot completely',
+    className: 'bg-error-container text-error border-error/20 hover:bg-error-container/80',
+    key: '1',
+  },
+  {
+    quality: 2,
+    label: 'Hard',
+    sublabel: 'With difficulty',
+    className: 'bg-surface-container text-on-surface-variant border-outline-variant hover:bg-surface-container-high',
+    key: '2',
+  },
+  {
+    quality: 4,
+    label: 'Good',
+    sublabel: 'Remembered',
+    className: 'bg-tertiary-container text-on-tertiary-container border-tertiary/20 hover:bg-tertiary-container/80',
+    key: '3',
+  },
+  {
+    quality: 5,
+    label: 'Easy',
+    sublabel: 'Perfect recall',
+    className: 'bg-primary/10 text-primary border-primary/20 hover:bg-primary/20',
+    key: '4',
+  },
 ];
 
 export const Flashcards = () => {
@@ -19,12 +43,9 @@ export const Flashcards = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [startTime, setStartTime] = useState<number>(Date.now());
+  const [sessionCount, setSessionCount] = useState(0); // cards reviewed in this session
 
-  useEffect(() => {
-    loadDueCards();
-  }, []);
-
-  const loadDueCards = async () => {
+  const loadDueCards = useCallback(async () => {
     setLoading(true);
     try {
       const cards = await api.getDueFlashcards(20);
@@ -37,14 +58,19 @@ export const Flashcards = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const handleReview = async (quality: number) => {
+  useEffect(() => {
+    loadDueCards();
+  }, [loadDueCards]);
+
+  const handleReview = useCallback(async (quality: number) => {
     if (currentCardIndex >= dueCards.length) return;
     const currentCard = dueCards[currentCardIndex];
     const responseTime = Math.floor((Date.now() - startTime) / 1000);
     try {
       await api.reviewFlashcard(currentCard.cardId, { quality, responseTime });
+      setSessionCount(c => c + 1);
       if (currentCardIndex < dueCards.length - 1) {
         setCurrentCardIndex(currentCardIndex + 1);
         setShowAnswer(false);
@@ -55,22 +81,40 @@ export const Flashcards = () => {
     } catch {
       setError('Failed to submit review');
     }
-  };
+  }, [currentCardIndex, dueCards, startTime]);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        if (!showAnswer) setShowAnswer(true);
+      }
+      if (showAnswer) {
+        const opt = REVIEW_OPTIONS.find(o => o.key === e.key);
+        if (opt) handleReview(opt.quality);
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [showAnswer, handleReview]);
 
   const currentCard = dueCards[currentCardIndex];
-  const progress = dueCards.length > 0 ? (currentCardIndex / dueCards.length) * 100 : 0;
+  const totalCards = dueCards.length + sessionCount;
+  const progress = totalCards > 0 ? (sessionCount / totalCards) * 100 : 0;
 
   if (loading) {
     return (
       <Layout>
         <div className="max-w-2xl mx-auto">
-          <header className="mb-10">
-            <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Spaced Repetition</p>
-            <h2 className="text-4xl font-bold text-on-surface">Flashcards</h2>
-          </header>
+          <div className="mb-8">
+            <p className="page-eyebrow">Spaced Repetition</p>
+            <h1 className="page-title">Flashcards</h1>
+          </div>
           <div className="flex flex-col items-center justify-center py-24">
-            <span className="material-symbols-outlined text-4xl text-on-surface-variant animate-spin">progress_activity</span>
-            <p className="text-sm text-on-surface-variant font-inter mt-3">Loading flashcards…</p>
+            <div className="spinner w-8 h-8" />
+            <p className="text-sm text-on-surface-variant mt-4">Loading flashcards…</p>
           </div>
         </div>
       </Layout>
@@ -81,12 +125,12 @@ export const Flashcards = () => {
     return (
       <Layout>
         <div className="max-w-2xl mx-auto">
-          <header className="mb-10">
-            <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Spaced Repetition</p>
-            <h2 className="text-4xl font-bold text-on-surface">Flashcards</h2>
-          </header>
-          <div className="flex items-center gap-2 rounded-xl bg-error-container/30 border border-error/20 px-4 py-3 font-inter text-sm text-on-error-container">
-            <span className="material-symbols-outlined text-[18px]">error</span>
+          <div className="mb-8">
+            <p className="page-eyebrow">Spaced Repetition</p>
+            <h1 className="page-title">Flashcards</h1>
+          </div>
+          <div className="flex items-center gap-2.5 rounded-xl bg-error-container/20 border border-error/15 px-4 py-3 text-sm text-on-surface">
+            <span className="material-symbols-outlined text-error text-[17px]">error</span>
             {error}
           </div>
         </div>
@@ -94,35 +138,50 @@ export const Flashcards = () => {
     );
   }
 
+  // Session complete
   if (dueCards.length === 0) {
     return (
       <Layout>
         <div className="max-w-2xl mx-auto">
-          <header className="mb-10">
-            <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Spaced Repetition</p>
-            <h2 className="text-4xl font-bold text-on-surface">Flashcards</h2>
-          </header>
-          <div className="bg-surface-container-low rounded-2xl border border-outline-variant/20 p-14 text-center">
+          <div className="mb-8">
+            <p className="page-eyebrow">Spaced Repetition</p>
+            <h1 className="page-title">Flashcards</h1>
+          </div>
+          <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-12 text-center">
             <div className="w-20 h-20 rounded-2xl bg-tertiary-container flex items-center justify-center mx-auto mb-5">
-              <span className="material-symbols-outlined text-tertiary text-4xl">check_circle</span>
+              <span
+                className="material-symbols-outlined text-tertiary text-4xl"
+                style={{ fontVariationSettings: "'FILL' 1" }}
+              >
+                check_circle
+              </span>
             </div>
-            <h3 className="text-2xl font-bold text-on-surface mb-2">All caught up!</h3>
-            <p className="text-sm text-on-surface-variant font-inter mb-8 max-w-xs mx-auto leading-relaxed">
-              No cards are due for review right now. Check back later or upload more documents to generate new flashcards.
+            <h2 className="text-2xl font-bold text-on-surface mb-2">
+              {sessionCount > 0 ? 'Session complete!' : 'All caught up!'}
+            </h2>
+            {sessionCount > 0 && (
+              <p className="text-sm text-on-surface-variant mb-2">
+                You reviewed <span className="font-semibold text-on-surface">{sessionCount} card{sessionCount !== 1 ? 's' : ''}</span> in this session.
+              </p>
+            )}
+            <p className="text-sm text-on-surface-variant leading-relaxed mb-8 max-w-xs mx-auto">
+              {sessionCount > 0
+                ? 'Great work! Your spaced repetition schedule has been updated.'
+                : 'No cards are due right now. Come back later or generate new ones from your study sessions.'}
             </p>
-            <div className="flex items-center justify-center gap-3">
+            <div className="flex items-center justify-center gap-3 flex-wrap">
               <button
                 onClick={loadDueCards}
-                className="inline-flex items-center gap-2 bg-primary text-on-primary px-6 py-3 rounded-xl text-sm font-bold hover:opacity-90 transition-all active:scale-[0.98]"
+                className="btn btn-primary btn-md"
               >
-                <span className="material-symbols-outlined text-[18px]">refresh</span>
+                <span className="material-symbols-outlined text-[17px]">refresh</span>
                 Refresh
               </button>
               <Link
                 to="/study?mode=generate"
-                className="inline-flex items-center gap-2 bg-surface-container-highest text-on-surface px-6 py-3 rounded-xl text-sm font-bold hover:bg-surface-container transition-all"
+                className="btn btn-secondary btn-md"
               >
-                <span className="material-symbols-outlined text-[18px]">style</span>
+                <span className="material-symbols-outlined text-[17px]">style</span>
                 Generate Cards
               </Link>
             </div>
@@ -132,57 +191,81 @@ export const Flashcards = () => {
     );
   }
 
+  const remaining = dueCards.length - currentCardIndex;
+
   return (
     <Layout>
       <div className="max-w-2xl mx-auto">
 
-        <header className="mb-8">
-          <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Spaced Repetition</p>
-          <h2 className=" text-4xl font-bold text-on-surface">Flashcards</h2>
-        </header>
-
-        {/* Progress */}
-        <div className="flex items-center justify-between mb-3">
-          <span className="text-sm font-semibold text-on-surface font-inter">
-            {currentCardIndex + 1}{' '}
-            <span className="text-on-surface-variant font-normal">of {dueCards.length}</span>
-          </span>
-          <span className="text-xs font-bold text-primary bg-primary/10 px-3 py-1 rounded-full font-inter">
-            {dueCards.length - currentCardIndex} remaining
-          </span>
-        </div>
-        <div className="w-full bg-surface-container-highest rounded-full h-1.5 mb-8 overflow-hidden">
-          <div
-            className="bg-primary h-full rounded-full transition-all duration-500"
-            style={{ width: `${progress}%` }}
-          />
+        {/* Header */}
+        <div className="mb-8 flex items-start justify-between gap-4">
+          <div>
+            <p className="page-eyebrow">Spaced Repetition</p>
+            <h1 className="page-title">Flashcards</h1>
+          </div>
+          <div className="flex items-center gap-2 text-sm text-on-surface-variant mt-1">
+            <span
+              className="text-xs font-semibold text-primary bg-primary/10 px-3 py-1.5 rounded-full"
+            >
+              {remaining} remaining
+            </span>
+          </div>
         </div>
 
-        {/* Card */}
-        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/20 shadow-sm overflow-hidden mb-4 min-h-[280px] flex flex-col justify-center px-10 py-8">
-          <div className="space-y-6">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant font-inter mb-3">Question</p>
-              <p className="text-xl text-on-surface  leading-relaxed">{currentCard.question}</p>
+        {/* Progress bar */}
+        <div className="mb-7">
+          <div className="flex items-center justify-between text-xs text-on-surface-variant mb-2">
+            <span className="font-medium">
+              {sessionCount} reviewed
+            </span>
+            <span>{Math.round(progress)}% complete</span>
+          </div>
+          <div className="w-full bg-surface-container-high rounded-full h-2 overflow-hidden">
+            <div
+              className="bg-primary h-full rounded-full transition-all duration-500"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Card — uses flip animation */}
+        <div className="flip-card mb-5" style={{ height: 300 }}>
+          <div className={`flip-card-inner ${showAnswer ? 'flipped' : ''}`}>
+            {/* Front — question */}
+            <div className="flip-card-front bg-surface-container-low border border-outline-variant rounded-2xl shadow-sm flex flex-col justify-center px-10 py-8">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-4">Question</p>
+              <p className="text-xl text-on-surface leading-relaxed">{currentCard.question}</p>
+              <p className="text-xs text-on-surface-variant/50 mt-auto pt-6 text-center">
+                Press Space or Enter to reveal answer
+              </p>
             </div>
 
-            {showAnswer && (
-              <div className="border-t border-outline-variant/30 pt-6">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant font-inter mb-3">Answer</p>
-                <p className="text-xl text-on-surface  leading-relaxed">{currentCard.answer}</p>
+            {/* Back — answer */}
+            <div className="flip-card-back bg-surface-container-low border border-primary/20 rounded-2xl shadow-sm flex flex-col justify-center px-10 py-8">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-4">Question</p>
+                <p className="text-base text-on-surface-variant leading-relaxed mb-6">{currentCard.question}</p>
+                <div className="border-t border-outline-variant/30 pt-5">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-primary mb-3">Answer</p>
+                  <p className="text-xl text-on-surface leading-relaxed">{currentCard.answer}</p>
+                </div>
               </div>
-            )}
+            </div>
           </div>
         </div>
 
         {/* Card meta */}
-        <div className="flex items-center gap-4 mb-6 justify-center">
-          <span className="text-xs text-on-surface-variant font-inter">
+        <div className="flex items-center justify-center gap-5 mb-6">
+          <span className="text-xs text-on-surface-variant">
             Interval: <span className="font-semibold text-on-surface">{currentCard.interval}d</span>
           </span>
           <span className="w-px h-3 bg-outline-variant" />
-          <span className="text-xs text-on-surface-variant font-inter">
+          <span className="text-xs text-on-surface-variant">
             Ease: <span className="font-semibold text-on-surface">{currentCard.easinessFactor.toFixed(2)}</span>
+          </span>
+          <span className="w-px h-3 bg-outline-variant" />
+          <span className="text-xs text-on-surface-variant">
+            Card {currentCardIndex + 1}/{dueCards.length}
           </span>
         </div>
 
@@ -190,24 +273,28 @@ export const Flashcards = () => {
         {!showAnswer ? (
           <button
             onClick={() => setShowAnswer(true)}
-            className="w-full py-3.5 px-4 bg-primary text-on-primary text-sm font-bold rounded-xl hover:opacity-90 transition-all active:scale-[0.99]"
+            className="w-full btn btn-primary"
+            style={{ padding: '0.875rem 1.5rem', fontSize: '0.9375rem' }}
           >
+            <span className="material-symbols-outlined text-[18px]">visibility</span>
             Reveal Answer
           </button>
         ) : (
           <div>
-            <p className="text-center text-xs font-bold uppercase tracking-wider text-on-surface-variant font-inter mb-4">
+            <p className="text-center text-xs font-semibold uppercase tracking-wider text-on-surface-variant mb-4">
               How well did you remember?
+              <span className="ml-2 opacity-50">(1–4)</span>
             </p>
             <div className="grid grid-cols-4 gap-2">
-              {REVIEW_OPTIONS.map(({ quality, label, sublabel, className }) => (
+              {REVIEW_OPTIONS.map(({ quality, label, sublabel, className, key }) => (
                 <button
                   key={quality}
                   onClick={() => handleReview(quality)}
-                  className={`py-3 px-2 border rounded-xl transition-all active:scale-[0.97] ${className}`}
+                  className={`py-3.5 px-2 border rounded-xl transition-all active:scale-[0.97] flex flex-col items-center gap-0.5 ${className}`}
                 >
+                  <span className="text-[10px] font-bold text-on-surface-variant/60 mb-0.5">[{key}]</span>
                   <p className="text-sm font-bold">{label}</p>
-                  <p className="text-xs opacity-70 mt-0.5 font-inter">{sublabel}</p>
+                  <p className="text-xs opacity-60">{sublabel}</p>
                 </button>
               ))}
             </div>

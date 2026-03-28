@@ -5,110 +5,100 @@ import { useAuth } from '../contexts/AuthContext';
 import { api } from '../lib/api';
 import type { Document, Flashcard, UserPreferences, ChatSession } from '../types/index';
 
-// Circular progress SVG — r=88 → circumference ≈ 552.92
-function CircularProgress({ percent }: { percent: number }) {
-  const r = 88;
-  const circumference = 2 * Math.PI * r;
-  const offset = circumference * (1 - percent / 100);
-
-  return (
-    <div className="relative flex items-center justify-center">
-      <div
-        className="rounded-full flex items-center justify-center relative"
-        style={{
-          width: 192,
-          height: 192,
-          border: '12px solid var(--color-surface-container-highest)',
-        }}
-      >
-        <svg
-          className="absolute inset-0 w-full h-full -rotate-90"
-          viewBox="0 0 192 192"
-        >
-          <circle
-            cx="96"
-            cy="96"
-            r={r}
-            fill="transparent"
-            stroke="var(--color-primary)"
-            strokeWidth="12"
-            strokeDasharray={circumference}
-            strokeDashoffset={offset}
-            strokeLinecap="round"
-          />
-        </svg>
-        <div className="text-center z-10">
-          <span className="block text-4xl font-bold text-primary">
-            {percent}%
-          </span>
-          <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant font-inter">
-            Overall Today
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ProgressBar({
-  label,
-  value,
-  max,
-  displayValue,
-  color = 'bg-primary',
-}: {
-  label: string;
-  value: number;
-  max: number;
-  displayValue: string;
-  color?: string;
-}) {
-  const pct = Math.min(100, (value / max) * 100);
-  return (
-    <div className="space-y-2">
-      <div className="flex justify-between text-xs font-bold uppercase tracking-wider text-on-surface-variant font-inter">
-        <span>{label}</span>
-        <span>{displayValue}</span>
-      </div>
-      <div className="h-2 w-full bg-surface-container-highest rounded-full overflow-hidden">
-        <div className={`h-full ${color} rounded-full`} style={{ width: `${pct}%` }} />
-      </div>
-    </div>
-  );
-}
-
-function getDocIcon(fileType: string) {
-  switch (fileType.toUpperCase()) {
-    case 'PDF': return { icon: 'picture_as_pdf', bg: 'bg-error-container', text: 'text-error' };
-    case 'DOCX': return { icon: 'description', bg: 'bg-primary-container', text: 'text-on-primary-container' };
-    case 'IMAGE': return { icon: 'image', bg: 'bg-tertiary-container', text: 'text-on-tertiary-container' };
-    case 'AUDIO': return { icon: 'audio_file', bg: 'bg-secondary-container', text: 'text-on-secondary-container' };
-    default: return { icon: 'description', bg: 'bg-surface-container', text: 'text-on-surface-variant' };
-  }
-}
-
-function getStatusBadge(status: string) {
-  switch (status.toUpperCase()) {
-    case 'COMPLETED': return { label: 'Ready', className: 'chip-success' };
-    case 'PROCESSING': return { label: 'Processing', className: 'chip-warning' };
-    case 'PENDING': return { label: 'Pending', className: 'chip-info' };
-    case 'FAILED': return { label: 'Failed', className: 'chip-error' };
-    default: return { label: status, className: 'chip-muted' };
-  }
-}
+// ── Helpers ───────────────────────────────────────────────────────────────
 
 function timeAgo(dateStr: string): string {
   const parsed = new Date(dateStr.endsWith('Z') ? dateStr : dateStr + 'Z');
   const diff = Math.max(0, Date.now() - parsed.getTime());
   const minutes = Math.floor(diff / 60000);
   if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} minute${minutes !== 1 ? 's' : ''} ago`;
+  if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours !== 1 ? 's' : ''} ago`;
+  if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
   if (days === 1) return 'Yesterday';
   return `${days} days ago`;
 }
+
+function getDocMeta(fileType: string): { icon: string; bg: string; text: string } {
+  switch (fileType.toUpperCase()) {
+    case 'PDF':   return { icon: 'picture_as_pdf', bg: 'bg-error-container',     text: 'text-error' };
+    case 'DOCX':  return { icon: 'description',    bg: 'bg-primary-container',   text: 'text-on-primary-container' };
+    case 'IMAGE': return { icon: 'image',           bg: 'bg-tertiary-container',  text: 'text-on-tertiary-container' };
+    case 'AUDIO': return { icon: 'audio_file',      bg: 'bg-secondary-container', text: 'text-on-secondary-container' };
+    default:      return { icon: 'article',         bg: 'bg-surface-container',   text: 'text-on-surface-variant' };
+  }
+}
+
+function getStatusMeta(status: string): { label: string; chip: string } {
+  switch (status.toUpperCase()) {
+    case 'COMPLETED':  return { label: 'Ready',      chip: 'chip-success' };
+    case 'PROCESSING': return { label: 'Processing', chip: 'chip-warning' };
+    case 'PENDING':    return { label: 'Pending',    chip: 'chip-info' };
+    case 'FAILED':     return { label: 'Failed',     chip: 'chip-error' };
+    default:           return { label: status,       chip: 'chip-muted' };
+  }
+}
+
+// ── Stat card ─────────────────────────────────────────────────────────────
+
+function StatCard({
+  icon,
+  label,
+  value,
+  sub,
+  loading,
+  to,
+  iconBg,
+  iconColor,
+}: {
+  icon: string;
+  label: string;
+  value: string | number;
+  sub?: string;
+  loading?: boolean;
+  to?: string;
+  iconBg?: string;
+  iconColor?: string;
+}) {
+  const inner = (
+    <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-5 flex items-start gap-4 transition-all duration-150 hover:border-outline hover:shadow-sm">
+      <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${iconBg ?? 'bg-primary/10'}`}>
+        <span className={`material-symbols-outlined text-[20px] ${iconColor ?? 'text-primary'}`}>{icon}</span>
+      </div>
+      <div className="min-w-0">
+        <p className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">{label}</p>
+        {loading ? (
+          <div className="skeleton h-6 w-16 mt-1 rounded" />
+        ) : (
+          <p className="text-xl font-bold text-on-surface mt-0.5 leading-none">{value}</p>
+        )}
+        {sub && !loading && (
+          <p className="text-xs text-on-surface-variant mt-1">{sub}</p>
+        )}
+      </div>
+    </div>
+  );
+  if (to) return <Link to={to}>{inner}</Link>;
+  return inner;
+}
+
+// ── Session row ───────────────────────────────────────────────────────────
+
+const MODE_CHIP: Record<string, string> = {
+  socratic_questioning: 'chip-info',
+  direct_explanation:   'chip-muted',
+  active_recall:        'chip-success',
+  flashcard_generation: 'chip-warning',
+};
+const MODE_LABELS: Record<string, string> = {
+  socratic_questioning: 'Socratic',
+  direct_explanation:   'Direct',
+  active_recall:        'Recall',
+  flashcard_generation: 'Generate',
+};
+
+// ── Page ──────────────────────────────────────────────────────────────────
 
 export const Home = () => {
   const { user } = useAuth();
@@ -125,7 +115,7 @@ export const Home = () => {
     async function load() {
       try {
         const [docsResult, cardsResult, prefsResult, sessionsResult] = await Promise.allSettled([
-          api.getDocuments(1, 3),
+          api.getDocuments(1, 4),
           api.getDueFlashcards(100),
           api.getPreferences(),
           api.listChatSessions(),
@@ -134,7 +124,7 @@ export const Home = () => {
         if (docsResult.status === 'fulfilled') setRecentDocs(docsResult.value.documents);
         if (cardsResult.status === 'fulfilled') setDueCards(cardsResult.value);
         if (prefsResult.status === 'fulfilled') setPrefs(prefsResult.value);
-        if (sessionsResult.status === 'fulfilled') setSessions(sessionsResult.value.slice(0, 3));
+        if (sessionsResult.status === 'fulfilled') setSessions(sessionsResult.value.slice(0, 4));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -143,242 +133,321 @@ export const Home = () => {
     return () => { cancelled = true; };
   }, []);
 
+  // Suppress unused prefs warning — used for future goal display
+  void prefs;
+
   const dueCount = dueCards.length;
-  const completedDocs = recentDocs.filter(d => d.processingStatus === 'COMPLETED').length;
-  const totalDocs = recentDocs.length;
-  const overallPct = totalDocs > 0 ? Math.round((completedDocs / totalDocs) * 100) : 0;
-  const flashcardsGoal = prefs?.dailyFlashcardsGoal ?? 20;
+  const docCount = recentDocs.length;
+
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const isNewUser = !loading && recentDocs.length === 0 && sessions.length === 0;
 
   return (
     <Layout>
-      <div className="max-w-7xl mx-auto">
+      {/* ── Page header ─────────────────────────────────────────────── */}
+      <div className="mb-8 flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <p className="page-eyebrow">{greeting}</p>
+          <h1 className="page-title">{firstName}</h1>
+          {!loading && (
+            <p className="text-sm text-on-surface-variant mt-1.5">
+              {isNewUser
+                ? 'Upload your first document to get started.'
+                : `${docCount} document${docCount !== 1 ? 's' : ''} in your library · ${dueCount} card${dueCount !== 1 ? 's' : ''} due`}
+            </p>
+          )}
+        </div>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <Link
+            to="/study"
+            className="btn btn-secondary btn-md"
+          >
+            <span className="material-symbols-outlined text-[17px]">chat</span>
+            Study
+          </Link>
+          <Link
+            to="/documents"
+            className="btn btn-primary btn-md"
+          >
+            <span className="material-symbols-outlined text-[17px]">upload_file</span>
+            Upload
+          </Link>
+        </div>
+      </div>
 
-        {/* Page Header */}
-        <header className="mb-10">
-          <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">
-            Welcome back, {firstName}
-          </p>
-          <h2 className="text-4xl font-bold text-on-surface">
-            Digital Workspace
-          </h2>
-        </header>
-
-        {/* Bento Grid */}
-        <div className="grid grid-cols-12 gap-6">
-
-          {/* ── Daily Progress ── col-span-8 */}
-          <section className="col-span-12 lg:col-span-8 bg-surface-container-low p-8 rounded-xl grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-2xl font-semibold">Daily Progress</h3>
-                  <Link
-                    to="/settings"
-                    className="text-xs font-bold uppercase tracking-widest text-primary/60 hover:text-primary transition-colors font-inter"
-                  >
-                    Edit Goals
-                  </Link>
-                </div>
-                <p className="text-sm text-on-surface-variant font-inter mb-6">
-                  {totalDocs === 0
-                    ? 'Upload your first document to get started.'
-                    : `${completedDocs} of ${totalDocs} document${totalDocs !== 1 ? 's' : ''} fully vectorized.`}
-                </p>
-              </div>
-              <div className="space-y-6">
-                <ProgressBar
-                  label="Documents Processed"
-                  value={completedDocs}
-                  max={Math.max(totalDocs, 1)}
-                  displayValue={loading ? '—' : `${completedDocs} / ${totalDocs}`}
-                />
-                <ProgressBar
-                  label="Flashcards Due"
-                  value={Math.min(dueCount, flashcardsGoal)}
-                  max={flashcardsGoal}
-                  displayValue={loading ? '—' : `${dueCount} / ${flashcardsGoal} goal`}
-                  color="bg-tertiary"
-                />
-              </div>
+      {/* ── New user onboarding ──────────────────────────────────────── */}
+      {isNewUser && (
+        <section className="mb-8 bg-primary/5 border border-primary/15 rounded-2xl p-7">
+          <div className="flex items-start gap-5">
+            <div className="w-12 h-12 rounded-2xl bg-primary/15 flex items-center justify-center flex-shrink-0">
+              <span
+                className="material-symbols-outlined text-primary text-2xl"
+                style={{ fontVariationSettings: "'FILL' 1" }}
+              >
+                rocket_launch
+              </span>
             </div>
-            <div className="flex items-center justify-center">
-              <CircularProgress percent={overallPct} />
-            </div>
-          </section>
-
-          {/* ── Upcoming Reviews ── col-span-4 */}
-          <section className="col-span-12 lg:col-span-4 bg-primary text-on-primary p-8 rounded-xl flex flex-col justify-between relative overflow-hidden group">
-            <div className="absolute -top-12 -right-12 w-48 h-48 bg-white/5 rounded-full blur-3xl group-hover:bg-white/10 transition-all duration-700 pointer-events-none" />
-            <div>
-              <span className="material-symbols-outlined text-4xl mb-4 block">auto_awesome</span>
-              <h3 className="text-3xl font-bold mb-2">Upcoming Reviews</h3>
-              <p className="text-primary-fixed/70 text-sm leading-relaxed mb-6 font-inter">
-                You have{' '}
-                <span className="text-on-primary font-bold">
-                  {loading ? '…' : `${dueCount} flashcard${dueCount !== 1 ? 's' : ''}`}
-                </span>{' '}
-                due for spaced repetition review today.
+            <div className="flex-1">
+              <h2 className="font-semibold text-on-surface text-base mb-1">Welcome to Kiro</h2>
+              <p className="text-sm text-on-surface-variant leading-relaxed mb-5 max-w-prose">
+                Upload a document to get started — Kiro will extract key concepts, generate flashcards with spaced repetition scheduling, and let you chat with your notes using AI.
               </p>
+              <div className="flex items-center gap-3 flex-wrap">
+                <Link to="/documents" className="btn btn-primary btn-md">
+                  <span className="material-symbols-outlined text-[17px]">upload_file</span>
+                  Upload your first document
+                </Link>
+                <Link to="/study" className="btn btn-secondary btn-md">
+                  <span className="material-symbols-outlined text-[17px]">chat</span>
+                  Try the AI study chat
+                </Link>
+              </div>
             </div>
+          </div>
+          {/* Step indicators */}
+          <div className="mt-6 grid grid-cols-3 gap-3">
+            {[
+              { icon: 'upload_file', label: 'Upload a document', done: false },
+              { icon: 'auto_awesome', label: 'AI generates flashcards', done: false },
+              { icon: 'school', label: 'Review with spaced repetition', done: false },
+            ].map(({ icon, label }, i) => (
+              <div key={i} className="flex items-center gap-2.5 text-sm text-on-surface-variant">
+                <div className="w-7 h-7 rounded-full bg-surface-container-high flex items-center justify-center text-xs font-bold text-on-surface-variant flex-shrink-0">
+                  {i + 1}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-[14px]">{icon}</span>
+                  <span className="leading-tight text-xs">{label}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* ── Stats row ───────────────────────────────────────────────── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <StatCard
+          icon="folder_open"
+          label="Documents"
+          value={loading ? '' : docCount}
+          sub="in your library"
+          loading={loading}
+          to="/documents"
+          iconBg="bg-primary/10"
+          iconColor="text-primary"
+        />
+        <StatCard
+          icon="quiz"
+          label="Cards due"
+          value={loading ? '' : dueCount}
+          sub={dueCount > 0 ? 'ready for review' : 'all caught up'}
+          loading={loading}
+          to="/flashcards"
+          iconBg={dueCount > 0 ? 'bg-tertiary/10' : 'bg-tertiary/10'}
+          iconColor="text-tertiary"
+        />
+        <StatCard
+          icon="chat_bubble"
+          label="Sessions"
+          value={loading ? '' : sessions.length}
+          sub="total conversations"
+          loading={loading}
+          to="/history"
+          iconBg="bg-surface-container-high"
+          iconColor="text-on-surface-variant"
+        />
+        <StatCard
+          icon="local_fire_department"
+          label="Streak"
+          value={loading ? '' : `${sessions.length > 0 ? 1 : 0}d`}
+          sub="study days"
+          loading={loading}
+          iconBg="bg-surface-container-high"
+          iconColor="text-on-surface-variant"
+        />
+      </div>
+
+      {/* ── Two-column content area ─────────────────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+
+        {/* ── Recent documents — col-span-3 ──────────────────────────── */}
+        <section className="lg:col-span-3 bg-surface-container-low border border-outline-variant rounded-2xl overflow-hidden">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-outline-variant">
+            <h2 className="font-semibold text-on-surface text-sm">Recent Documents</h2>
             <Link
-              to="/flashcards"
-              className="w-full bg-on-primary text-primary font-bold py-4 rounded-xl hover:bg-primary-fixed transition-all flex items-center justify-center space-x-2 text-sm"
+              to="/documents"
+              className="text-xs font-semibold text-primary hover:opacity-80 transition-opacity flex items-center gap-1"
             >
-              <span>Start Study Session</span>
-              <span className="material-symbols-outlined text-lg">arrow_forward</span>
+              View all
+              <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
             </Link>
+          </div>
+
+          {loading ? (
+            <div className="divide-y divide-outline-variant">
+              {[1, 2, 3].map(i => (
+                <div key={i} className="flex items-center gap-4 px-6 py-4">
+                  <div className="skeleton w-10 h-11 rounded-lg flex-shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <div className="skeleton h-4 w-48 rounded" />
+                    <div className="skeleton h-3 w-24 rounded" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : recentDocs.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-center px-6">
+              <div className="w-14 h-14 rounded-2xl bg-surface-container-high flex items-center justify-center mb-4">
+                <span className="material-symbols-outlined text-on-surface-variant text-2xl">folder_open</span>
+              </div>
+              <p className="font-semibold text-on-surface-variant text-sm">No documents yet</p>
+              <p className="text-xs text-on-surface-variant/60 mt-1 max-w-xs">Upload a PDF, DOCX, or text file to start generating flashcards.</p>
+              <Link to="/documents" className="btn btn-primary btn-sm mt-5">
+                <span className="material-symbols-outlined text-[15px]">upload_file</span>
+                Upload document
+              </Link>
+            </div>
+          ) : (
+            <div className="divide-y divide-outline-variant">
+              {recentDocs.map(doc => {
+                const { icon, bg, text } = getDocMeta(doc.fileType);
+                const { label, chip } = getStatusMeta(doc.processingStatus);
+                return (
+                  <div
+                    key={doc.documentId}
+                    className="flex items-center gap-4 px-6 py-4 hover:bg-surface-container transition-colors group cursor-default"
+                  >
+                    <div className={`w-10 h-11 rounded-lg flex items-center justify-center flex-shrink-0 ${bg}`}>
+                      <span className={`material-symbols-outlined text-[19px] ${text}`}>{icon}</span>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-on-surface truncate" title={doc.title}>
+                        {doc.title}
+                      </p>
+                      <p className="text-xs text-on-surface-variant mt-0.5">{timeAgo(doc.createdAt)}</p>
+                    </div>
+                    <span className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full flex-shrink-0 ${chip}`}>
+                      {label}
+                    </span>
+                  </div>
+                );
+              })}
+              <div className="px-6 py-3">
+                <Link
+                  to="/documents"
+                  className="flex items-center justify-center gap-2 text-sm font-semibold text-on-surface-variant hover:text-primary transition-colors py-1"
+                >
+                  <span className="material-symbols-outlined text-[16px]">add</span>
+                  Upload more documents
+                </Link>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* ── Right column — col-span-2 ────────────────────────────── */}
+        <div className="lg:col-span-2 space-y-4">
+
+          {/* ── Flashcard CTA ──────────────────────────────────────── */}
+          <section className="bg-primary text-on-primary rounded-2xl p-6 relative overflow-hidden">
+            <div className="absolute -top-8 -right-8 w-32 h-32 rounded-full bg-white/5 pointer-events-none" />
+            <div className="absolute -bottom-10 -left-6 w-28 h-28 rounded-full bg-white/5 pointer-events-none" />
+            <div className="relative">
+              <span
+                className="material-symbols-outlined text-3xl mb-3 block text-on-primary/80"
+                style={{ fontVariationSettings: "'FILL' 1" }}
+              >
+                quiz
+              </span>
+              <h3 className="font-bold text-lg leading-tight mb-1">
+                {loading ? '…' : dueCount > 0
+                  ? `${dueCount} card${dueCount !== 1 ? 's' : ''} to review`
+                  : 'All caught up'}
+              </h3>
+              <p className="text-sm text-on-primary/70 leading-relaxed mb-4">
+                {dueCount > 0
+                  ? 'Your spaced repetition queue is ready. Review now to lock in your learning.'
+                  : 'No flashcards are due right now. Check back later or generate new cards.'}
+              </p>
+              <Link
+                to="/flashcards"
+                className="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 text-on-primary px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors"
+              >
+                {dueCount > 0 ? 'Start review' : 'Browse flashcards'}
+                <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
+              </Link>
+            </div>
           </section>
 
-          {/* ── Recent Study Sessions ── col-span-5 */}
-          <section className="col-span-12 lg:col-span-5 bg-surface-container-low p-8 rounded-xl flex flex-col">
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center space-x-3">
-                <div className="bg-tertiary p-2 rounded-lg text-on-tertiary">
-                  <span className="material-symbols-outlined text-xl">history_edu</span>
-                </div>
-                <h3 className="text-xl font-bold">Recent Sessions</h3>
-              </div>
+          {/* ── Recent sessions ────────────────────────────────────── */}
+          <section className="bg-surface-container-low border border-outline-variant rounded-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-outline-variant">
+              <h2 className="font-semibold text-on-surface text-sm">Recent Sessions</h2>
               <Link
                 to="/history"
-                className="text-xs font-bold uppercase tracking-widest text-primary/60 hover:text-primary transition-colors font-inter"
+                className="text-xs font-semibold text-primary hover:opacity-80 transition-opacity flex items-center gap-1"
               >
-                View All
+                View all
+                <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
               </Link>
             </div>
 
             {loading ? (
-              <div className="space-y-3 flex-1">
-                {[1, 2, 3].map(i => (
-                  <div key={i} className="h-16 bg-surface-container-highest rounded-xl animate-pulse" />
-                ))}
+              <div className="p-3 space-y-2">
+                {[1, 2].map(i => <div key={i} className="skeleton h-14 w-full rounded-xl" />)}
               </div>
             ) : sessions.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center py-6 text-center">
-                <span className="material-symbols-outlined text-4xl text-outline-variant block mb-2">chat_bubble_outline</span>
-                <p className="text-sm font-semibold text-on-surface-variant">No sessions yet</p>
-                <p className="text-xs text-on-surface-variant/60 mt-1 font-inter">Start a study session to see your history here.</p>
-                <Link
-                  to="/study"
-                  className="mt-4 bg-primary text-on-primary px-5 py-2 rounded-xl text-sm font-bold hover:opacity-90 transition-all"
-                >
-                  Start Studying
+              <div className="flex flex-col items-center justify-center py-10 text-center px-5">
+                <span className="material-symbols-outlined text-2xl text-on-surface-variant/30 block mb-2">
+                  chat_bubble_outline
+                </span>
+                <p className="text-xs text-on-surface-variant">No sessions yet</p>
+                <Link to="/study" className="btn btn-primary btn-sm mt-3">
+                  Start studying
                 </Link>
               </div>
             ) : (
-              <div className="space-y-2 flex-1">
+              <div className="p-2 space-y-0.5">
                 {sessions.map(session => {
-                  const modeColors: Record<string, string> = {
-                    socratic: 'chip-info',
-                    direct: 'chip-muted',
-                    recall: 'chip-success',
-                    generate: 'chip-warning',
-                  };
-                  const modeClass = modeColors[session.tutoringMode?.toLowerCase()] ?? 'chip-muted';
+                  const modeKey = session.tutoringMode?.toLowerCase() ?? '';
+                  const modeLabel = MODE_LABELS[modeKey] ?? 'Chat';
+                  const modeChip = MODE_CHIP[modeKey] ?? 'chip-muted';
                   const dateStr = session.lastMessageAt || session.createdAt;
                   return (
                     <Link
                       key={session.sessionId}
                       to={`/study?session=${session.sessionId}`}
-                      className="flex items-center gap-4 p-4 rounded-xl hover:bg-surface-container-highest transition-all group"
+                      className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-surface-container transition-colors group"
                     >
-                      <div className="w-9 h-9 rounded-full bg-surface-container-highest group-hover:bg-surface-container flex items-center justify-center flex-shrink-0">
-                        <span className="material-symbols-outlined text-primary text-[18px]">psychology</span>
+                      <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+                        <span className="material-symbols-outlined text-primary text-[16px]">chat</span>
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-on-surface truncate">{session.title || 'Untitled Session'}</p>
-                        <p className="text-xs text-on-surface-variant font-inter mt-0.5">{timeAgo(dateStr)}</p>
+                        <p className="text-sm font-semibold text-on-surface truncate">
+                          {session.title || 'Untitled Session'}
+                        </p>
+                        <p className="text-xs text-on-surface-variant">{timeAgo(dateStr)}</p>
                       </div>
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <span className={`text-[10px] font-bold uppercase tracking-tight px-2 py-0.5 rounded-full font-inter ${modeClass}`}>
-                          {session.tutoringMode || 'Chat'}
-                        </span>
-                        <span className="material-symbols-outlined text-[16px] text-outline group-hover:text-primary transition-colors">arrow_forward</span>
-                      </div>
+                      <span className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full flex-shrink-0 ${modeChip}`}>
+                        {modeLabel}
+                      </span>
                     </Link>
                   );
                 })}
-              </div>
-            )}
-
-            {sessions.length > 0 && (
-              <div className="mt-4 pt-4 border-t border-surface-container-high">
-                <Link
-                  to="/study"
-                  className="flex items-center justify-center gap-2 text-sm font-bold text-primary/60 hover:text-primary transition-colors font-inter py-1"
-                >
-                  <span className="material-symbols-outlined text-[18px]">add</span>
-                  New Session
-                </Link>
+                <div className="pt-1 pb-1">
+                  <Link
+                    to="/study"
+                    className="flex items-center justify-center gap-2 text-xs font-semibold text-on-surface-variant hover:text-primary transition-colors px-3 py-2"
+                  >
+                    <span className="material-symbols-outlined text-[14px]">add</span>
+                    New session
+                  </Link>
+                </div>
               </div>
             )}
           </section>
-
-          {/* ── Recently Accessed ── col-span-7 */}
-          <section className="col-span-12 lg:col-span-7 bg-surface-container-lowest p-8 rounded-xl shadow-sm shadow-black/5">
-            <div className="flex justify-between items-center mb-8">
-              <h3 className="text-xl font-bold">Recently Accessed</h3>
-              <Link
-                to="/documents"
-                className="text-xs font-bold uppercase tracking-widest text-primary/60 hover:text-primary transition-colors font-inter"
-              >
-                View Library
-              </Link>
-            </div>
-
-            <div className="space-y-1">
-              {loading ? (
-                <p className="text-sm text-on-surface-variant font-inter py-4 text-center">Loading…</p>
-              ) : recentDocs.length === 0 ? (
-                <p className="text-sm text-on-surface-variant font-inter py-4 text-center">
-                  No documents yet.
-                </p>
-              ) : (
-                recentDocs.map((doc) => {
-                  const { icon, bg, text } = getDocIcon(doc.fileType);
-                  const { label, className } = getStatusBadge(doc.processingStatus);
-                  return (
-                    <div
-                      key={doc.documentId}
-                      className="flex items-center justify-between p-4 hover:bg-surface-container-low rounded-lg transition-all group cursor-pointer"
-                    >
-                      <div className="flex items-center space-x-4">
-                        <div className={`w-10 h-12 rounded flex items-center justify-center flex-shrink-0 ${bg} ${text}`}>
-                          <span className="material-symbols-outlined text-[20px]">{icon}</span>
-                        </div>
-                        <div>
-                          <h4 className="text-sm font-semibold text-on-surface truncate max-w-[200px]" title={doc.title}>{doc.title}</h4>
-                          <p className="text-xs text-on-surface-variant font-inter">
-                            {timeAgo(doc.createdAt)}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center space-x-4">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-tighter font-inter ${className}`}>
-                          {label}
-                        </span>
-                        <button className="opacity-0 group-hover:opacity-100 p-2 text-on-surface-variant hover:text-primary transition-all">
-                          <span className="material-symbols-outlined text-xl">more_vert</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            <div className="mt-6 pt-4 border-t border-surface-container-high">
-              <Link
-                to="/documents"
-                className="flex items-center justify-center space-x-2 text-sm font-bold text-primary/60 hover:text-primary transition-colors font-inter py-2"
-              >
-                <span>{recentDocs.length === 0 ? 'Upload your first document' : 'Go to Library'}</span>
-                <span className="material-symbols-outlined text-lg">
-                  {recentDocs.length === 0 ? 'upload_file' : 'folder_open'}
-                </span>
-              </Link>
-            </div>
-          </section>
-
         </div>
       </div>
     </Layout>

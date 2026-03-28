@@ -49,28 +49,41 @@ export function SupportModal({ onClose }: SupportModalProps) {
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4"
+      className="modal-backdrop"
       onClick={(e) => { if (e.target === overlayRef.current) onClose(); }}
     >
-      <div className="bg-white dark:bg-surface-container w-full max-w-md rounded-2xl shadow-2xl p-6">
+      <div className="modal-content">
         <div className="flex justify-between items-center mb-5">
-          <h2 className="font-newsreader text-xl font-bold text-on-surface">Contact Support</h2>
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
+              <span className="material-symbols-outlined text-primary text-[17px]">support_agent</span>
+            </div>
+            <h2 className="text-base font-semibold text-on-surface">Contact Support</h2>
+          </div>
           <button
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-on-surface rounded-lg transition-colors"
+            className="btn btn-ghost btn-sm p-1.5"
+            aria-label="Close"
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <span className="material-symbols-outlined text-[18px]">close</span>
           </button>
         </div>
 
         {submitted ? (
-          <div className="text-center py-6">
-            <span className="material-symbols-outlined text-5xl text-green-500 block mb-3">check_circle</span>
-            <p className="font-semibold text-on-surface">Ticket submitted!</p>
-            <p className="text-sm text-slate-500 font-inter mt-1">We'll get back to you soon.</p>
+          <div className="text-center py-8">
+            <div className="w-14 h-14 rounded-2xl bg-tertiary-container flex items-center justify-center mx-auto mb-4">
+              <span
+                className="material-symbols-outlined text-tertiary text-3xl"
+                style={{ fontVariationSettings: "'FILL' 1" }}
+              >
+                check_circle
+              </span>
+            </div>
+            <p className="font-semibold text-on-surface text-base">Ticket submitted!</p>
+            <p className="text-sm text-on-surface-variant mt-1">We'll get back to you as soon as possible.</p>
             <button
               onClick={onClose}
-              className="mt-5 bg-primary text-on-primary px-6 py-2 rounded-xl text-sm font-bold hover:opacity-90 transition-all"
+              className="btn btn-primary btn-md mt-6"
             >
               Close
             </button>
@@ -80,7 +93,7 @@ export function SupportModal({ onClose }: SupportModalProps) {
             <div>
               <label
                 htmlFor="support-title"
-                className="block text-xs font-bold uppercase tracking-wider text-slate-500 font-inter mb-1"
+                className="block text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-1.5"
               >
                 Subject
               </label>
@@ -92,13 +105,13 @@ export function SupportModal({ onClose }: SupportModalProps) {
                 onChange={e => setTitle(e.target.value)}
                 placeholder="Brief description of your issue"
                 maxLength={100}
-                className="block w-full px-3 py-2 rounded-lg bg-surface-container-low border-0 outline-none focus:ring-1 focus:ring-primary/30 text-sm font-inter"
+                className="input"
               />
             </div>
             <div>
               <label
                 htmlFor="support-description"
-                className="block text-xs font-bold uppercase tracking-wider text-slate-500 font-inter mb-1"
+                className="block text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-1.5"
               >
                 Details
               </label>
@@ -110,31 +123,41 @@ export function SupportModal({ onClose }: SupportModalProps) {
                 placeholder="Please describe what happened and what you expected..."
                 rows={5}
                 maxLength={2000}
-                className="block w-full px-3 py-2 rounded-lg bg-surface-container-low border-0 outline-none focus:ring-1 focus:ring-primary/30 text-sm font-inter resize-none"
+                className="input resize-none"
               />
-              <p className="text-xs text-slate-400 font-inter mt-1 text-right">
+              <p className="text-xs text-on-surface-variant/50 mt-1 text-right">
                 {description.length}/2000
               </p>
             </div>
 
             {error && (
-              <p className="text-sm text-red-600 font-inter">{error}</p>
+              <div className="flex items-center gap-2 text-sm text-error bg-error-container/20 border border-error/20 rounded-lg px-3 py-2">
+                <span className="material-symbols-outlined text-[16px]">error</span>
+                {error}
+              </div>
             )}
 
-            <div className="flex gap-3 pt-2">
+            <div className="flex gap-3 pt-1">
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-all"
+                className="btn btn-secondary btn-md flex-1"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex-1 py-2.5 rounded-xl text-sm font-bold bg-primary text-on-primary hover:opacity-90 transition-all disabled:opacity-60"
+                className="btn btn-primary btn-md flex-1"
               >
-                {submitting ? 'Submitting…' : 'Submit Ticket'}
+                {submitting ? (
+                  <>
+                    <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+                    Submitting…
+                  </>
+                ) : (
+                  'Submit Ticket'
+                )}
               </button>
             </div>
           </form>

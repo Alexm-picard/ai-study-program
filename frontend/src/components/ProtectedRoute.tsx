@@ -10,8 +10,18 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-lg">Loading...</div>
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-10 h-10 rounded-2xl bg-primary flex items-center justify-center">
+            <span
+              className="material-symbols-outlined text-on-primary text-[20px]"
+              style={{ fontVariationSettings: "'FILL' 1" }}
+            >
+              school
+            </span>
+          </div>
+          <div className="spinner" />
+        </div>
       </div>
     );
   }

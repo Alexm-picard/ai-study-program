@@ -4,7 +4,7 @@ import { api } from '../lib/api';
 import type { Document } from '../types';
 import { Layout } from '../components/Layout';
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
+// ── Helpers ───────────────────────────────────────────────────────────────
 
 const FILE_META: Record<string, { icon: string; bg: string; text: string; label: string }> = {
   PDF:   { icon: 'picture_as_pdf', bg: 'bg-error-container',     text: 'text-error',                  label: 'PDF'  },
@@ -39,7 +39,7 @@ function timeAgo(dateStr: string): string {
   return parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-// ── PDF thumbnail renderer (lazy-imported to keep initial bundle small) ───────
+// ── PDF thumbnail renderer (lazy-imported to keep initial bundle small) ───
 
 async function renderPdfThumbnail(url: string): Promise<string | null> {
   try {
@@ -51,7 +51,7 @@ async function renderPdfThumbnail(url: string): Promise<string | null> {
     const pdf = await pdfjsLib.getDocument({ url, withCredentials: false }).promise;
     const page = await pdf.getPage(1);
     const viewport = page.getViewport({ scale: 1 });
-    const scale = 320 / viewport.width; // render at 320px wide
+    const scale = 320 / viewport.width;
     const scaled = page.getViewport({ scale });
     const canvas = document.createElement('canvas');
     canvas.width = scaled.width;
@@ -63,7 +63,7 @@ async function renderPdfThumbnail(url: string): Promise<string | null> {
   }
 }
 
-// ── File card ─────────────────────────────────────────────────────────────────
+// ── File card ─────────────────────────────────────────────────────────────
 
 function FileCard({
   doc,
@@ -96,7 +96,7 @@ function FileCard({
     return () => document.removeEventListener('mousedown', onClick);
   }, []);
 
-  // Lazy-load preview when the card scrolls into view
+  // Lazy-load preview when card scrolls into view
   useEffect(() => {
     if (!canPreview) return;
     const observer = new IntersectionObserver(
@@ -122,12 +122,15 @@ function FileCard({
     );
     if (cardRef.current) observer.observe(cardRef.current);
     return () => observer.disconnect();
-  }, [doc.documentId, canPreview]);
+  }, [doc.documentId, canPreview, doc.fileType]);
 
   return (
-    <div ref={cardRef} className="group relative bg-surface-container-low rounded-2xl border border-outline-variant hover:border-outline hover:shadow-lg transition-all duration-200 overflow-hidden flex flex-col">
-      {/* Thumbnail area */}
-      <div className={`${previewUrl ? 'bg-surface-container' : meta.bg} flex items-center justify-center h-28 flex-shrink-0 relative overflow-hidden`}>
+    <div
+      ref={cardRef}
+      className="group relative bg-surface-container-low rounded-2xl border border-outline-variant hover:border-outline hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col"
+    >
+      {/* Thumbnail */}
+      <div className={`${previewUrl ? 'bg-surface-container' : meta.bg} flex items-center justify-center h-32 flex-shrink-0 relative overflow-hidden`}>
         {previewUrl ? (
           <img src={previewUrl} alt={doc.title} className="w-full h-full object-cover" />
         ) : previewLoading ? (
@@ -135,32 +138,36 @@ function FileCard({
         ) : (
           <span className={`material-symbols-outlined text-5xl ${meta.text}`}>{meta.icon}</span>
         )}
+
         {/* Status chip */}
-        <span className={`absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-tight font-inter ${status.chip}`}>
+        <span className={`absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-tight ${status.chip}`}>
           {isProcessing
             ? <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse inline-block" />
             : <span className="material-symbols-outlined text-[11px]">{status.icon}</span>}
           {status.label}
         </span>
-        {/* File-type badge — always visible for quick identification */}
-        <span className={`absolute bottom-2 left-2 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded font-inter backdrop-blur-sm ${previewUrl ? 'bg-surface/80 text-on-surface border border-outline-variant/40' : `${meta.bg} ${meta.text} border border-current/20`}`}>
+
+        {/* File type badge */}
+        <span className={`absolute bottom-2 left-2 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded backdrop-blur-sm ${previewUrl ? 'bg-surface/80 text-on-surface border border-outline-variant/40' : `${meta.bg} ${meta.text}`}`}>
           {meta.label}
         </span>
       </div>
 
       {/* Info */}
-      <div className="p-3 flex flex-col gap-1 flex-1 min-h-0">
-        <p className="text-sm font-semibold text-on-surface truncate leading-snug" title={doc.title}>{doc.title}</p>
+      <div className="p-3.5 flex flex-col gap-1.5 flex-1">
+        <p className="text-sm font-semibold text-on-surface truncate leading-snug" title={doc.title}>
+          {doc.title}
+        </p>
         {doc.errorMessage && (
-          <p className="text-xs text-red-500 font-inter truncate">{doc.errorMessage}</p>
+          <p className="text-xs text-error truncate">{doc.errorMessage}</p>
         )}
         <div className="flex items-center justify-between mt-auto pt-1">
-          <span className="text-xs text-on-surface-variant font-inter">{formatBytes(doc.fileSize)}</span>
-          <span className="text-xs text-on-surface-variant font-inter">{timeAgo(doc.createdAt)}</span>
+          <span className="text-xs text-on-surface-variant">{formatBytes(doc.fileSize)}</span>
+          <span className="text-xs text-on-surface-variant">{timeAgo(doc.createdAt)}</span>
         </div>
       </div>
 
-      {/* Kebab menu — appears on hover */}
+      {/* Kebab menu */}
       <div
         ref={menuRef}
         className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity"
@@ -172,22 +179,22 @@ function FileCard({
           <span className="material-symbols-outlined text-[18px]">more_vert</span>
         </button>
         {menuOpen && (
-          <div className="absolute top-8 left-0 bg-surface rounded-xl shadow-2xl border border-outline-variant py-1 w-36 z-20">
+          <div className="absolute top-8 left-0 bg-surface-container-low rounded-xl shadow-2xl border border-outline-variant py-1 w-36 z-20">
             {(doc.processingStatus === 'FAILED' || doc.processingStatus === 'PENDING') && (
               <button
                 onClick={() => { onRetry(doc.documentId); setMenuOpen(false); }}
                 disabled={retrying === doc.documentId}
                 className="w-full flex items-center gap-2 px-3 py-2 text-sm text-on-surface hover:bg-surface-container transition-colors disabled:opacity-50"
               >
-                <span className="material-symbols-outlined text-[16px]">refresh</span>
+                <span className="material-symbols-outlined text-[15px]">refresh</span>
                 {retrying === doc.documentId ? 'Retrying…' : 'Retry'}
               </button>
             )}
             <button
               onClick={() => { onDelete(doc.documentId); setMenuOpen(false); }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-error hover:bg-error-container transition-colors"
+              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-error hover:bg-error/5 transition-colors"
             >
-              <span className="material-symbols-outlined text-[16px]">delete</span>
+              <span className="material-symbols-outlined text-[15px]">delete</span>
               Delete
             </button>
           </div>
@@ -197,9 +204,16 @@ function FileCard({
   );
 }
 
-// ── Page ──────────────────────────────────────────────────────────────────────
+// ── Page ──────────────────────────────────────────────────────────────────
 
 type SortKey = 'date' | 'name' | 'size' | 'type';
+
+const SORT_OPTIONS: { key: SortKey; icon: string; label: string }[] = [
+  { key: 'date', icon: 'schedule',      label: 'Newest' },
+  { key: 'name', icon: 'sort_by_alpha', label: 'Name'   },
+  { key: 'size', icon: 'data_usage',    label: 'Size'   },
+  { key: 'type', icon: 'category',      label: 'Type'   },
+];
 
 export const Documents = () => {
   const [searchParams] = useSearchParams();
@@ -250,8 +264,9 @@ export const Documents = () => {
     try {
       await api.uploadDocument(file, file.name.replace(/\.[^/.]+$/, ''));
       await loadDocuments(searchQuery);
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Upload failed');
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { detail?: string } } };
+      setError(e.response?.data?.detail || 'Upload failed');
     } finally {
       setUploading(false);
     }
@@ -288,8 +303,9 @@ export const Documents = () => {
         }, 3000);
       }
       await loadDocuments(searchQuery);
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to reprocess document');
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { detail?: string } } };
+      setError(e.response?.data?.detail || 'Failed to reprocess document');
     } finally {
       setRetrying(null);
     }
@@ -306,154 +322,160 @@ export const Documents = () => {
 
   return (
     <Layout>
-      <div className="max-w-7xl mx-auto">
-
-        {/* Header */}
-        <header className="mb-8">
-          <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Your files</p>
-          <h2 className="text-4xl font-bold text-on-surface">Library</h2>
-        </header>
-
-        {/* Upload bar */}
-        <div
-          onDragEnter={handleDrag}
-          onDragLeave={handleDrag}
-          onDragOver={handleDrag}
-          onDrop={handleDrop}
-          className={`mb-6 rounded-2xl border-2 border-dashed transition-all ${
-            dragActive ? 'border-primary bg-primary/5 scale-[1.01]' : 'border-outline-variant bg-surface-container-low hover:border-primary/40'
-          }`}
-        >
-          <label htmlFor="file-upload" className="flex items-center gap-4 px-6 py-4 cursor-pointer">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors ${dragActive ? 'bg-primary text-on-primary' : 'bg-primary/10 text-primary'}`}>
-              {uploading
-                ? <span className="material-symbols-outlined text-[22px] animate-spin">progress_activity</span>
-                : <span className="material-symbols-outlined text-[22px]">upload_file</span>}
-            </div>
-            <div className="flex-1">
-              <p className="text-sm font-semibold text-on-surface">
-                {uploading ? 'Uploading…' : dragActive ? 'Drop to upload' : 'Upload a file'}
-              </p>
-              <p className="text-xs text-on-surface-variant font-inter">PDF, DOCX, TXT, PNG, JPG, MP3, WAV — up to 50 MB</p>
-            </div>
-            {!uploading && (
-              <span className="text-xs font-bold text-primary bg-primary/10 px-3 py-1.5 rounded-lg font-inter">
-                Browse
-              </span>
-            )}
-            <input
-              id="file-upload" type="file" className="hidden"
-              onChange={handleFileInput}
-              accept=".pdf,.png,.jpg,.jpeg,.mp3,.wav,.txt,.docx"
-              disabled={uploading}
-            />
-          </label>
+      {/* Header */}
+      <div className="mb-8 flex items-center justify-between gap-4 flex-wrap">
+        <div>
+          <p className="page-eyebrow">Your files</p>
+          <h1 className="page-title">Library</h1>
         </div>
-
-        {error && (
-          <div className="mb-6 flex items-center gap-2 text-sm text-error bg-error-container border border-error/10 rounded-xl px-4 py-3 font-inter">
-            <span className="material-symbols-outlined text-[18px]">error</span>
-            {error}
-          </div>
-        )}
-
-        {/* Toolbar */}
-        <div className="flex items-center justify-between mb-5">
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-on-surface-variant font-inter">
-              {loading ? '…' : `${documents.length} file${documents.length !== 1 ? 's' : ''}`}
-            </span>
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="flex items-center gap-1 text-xs text-primary bg-primary/10 px-2.5 py-1 rounded-full font-inter font-medium"
-              >
-                "{searchQuery}"
-                <span className="material-symbols-outlined text-[14px]">close</span>
-              </button>
-            )}
-          </div>
-          <div className="flex items-center gap-3">
-            {/* Search */}
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-on-surface-variant">
-                <span className="material-symbols-outlined text-[16px]">search</span>
-              </span>
-              <input
-                id="documents-search"
-                name="documents-search"
-                type="search"
-                placeholder="Filter files…"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                className="pl-8 pr-3 py-1.5 bg-surface-container-low rounded-lg text-sm border-0 outline-none focus:ring-1 focus:ring-primary/20 placeholder:text-on-surface-variant/50 w-44 font-inter"
-              />
-            </div>
-            {/* Sort */}
-            <div className="flex items-center gap-1 bg-surface-container-low rounded-lg p-1">
-              {([
-                ['date',  'schedule',      'Date uploaded',  'Newest files first'],
-                ['name',  'sort_by_alpha', 'Name',           'Alphabetical A → Z'],
-                ['size',  'data_usage',    'File size',      'Largest files first'],
-                ['type',  'category',      'File type',      'Grouped by type'],
-              ] as [SortKey, string, string, string][]).map(([key, icon, label, description]) => (
-                <div key={key} className="relative group/sort">
-                  <button
-                    onClick={() => setSortKey(key)}
-                    className={`p-1.5 rounded-md transition-all ${
-                      sortKey === key
-                        ? 'bg-surface text-primary shadow-sm'
-                        : 'text-on-surface-variant hover:text-on-surface'
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-[18px]">{icon}</span>
-                  </button>
-                  {/* Tooltip */}
-                  <div className="absolute bottom-full right-0 mb-2 hidden group-hover/sort:flex flex-col items-end pointer-events-none z-30">
-                    <div className="bg-inverse-surface text-inverse-on-surface rounded-lg px-3 py-2 text-xs whitespace-nowrap shadow-xl">
-                      <p className="font-semibold">{label}</p>
-                      <p className="text-inverse-on-surface/70 mt-0.5">{description}</p>
-                    </div>
-                    <div className="w-2 h-2 bg-inverse-surface rotate-45 -mt-1 mr-2.5" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+        <div className="flex items-center gap-2 text-sm text-on-surface-variant">
+          {!loading && (
+            <span>{documents.length} file{documents.length !== 1 ? 's' : ''}</span>
+          )}
         </div>
-
-        {/* Grid */}
-        {loading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-            {[...Array(12)].map((_, i) => (
-              <div key={i} className="rounded-2xl skeleton h-44" />
-            ))}
-          </div>
-        ) : sorted.length === 0 ? (
-          <div className="text-center py-24">
-            <span className="material-symbols-outlined text-6xl text-outline-variant block mb-4">folder_open</span>
-            <p className="font-semibold text-on-surface-variant">
-              {searchQuery ? `No files match "${searchQuery}"` : 'No files yet.'}
-            </p>
-            {!searchQuery && (
-              <p className="text-sm text-on-surface-variant/60 font-inter mt-1">Upload a document above to get started.</p>
-            )}
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-            {sorted.map(doc => (
-              <FileCard
-                key={doc.documentId}
-                doc={doc}
-                retrying={retrying}
-                onDelete={handleDelete}
-                onRetry={handleRetry}
-              />
-            ))}
-          </div>
-        )}
-
       </div>
+
+      {/* Upload drop zone */}
+      <div
+        onDragEnter={handleDrag}
+        onDragLeave={handleDrag}
+        onDragOver={handleDrag}
+        onDrop={handleDrop}
+        className={`mb-6 rounded-2xl border-2 border-dashed transition-all duration-150 ${
+          dragActive
+            ? 'border-primary bg-primary/5 scale-[1.005]'
+            : 'border-outline-variant bg-surface-container-low hover:border-primary/40 hover:bg-surface-container'
+        }`}
+      >
+        <label htmlFor="file-upload" className="flex items-center gap-4 px-6 py-5 cursor-pointer">
+          <div className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors ${dragActive ? 'bg-primary text-on-primary' : 'bg-primary/10 text-primary'}`}>
+            {uploading ? (
+              <span className="material-symbols-outlined text-[22px] animate-spin">progress_activity</span>
+            ) : (
+              <span className="material-symbols-outlined text-[22px]">upload_file</span>
+            )}
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold text-on-surface">
+              {uploading ? 'Uploading…' : dragActive ? 'Drop to upload' : 'Upload a file'}
+            </p>
+            <p className="text-xs text-on-surface-variant mt-0.5">
+              PDF, DOCX, TXT, PNG, JPG, MP3, WAV — up to 50 MB
+            </p>
+          </div>
+          {!uploading && (
+            <span className="text-xs font-semibold text-primary bg-primary/10 px-3 py-1.5 rounded-lg flex-shrink-0">
+              Browse
+            </span>
+          )}
+          <input
+            id="file-upload"
+            name="file-upload"
+            type="file"
+            className="hidden"
+            onChange={handleFileInput}
+            accept=".pdf,.png,.jpg,.jpeg,.mp3,.wav,.txt,.docx"
+            disabled={uploading}
+          />
+        </label>
+      </div>
+
+      {/* Error */}
+      {error && (
+        <div className="mb-5 flex items-center gap-2.5 text-sm text-error bg-error-container/20 border border-error/15 rounded-xl px-4 py-3">
+          <span className="material-symbols-outlined text-[17px] flex-shrink-0">error</span>
+          {error}
+        </div>
+      )}
+
+      {/* Toolbar */}
+      <div className="flex items-center justify-between mb-5 gap-3">
+        {/* Left: active filter chips */}
+        <div className="flex items-center gap-2">
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="flex items-center gap-1.5 text-xs font-semibold text-primary bg-primary/10 px-3 py-1.5 rounded-full"
+            >
+              <span className="material-symbols-outlined text-[13px]">filter_alt</span>
+              &ldquo;{searchQuery}&rdquo;
+              <span className="material-symbols-outlined text-[13px]">close</span>
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          {/* Search */}
+          <div className="relative">
+            <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+              <span className="material-symbols-outlined text-[15px] text-on-surface-variant">search</span>
+            </span>
+            <input
+              id="documents-search"
+              name="documents-search"
+              type="search"
+              placeholder="Filter files…"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              className="pl-9 pr-3 py-2 h-8 bg-surface-container-low border border-outline-variant rounded-lg text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/10 transition-[border-color,box-shadow] w-44"
+            />
+          </div>
+
+          {/* Sort */}
+          <div className="flex items-center gap-0.5 bg-surface-container-low border border-outline-variant rounded-lg p-1">
+            {SORT_OPTIONS.map(({ key, icon, label }) => (
+              <button
+                key={key}
+                onClick={() => setSortKey(key)}
+                title={label}
+                className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-all ${
+                  sortKey === key
+                    ? 'bg-surface text-primary shadow-sm'
+                    : 'text-on-surface-variant hover:text-on-surface'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[15px]">{icon}</span>
+                <span className="hidden sm:inline">{label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Grid */}
+      {loading ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+          {[...Array(12)].map((_, i) => (
+            <div key={i} className="rounded-2xl skeleton h-48" />
+          ))}
+        </div>
+      ) : sorted.length === 0 ? (
+        <div className="text-center py-24">
+          <div className="w-16 h-16 rounded-2xl bg-surface-container-high flex items-center justify-center mx-auto mb-4">
+            <span className="material-symbols-outlined text-3xl text-on-surface-variant">folder_open</span>
+          </div>
+          <p className="font-semibold text-on-surface-variant">
+            {searchQuery ? `No files match "${searchQuery}"` : 'No files yet'}
+          </p>
+          {!searchQuery && (
+            <p className="text-sm text-on-surface-variant/60 mt-1">
+              Upload a document above to get started.
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+          {sorted.map(doc => (
+            <FileCard
+              key={doc.documentId}
+              doc={doc}
+              retrying={retrying}
+              onDelete={handleDelete}
+              onRetry={handleRetry}
+            />
+          ))}
+        </div>
+      )}
     </Layout>
   );
 };

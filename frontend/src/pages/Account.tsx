@@ -2,14 +2,46 @@ import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../contexts/AuthContext';
 
+interface QuickLinkProps {
+  to: string;
+  icon: string;
+  title: string;
+  description: string;
+}
+
+function QuickLink({ to, icon, title, description }: QuickLinkProps) {
+  return (
+    <Link
+      to={to}
+      className="flex items-center justify-between px-5 py-4 hover:bg-surface-container transition-colors group"
+    >
+      <div className="flex items-center gap-3.5">
+        <div className="w-9 h-9 rounded-xl bg-surface-container flex items-center justify-center group-hover:bg-primary/10 transition-colors flex-shrink-0">
+          <span className="material-symbols-outlined text-[17px] text-on-surface-variant group-hover:text-primary transition-colors">
+            {icon}
+          </span>
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-on-surface">{title}</p>
+          <p className="text-xs text-on-surface-variant">{description}</p>
+        </div>
+      </div>
+      <span className="material-symbols-outlined text-[17px] text-on-surface-variant/30 group-hover:text-primary transition-colors">
+        chevron_right
+      </span>
+    </Link>
+  );
+}
+
 export const Account = () => {
   const { user } = useAuth();
 
-  const tier = (user?.publicMetadata as { subscription_tier?: string })?.subscription_tier ?? 'Free';
+  const tier = (user?.publicMetadata as { subscription_tier?: string })?.subscription_tier ?? 'free';
   const tierLabel = tier.charAt(0).toUpperCase() + tier.slice(1).toLowerCase();
+  const isPro = tier.toLowerCase() !== 'free';
 
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'User';
-  const email = (user as any)?.primaryEmailAddress?.emailAddress ?? '';
+  const email = (user as { primaryEmailAddress?: { emailAddress?: string } })?.primaryEmailAddress?.emailAddress ?? '';
   const memberSince = user?.createdAt
     ? new Date(user.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
     : '—';
@@ -19,15 +51,17 @@ export const Account = () => {
     <Layout>
       <div className="max-w-2xl mx-auto">
 
-        <header className="mb-10">
-          <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Your Profile</p>
-          <h2 className="text-4xl font-bold text-on-surface">Account</h2>
-        </header>
+        {/* Header */}
+        <div className="mb-8">
+          <p className="page-eyebrow">Your Profile</p>
+          <h1 className="page-title">Account</h1>
+        </div>
 
         {/* Profile card */}
-        <section className="bg-surface-container-low rounded-2xl border border-outline-variant/20 p-8 mb-4">
-          <div className="flex items-center gap-5 mb-8">
-            <div className="w-16 h-16 rounded-2xl overflow-hidden flex-shrink-0 shadow-sm">
+        <section className="bg-surface-container-low border border-outline-variant rounded-2xl overflow-hidden mb-4">
+          {/* Avatar + name */}
+          <div className="px-6 pt-6 pb-5 flex items-center gap-5 border-b border-outline-variant">
+            <div className="w-16 h-16 rounded-2xl overflow-hidden flex-shrink-0 ring-2 ring-outline-variant">
               {user?.imageUrl ? (
                 <img src={user.imageUrl} alt={fullName} className="w-full h-full object-cover" />
               ) : (
@@ -37,27 +71,33 @@ export const Account = () => {
               )}
             </div>
             <div className="flex-1 min-w-0">
-              <h3 className="font-semibold text-lg text-on-surface truncate">{fullName}</h3>
-              <p className="text-sm text-on-surface-variant font-inter truncate">{email}</p>
+              <h2 className="font-bold text-lg text-on-surface leading-tight truncate">{fullName}</h2>
+              <p className="text-sm text-on-surface-variant truncate mt-0.5">{email}</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
-            <div className="bg-surface-container rounded-xl px-4 py-4">
-              <p className="text-[10px] uppercase tracking-widest text-on-surface-variant font-inter font-bold mb-1">Plan</p>
-              <div className="flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[16px] text-primary">workspace_premium</span>
+          {/* Stats row */}
+          <div className="grid grid-cols-3 divide-x divide-outline-variant">
+            <div className="px-5 py-4 text-center">
+              <p className="text-[10px] uppercase tracking-widest text-on-surface-variant font-bold mb-1.5">Plan</p>
+              <div className="flex items-center justify-center gap-1.5">
+                <span
+                  className={`material-symbols-outlined text-[15px] ${isPro ? 'text-amber-500' : 'text-on-surface-variant'}`}
+                  style={{ fontVariationSettings: isPro ? "'FILL' 1" : "'FILL' 0" }}
+                >
+                  workspace_premium
+                </span>
                 <p className="font-bold text-on-surface text-sm">{tierLabel}</p>
               </div>
             </div>
-            <div className="bg-surface-container rounded-xl px-4 py-4">
-              <p className="text-[10px] uppercase tracking-widest text-on-surface-variant font-inter font-bold mb-1">Member Since</p>
-              <p className="font-bold text-on-surface text-sm">{memberSince}</p>
+            <div className="px-5 py-4 text-center">
+              <p className="text-[10px] uppercase tracking-widest text-on-surface-variant font-bold mb-1.5">Member since</p>
+              <p className="font-bold text-on-surface text-sm leading-tight">{memberSince}</p>
             </div>
-            <div className="bg-surface-container rounded-xl px-4 py-4">
-              <p className="text-[10px] uppercase tracking-widest text-on-surface-variant font-inter font-bold mb-1">Auth</p>
-              <div className="flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[16px] text-on-surface-variant">lock</span>
+            <div className="px-5 py-4 text-center">
+              <p className="text-[10px] uppercase tracking-widest text-on-surface-variant font-bold mb-1.5">Auth</p>
+              <div className="flex items-center justify-center gap-1.5">
+                <span className="material-symbols-outlined text-[15px] text-on-surface-variant">lock</span>
                 <p className="font-bold text-on-surface text-sm">Clerk</p>
               </div>
             </div>
@@ -65,55 +105,32 @@ export const Account = () => {
         </section>
 
         {/* Quick links */}
-        <section className="bg-surface-container-low rounded-2xl border border-outline-variant/20 overflow-hidden">
-          <div className="divide-y divide-outline-variant/20">
-            <Link
+        <section className="bg-surface-container-low border border-outline-variant rounded-2xl overflow-hidden">
+          <div className="divide-y divide-outline-variant">
+            <QuickLink
               to="/settings"
-              className="flex items-center justify-between px-6 py-4 hover:bg-surface-container transition-colors group"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-surface-container flex items-center justify-center group-hover:bg-primary/10 transition-colors">
-                  <span className="material-symbols-outlined text-[18px] text-on-surface-variant group-hover:text-primary transition-colors">settings</span>
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-on-surface">Preferences</p>
-                  <p className="text-xs text-on-surface-variant font-inter">Study goals, appearance</p>
-                </div>
-              </div>
-              <span className="material-symbols-outlined text-[18px] text-on-surface-variant/40 group-hover:text-primary transition-colors">chevron_right</span>
-            </Link>
-
-            <Link
+              icon="settings"
+              title="Preferences"
+              description="Study goals, appearance, notifications"
+            />
+            <QuickLink
               to="/history"
-              className="flex items-center justify-between px-6 py-4 hover:bg-surface-container transition-colors group"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-surface-container flex items-center justify-center group-hover:bg-primary/10 transition-colors">
-                  <span className="material-symbols-outlined text-[18px] text-on-surface-variant group-hover:text-primary transition-colors">history_edu</span>
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-on-surface">Study History</p>
-                  <p className="text-xs text-on-surface-variant font-inter">View all past sessions</p>
-                </div>
-              </div>
-              <span className="material-symbols-outlined text-[18px] text-on-surface-variant/40 group-hover:text-primary transition-colors">chevron_right</span>
-            </Link>
-
-            <Link
+              icon="history_edu"
+              title="Study History"
+              description="View all past sessions"
+            />
+            <QuickLink
               to="/documents"
-              className="flex items-center justify-between px-6 py-4 hover:bg-surface-container transition-colors group"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-surface-container flex items-center justify-center group-hover:bg-primary/10 transition-colors">
-                  <span className="material-symbols-outlined text-[18px] text-on-surface-variant group-hover:text-primary transition-colors">folder_open</span>
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-on-surface">Document Library</p>
-                  <p className="text-xs text-on-surface-variant font-inter">Manage your uploads</p>
-                </div>
-              </div>
-              <span className="material-symbols-outlined text-[18px] text-on-surface-variant/40 group-hover:text-primary transition-colors">chevron_right</span>
-            </Link>
+              icon="folder_open"
+              title="Document Library"
+              description="Manage your uploaded files"
+            />
+            <QuickLink
+              to="/flashcards"
+              icon="quiz"
+              title="Flashcard Review"
+              description="Spaced repetition queue"
+            />
           </div>
         </section>
 

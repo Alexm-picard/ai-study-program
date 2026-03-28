@@ -213,10 +213,6 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     navigate('/login');
   };
 
-  const handleUpgrade = () => {
-    navigate('/account');
-  };
-
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && searchQuery.trim()) {
       navigate(`/documents?q=${encodeURIComponent(searchQuery.trim())}`);
@@ -246,9 +242,6 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     return location.pathname.startsWith(to);
   };
 
-  const tier = (user?.publicMetadata as { subscription_tier?: string })?.subscription_tier ?? 'Free';
-  const tierLabel = tier.charAt(0).toUpperCase() + tier.slice(1).toLowerCase() + ' Plan';
-  const isPro = tier.toUpperCase() !== 'FREE';
 
   return (
     <div className="min-h-screen bg-surface text-on-surface font-manrope">
@@ -275,7 +268,6 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               <h1 className="text-sm font-bold tracking-tight text-on-surface font-manrope leading-tight">
                 AI Study Platform
               </h1>
-              <p className="text-[10px] font-medium text-on-surface-variant font-inter leading-tight">{tierLabel}</p>
             </div>
           </Link>
         </div>
@@ -304,14 +296,6 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
         {/* Bottom */}
         <div className="mt-auto border-t border-slate-200 dark:border-surface-container-high pt-6 space-y-2">
-          {!isPro && (
-            <button
-              onClick={handleUpgrade}
-              className="w-full mb-2 bg-primary text-on-primary rounded-xl py-3 px-4 text-sm font-bold hover:opacity-90 transition-all"
-            >
-              Upgrade to Pro
-            </button>
-          )}
           <button
             onClick={handleLogout}
             className="flex items-center space-x-3 px-4 py-3 rounded-lg w-full text-slate-500 dark:text-slate-400 font-medium hover:text-primary hover:bg-slate-100 dark:hover:bg-surface-container transition-all text-sm"

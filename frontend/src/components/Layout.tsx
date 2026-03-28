@@ -267,12 +267,17 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
         {/* Brand */}
         <div className="mb-10 px-2">
-          <Link to="/" className="block">
-            <h1 className="text-xl font-bold tracking-tight text-primary font-manrope hover:opacity-80 transition-opacity">
-              AI Study Platform
-            </h1>
+          <Link to="/" className="flex items-center gap-2.5 group">
+            <div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center flex-shrink-0 shadow-sm group-hover:opacity-90 transition-opacity">
+              <span className="material-symbols-outlined text-on-primary text-[18px]">school</span>
+            </div>
+            <div>
+              <h1 className="text-sm font-bold tracking-tight text-on-surface font-manrope leading-tight">
+                AI Study Platform
+              </h1>
+              <p className="text-[10px] font-medium text-on-surface-variant font-inter leading-tight">{tierLabel}</p>
+            </div>
           </Link>
-          <p className="text-xs font-medium text-slate-500 mt-1 font-inter">{tierLabel}</p>
         </div>
 
         {/* Nav links */}
@@ -284,10 +289,10 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                 key={label}
                 to={to}
                 onClick={() => setSidebarOpen(false)}
-                className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-all duration-200 text-sm active:scale-95 ${
+                className={`flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-150 text-sm active:scale-[0.98] ${
                   active
-                    ? 'text-primary font-bold border-r-4 border-primary bg-slate-200 dark:bg-surface-container-high'
-                    : 'text-slate-500 dark:text-slate-400 font-medium hover:text-primary hover:bg-slate-100 dark:hover:bg-surface-container'
+                    ? 'text-primary font-bold bg-primary/10 dark:bg-primary/15'
+                    : 'text-slate-500 dark:text-slate-400 font-medium hover:text-on-surface hover:bg-surface-container dark:hover:bg-surface-container'
                 }`}
               >
                 <span className="material-symbols-outlined text-[20px]">{icon}</span>
@@ -410,8 +415,9 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
             <Link
               to="/documents"
-              className="bg-primary text-on-primary px-5 py-2 rounded-xl text-sm font-bold hover:opacity-95 transition-all"
+              className="flex items-center gap-1.5 bg-primary text-on-primary px-4 py-2 rounded-xl text-sm font-bold hover:opacity-90 transition-all active:scale-[0.98]"
             >
+              <span className="material-symbols-outlined text-[16px]">upload_file</span>
               New Upload
             </Link>
 
@@ -480,10 +486,12 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         <div className="fixed bottom-8 right-8 z-50">
           <Link
             to="/study"
-            className="flex items-center space-x-3 bg-tertiary text-on-tertiary px-6 py-4 rounded-full shadow-2xl hover:scale-105 transition-all"
+            className="flex items-center gap-2.5 bg-tertiary text-on-tertiary pl-4 pr-5 py-3.5 rounded-2xl shadow-xl hover:shadow-2xl hover:opacity-95 hover:scale-[1.02] transition-all duration-200"
           >
-            <span className="material-symbols-outlined text-[20px]">add</span>
-            <span className="font-bold text-sm">Study Mode</span>
+            <div className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center">
+              <span className="material-symbols-outlined text-[16px]">add</span>
+            </div>
+            <span className="font-bold text-sm">Study</span>
           </Link>
         </div>
       )}

@@ -13,6 +13,13 @@ const TUTORING_MODE_LABELS: Record<TutoringMode, string> = {
   FLASHCARD_GENERATION: 'Flashcard Generation',
 };
 
+const MODE_SHORT: Record<TutoringMode, string> = {
+  DIRECT_EXPLANATION: 'Direct',
+  SOCRATIC_QUESTIONING: 'Socratic',
+  ACTIVE_RECALL: 'Recall',
+  FLASHCARD_GENERATION: 'Generate',
+};
+
 const MODE_PARAM_MAP: Record<string, TutoringMode> = {
   socratic: 'SOCRATIC_QUESTIONING',
   direct: 'DIRECT_EXPLANATION',
@@ -24,11 +31,11 @@ const MODE_PARAM_MAP: Record<string, TutoringMode> = {
 
 function TypingIndicator() {
   return (
-    <div className="flex items-center gap-1 px-4 py-3">
+    <div className="flex items-center gap-1.5 px-4 py-3.5">
       {[0, 1, 2].map((i) => (
         <span
           key={i}
-          className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"
+          className="w-2 h-2 bg-on-surface-variant/30 rounded-full animate-bounce"
           style={{ animationDelay: `${i * 0.15}s` }}
         />
       ))}
@@ -42,12 +49,14 @@ function SourcesAccordion({ chunks }: { chunks: NonNullable<ChatMessage['sourceC
 
   if (!chunks.length) return null;
   return (
-    <div className="mt-3 border-t border-gray-200 pt-2">
+    <div className="mt-3 pt-3 border-t border-outline-variant/30">
       <button
         onClick={() => setOpen(!open)}
-        className="text-xs text-gray-500 hover:text-gray-700 flex items-center gap-1"
+        className="flex items-center gap-1 text-xs text-on-surface-variant hover:text-on-surface transition-colors font-inter font-medium"
       >
-        <span>{open ? '▾' : '▸'}</span>
+        <span className="material-symbols-outlined text-[15px]">
+          {open ? 'expand_less' : 'expand_more'}
+        </span>
         {chunks.length} source{chunks.length !== 1 ? 's' : ''}
       </button>
       {open && (
@@ -56,11 +65,13 @@ function SourcesAccordion({ chunks }: { chunks: NonNullable<ChatMessage['sourceC
             <div
               key={i}
               onClick={() => navigate(`/documents/${chunk.documentId}/view?chunkId=${chunk.chunkId}`)}
-              className="border-l-2 border-blue-400 pl-2 cursor-pointer hover:bg-blue-50 rounded-r transition-colors"
+              className="border-l-2 border-primary/40 pl-3 cursor-pointer hover:bg-primary/5 rounded-r-lg transition-colors py-1"
               title="Click to view in document"
             >
-              <p className="text-xs text-gray-600 line-clamp-3">{chunk.content}</p>
-              <p className="text-xs text-blue-400 mt-0.5">{Math.round(chunk.similarity * 100)}% match · view in document →</p>
+              <p className="text-xs text-on-surface-variant line-clamp-3 font-inter leading-relaxed">{chunk.content}</p>
+              <p className="text-xs text-primary/70 mt-0.5 font-inter">
+                {Math.round(chunk.similarity * 100)}% match · view in document →
+              </p>
             </div>
           ))}
         </div>
@@ -95,19 +106,24 @@ function FlashcardsSaver({
 
   if (!flashcards.length) return null;
   return (
-    <div className="mt-3 border-t border-gray-200 pt-2">
-      <p className="text-xs text-gray-500 mb-2">Generated flashcards</p>
+    <div className="mt-3 pt-3 border-t border-outline-variant/30">
+      <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant font-inter mb-2">Generated Flashcards</p>
       <div className="space-y-2">
         {flashcards.map((card, idx) => (
-          <div key={idx} className="bg-white border border-gray-200 rounded p-2 text-xs">
-            <p className="font-medium text-gray-800">Q: {card.question}</p>
-            <p className="text-gray-600 mt-1">A: {card.answer}</p>
+          <div key={idx} className="bg-surface-container-lowest border border-outline-variant/30 rounded-xl p-3 text-xs">
+            <p className="font-semibold text-on-surface">Q: {card.question}</p>
+            <p className="text-on-surface-variant mt-1 font-inter leading-relaxed">A: {card.answer}</p>
             <button
               onClick={() => save(card, idx)}
               disabled={saved.has(idx) || saving === idx}
-              className="mt-1 text-xs text-blue-600 hover:text-blue-800 disabled:text-gray-400"
+              className={`mt-2 inline-flex items-center gap-1 text-xs font-bold transition-colors disabled:opacity-50 ${
+                saved.has(idx) ? 'text-green-600' : 'text-primary hover:text-primary/80'
+              }`}
             >
-              {saved.has(idx) ? '✓ Saved' : saving === idx ? 'Saving…' : 'Save to deck'}
+              <span className="material-symbols-outlined text-[13px]">
+                {saved.has(idx) ? 'check_circle' : 'add_circle'}
+              </span>
+              {saved.has(idx) ? 'Saved' : saving === idx ? 'Saving…' : 'Save to deck'}
             </button>
           </div>
         ))}
@@ -130,7 +146,7 @@ function MessageBubble({
   if (isUser) {
     return (
       <div className="flex justify-end mb-4">
-        <div className="max-w-[75%] bg-blue-600 text-white rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm whitespace-pre-wrap">
+        <div className="max-w-[75%] bg-primary text-on-primary rounded-2xl rounded-tr-sm px-4 py-3 text-sm whitespace-pre-wrap font-inter leading-relaxed shadow-sm">
           {message.content}
         </div>
       </div>
@@ -139,24 +155,22 @@ function MessageBubble({
 
   return (
     <div className="flex justify-start mb-4">
-      <div className="max-w-[80%] bg-gray-100 rounded-2xl rounded-tl-sm px-4 py-3 text-sm">
-        <p className="text-gray-800 whitespace-pre-wrap">{message.content}</p>
+      <div className="max-w-[82%] bg-surface-container-low rounded-2xl rounded-tl-sm px-4 py-3 text-sm shadow-sm border border-outline-variant/20">
+        <p className="text-on-surface whitespace-pre-wrap font-inter leading-relaxed">{message.content}</p>
 
-        {/* Confidence */}
         {message.confidence !== undefined && message.confidence > 0 && (
-          <p className="mt-2 text-xs text-gray-400">
+          <p className="mt-2 text-xs text-on-surface-variant/60 font-inter">
             Confidence: {Math.round(message.confidence * 100)}%
           </p>
         )}
 
-        {/* Follow-up questions */}
         {message.followUpQuestions && message.followUpQuestions.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
             {message.followUpQuestions.map((q, i) => (
               <button
                 key={i}
                 onClick={() => onFollowUp(q)}
-                className="text-xs bg-white border border-gray-300 hover:border-blue-400 hover:text-blue-600 rounded-full px-3 py-1 text-gray-600 transition-colors"
+                className="text-xs bg-surface-container-lowest border border-outline-variant/40 hover:border-primary/40 hover:text-primary rounded-full px-3 py-1 text-on-surface-variant transition-all font-inter"
               >
                 {q}
               </button>
@@ -164,12 +178,10 @@ function MessageBubble({
           </div>
         )}
 
-        {/* Sources */}
         {message.sourceChunks && message.sourceChunks.length > 0 && (
           <SourcesAccordion chunks={message.sourceChunks} />
         )}
 
-        {/* Flashcards */}
         {message.generatedFlashcards && message.generatedFlashcards.length > 0 && (
           <FlashcardsSaver flashcards={message.generatedFlashcards} onSaved={onFlashcardSaved} />
         )}
@@ -213,7 +225,6 @@ export const Study = () => {
       const detail = await api.getChatSession(sessionId);
       setCurrentSessionId(sessionId);
       setMessages(detail.messages);
-      // Sync tutoring mode from session (backend stores lowercase, frontend uses uppercase)
       const upperMode = detail.tutoringMode?.toUpperCase() as TutoringMode;
       if (upperMode && upperMode in TUTORING_MODE_LABELS) {
         setTutoringMode(upperMode);
@@ -225,7 +236,6 @@ export const Study = () => {
     }
   }, []);
 
-  // Load session list on mount — prefer ?session= param, else most recent
   const sessionParam = searchParams.get('session');
   useEffect(() => {
     api.listChatSessions()
@@ -237,7 +247,7 @@ export const Study = () => {
           loadSession(data[0].sessionId);
         }
       })
-      .catch(() => {/* fail silently */});
+      .catch(() => {});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadSession]);
 
@@ -272,7 +282,6 @@ export const Study = () => {
     const content = input.trim();
     if (!content || loading) return;
 
-    // Ensure we have a session
     let sessionId = currentSessionId;
     if (!sessionId) {
       try {
@@ -301,7 +310,6 @@ export const Study = () => {
     try {
       const assistantMsg = await api.sendChatMessage(sessionId, content);
       setMessages((prev) => [...prev, assistantMsg]);
-      // Update session list title/timestamp
       setSessions((prev) =>
         prev.map((s) =>
           s.sessionId === sessionId
@@ -311,7 +319,6 @@ export const Study = () => {
       );
     } catch (err: any) {
       const detail = err.response?.data?.detail;
-      // Pydantic v2 returns detail as an array of {type, loc, msg, input, ctx} objects
       const errorMsg = Array.isArray(detail)
         ? detail.map((e: any) => e.msg ?? String(e)).join('; ')
         : (typeof detail === 'string' ? detail : 'Failed to send message');
@@ -352,53 +359,61 @@ export const Study = () => {
     <Layout>
       {/* Toast */}
       {toast && (
-        <div className="fixed top-4 right-4 z-50 bg-gray-800 text-white text-sm px-4 py-2 rounded-lg shadow-lg">
+        <div className="fixed top-20 right-6 z-50 flex items-center gap-2 bg-inverse-surface text-inverse-on-surface text-sm px-4 py-3 rounded-xl shadow-2xl font-inter font-medium">
+          <span className="material-symbols-outlined text-[16px]">check_circle</span>
           {toast}
         </div>
       )}
 
       <div className="flex h-[calc(100vh-6rem)] -mx-10 -mb-12 overflow-hidden">
         {/* Sidebar */}
-        <div className="w-72 flex-shrink-0 bg-gray-50 border-r border-gray-200 flex flex-col">
-          {/* New chat + mode */}
-          <div className="p-3 border-b border-gray-200 space-y-2">
+        <div className="w-72 flex-shrink-0 bg-surface-container-low border-r border-outline-variant/30 flex flex-col">
+          {/* New chat + mode selector */}
+          <div className="p-4 border-b border-outline-variant/30 space-y-3">
             <button
               onClick={startNewSession}
-              className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors"
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-primary hover:opacity-90 text-on-primary text-sm font-bold rounded-xl transition-all active:scale-[0.98]"
             >
-              <span className="text-lg leading-none">+</span> New Chat
+              <span className="material-symbols-outlined text-[18px]">add</span>
+              New Chat
             </button>
-            <select
-              id="tutoring-mode"
-              name="tutoring-mode"
-              value={tutoringMode}
-              onChange={(e) => setTutoringMode(e.target.value as TutoringMode)}
-              className="w-full text-sm px-2 py-1.5 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
-            >
-              {(Object.entries(TUTORING_MODE_LABELS) as [TutoringMode, string][]).map(([val, label]) => (
-                <option key={val} value={val}>{label}</option>
+
+            {/* Mode pills — 2×2 grid */}
+            <div className="grid grid-cols-2 gap-1 p-1 bg-surface-container-highest rounded-xl">
+              {(Object.entries(MODE_SHORT) as [TutoringMode, string][]).map(([val, label]) => (
+                <button
+                  key={val}
+                  onClick={() => setTutoringMode(val)}
+                  className={`text-xs font-semibold py-1.5 px-2 rounded-lg transition-all text-center ${
+                    tutoringMode === val
+                      ? 'bg-white dark:bg-surface-container text-primary shadow-sm'
+                      : 'text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  {label}
+                </button>
               ))}
-            </select>
+            </div>
           </div>
 
           {/* Session list */}
-          <div className="flex-1 overflow-y-auto p-2 space-y-1">
+          <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
             {sessions.length === 0 && (
-              <p className="text-xs text-gray-400 text-center mt-4">No conversations yet</p>
+              <p className="text-xs text-on-surface-variant text-center mt-6 font-inter">No conversations yet</p>
             )}
             {sessions.map((session) => (
               <div
                 key={session.sessionId}
                 onClick={() => loadSession(session.sessionId)}
-                className={`group flex items-start justify-between p-2.5 rounded-lg cursor-pointer transition-colors ${
+                className={`group flex items-start justify-between p-3 rounded-xl cursor-pointer transition-all ${
                   currentSessionId === session.sessionId
-                    ? 'bg-blue-100 text-blue-900'
-                    : 'hover:bg-gray-100 text-gray-700'
+                    ? 'bg-primary/10 text-primary'
+                    : 'hover:bg-surface-container text-on-surface'
                 }`}
               >
-                <div className="flex-1 min-w-0 mr-1">
-                  <p className="text-sm font-medium truncate">{session.title}</p>
-                  <p className="text-xs text-gray-400 mt-0.5">
+                <div className="flex-1 min-w-0 mr-2">
+                  <p className="text-sm font-semibold truncate">{session.title}</p>
+                  <p className="text-xs text-on-surface-variant mt-0.5 font-inter">
                     {session.lastMessageAt
                       ? formatDate(session.lastMessageAt)
                       : formatDate(session.createdAt)}
@@ -406,10 +421,10 @@ export const Study = () => {
                 </div>
                 <button
                   onClick={(e) => deleteSession(session.sessionId, e)}
-                  className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 text-xs p-0.5 transition-opacity flex-shrink-0"
+                  className="opacity-0 group-hover:opacity-100 text-on-surface-variant hover:text-error transition-all p-1 rounded-lg hover:bg-error/10 flex-shrink-0"
                   title="Delete conversation"
                 >
-                  ✕
+                  <span className="material-symbols-outlined text-[16px]">close</span>
                 </button>
               </div>
             ))}
@@ -417,17 +432,19 @@ export const Study = () => {
         </div>
 
         {/* Main chat area */}
-        <div className="flex-1 flex flex-col min-w-0">
-          {/* Messages — min-h-0 is required for overflow-y-auto to work inside a flex column */}
-          <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4">
+        <div className="flex-1 flex flex-col min-w-0 bg-surface">
+          {/* Messages */}
+          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
             {!currentSessionId && !loadingSession && (
-              <div className="h-full flex flex-col items-center justify-center text-center text-gray-400">
-                <div className="text-5xl mb-4">💬</div>
-                <p className="text-lg font-medium text-gray-600">Start a conversation</p>
-                <p className="text-sm mt-1">Ask anything about your study materials</p>
+              <div className="h-full flex flex-col items-center justify-center text-center">
+                <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-4">
+                  <span className="material-symbols-outlined text-primary text-3xl">chat</span>
+                </div>
+                <p className="text-lg font-bold text-on-surface">Start a conversation</p>
+                <p className="text-sm text-on-surface-variant font-inter mt-1">Ask anything about your study materials</p>
                 <button
                   onClick={startNewSession}
-                  className="mt-4 py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg"
+                  className="mt-5 py-2.5 px-6 bg-primary hover:opacity-90 text-on-primary text-sm font-bold rounded-xl transition-all active:scale-[0.98]"
                 >
                   New Chat
                 </button>
@@ -436,13 +453,14 @@ export const Study = () => {
 
             {loadingSession && (
               <div className="h-full flex items-center justify-center">
-                <div className="text-gray-400 text-sm">Loading…</div>
+                <span className="material-symbols-outlined text-on-surface-variant text-3xl animate-spin">progress_activity</span>
               </div>
             )}
 
             {!loadingSession && currentSessionId && messages.length === 0 && (
-              <div className="h-full flex flex-col items-center justify-center text-center text-gray-400">
-                <p className="text-sm">Send a message to start chatting</p>
+              <div className="h-full flex flex-col items-center justify-center text-center">
+                <span className="material-symbols-outlined text-4xl text-outline mb-2">chat_bubble_outline</span>
+                <p className="text-sm text-on-surface-variant font-inter">Send a message to start chatting</p>
               </div>
             )}
 
@@ -457,25 +475,26 @@ export const Study = () => {
 
             {loading && (
               <div className="flex justify-start mb-4">
-                <div className="bg-gray-100 rounded-2xl rounded-tl-sm">
+                <div className="bg-surface-container-low rounded-2xl rounded-tl-sm shadow-sm border border-outline-variant/20">
                   <TypingIndicator />
                 </div>
               </div>
             )}
 
             {error && (
-              <div className="mb-4 rounded-md bg-red-50 p-3">
-                <p className="text-sm text-red-700">{error}</p>
+              <div className="mb-4 flex items-center gap-2 rounded-xl bg-error-container/30 border border-error/20 px-4 py-3">
+                <span className="material-symbols-outlined text-error text-[18px]">error</span>
+                <p className="text-sm text-on-error-container font-inter">{error}</p>
               </div>
             )}
 
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Input bar — flex-shrink-0 keeps it pinned at the bottom */}
-          <div className="flex-shrink-0 border-t border-gray-200 p-3 bg-white">
-            <div className="flex items-end gap-2 max-w-4xl mx-auto">
-              <div className="relative flex-1">
+          {/* Input bar */}
+          <div className="flex-shrink-0 border-t border-outline-variant/30 p-4 bg-surface">
+            <div className="max-w-4xl mx-auto">
+              <div className="flex items-end gap-3 bg-surface-container-low border border-outline-variant/30 rounded-2xl p-3 focus-within:border-primary/40 focus-within:ring-1 focus-within:ring-primary/10 transition-all">
                 <textarea
                   id="chat-message"
                   name="chat-message"
@@ -485,29 +504,31 @@ export const Study = () => {
                   onKeyDown={handleKeyDown}
                   placeholder="Ask about your study materials… (Enter to send, Shift+Enter for newline)"
                   disabled={loading}
-                  rows={3}
+                  rows={2}
                   maxLength={1000}
-                  className="w-full resize-none overflow-y-auto px-3 py-2 pb-5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-50"
-                  style={{ minHeight: '72px', maxHeight: '180px' }}
+                  className="flex-1 resize-none bg-transparent text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none disabled:opacity-50 font-inter leading-relaxed"
+                  style={{ minHeight: '48px', maxHeight: '144px' }}
                 />
-                <span className={`absolute bottom-1.5 right-2.5 text-xs pointer-events-none ${input.length >= 950 ? 'text-red-400' : 'text-gray-400'}`}>
-                  {input.length}/1000
-                </span>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <span className={`text-xs pointer-events-none font-inter ${input.length >= 950 ? 'text-error' : 'text-on-surface-variant/50'}`}>
+                    {input.length}/1000
+                  </span>
+                  <button
+                    onClick={sendMessage}
+                    disabled={loading || !input.trim()}
+                    className="p-2.5 bg-primary hover:opacity-90 text-on-primary rounded-xl disabled:opacity-40 transition-all active:scale-[0.97]"
+                    title="Send message"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
+                      <path d="M3.478 2.405a.75.75 0 00-.926.94l2.432 7.905H13.5a.75.75 0 010 1.5H4.984l-2.432 7.905a.75.75 0 00.926.94 60.519 60.519 0 0018.445-8.986.75.75 0 000-1.218A60.517 60.517 0 003.478 2.405z" />
+                    </svg>
+                  </button>
+                </div>
               </div>
-              <button
-                onClick={sendMessage}
-                disabled={loading || !input.trim()}
-                className="flex-shrink-0 p-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl disabled:opacity-40 transition-colors"
-                title="Send message"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
-                  <path d="M3.478 2.405a.75.75 0 00-.926.94l2.432 7.905H13.5a.75.75 0 010 1.5H4.984l-2.432 7.905a.75.75 0 00.926.94 60.519 60.519 0 0018.445-8.986.75.75 0 000-1.218A60.517 60.517 0 003.478 2.405z" />
-                </svg>
-              </button>
+              <p className="text-center text-xs text-on-surface-variant/50 mt-2 font-inter">
+                Powered by your study materials · {TUTORING_MODE_LABELS[tutoringMode]} mode
+              </p>
             </div>
-            <p className="text-center text-xs text-gray-400 mt-1.5">
-              Powered by your study materials · {TUTORING_MODE_LABELS[tutoringMode]} mode
-            </p>
           </div>
         </div>
       </div>

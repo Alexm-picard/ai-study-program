@@ -1,7 +1,16 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import type { Flashcard } from '../types';
 import { Layout } from '../components/Layout';
+
+// SM-2 quality → simplified 4-button UX
+const REVIEW_OPTIONS = [
+  { quality: 0, label: 'Again',  sublabel: 'Forgot',     className: 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100 dark:bg-red-950/30 dark:text-red-400 dark:border-red-900/40' },
+  { quality: 2, label: 'Hard',   sublabel: 'Difficult',  className: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-900/40' },
+  { quality: 4, label: 'Good',   sublabel: 'Remembered', className: 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100 dark:bg-green-950/30 dark:text-green-400 dark:border-green-900/40' },
+  { quality: 5, label: 'Easy',   sublabel: 'Perfect',    className: 'bg-primary/10 text-primary border-primary/20 hover:bg-primary/20' },
+];
 
 export const Flashcards = () => {
   const [dueCards, setDueCards] = useState<Flashcard[]>([]);
@@ -23,7 +32,7 @@ export const Flashcards = () => {
       setCurrentCardIndex(0);
       setShowAnswer(false);
       setStartTime(Date.now());
-    } catch (err: any) {
+    } catch {
       setError('Failed to load flashcards');
     } finally {
       setLoading(false);
@@ -32,33 +41,38 @@ export const Flashcards = () => {
 
   const handleReview = async (quality: number) => {
     if (currentCardIndex >= dueCards.length) return;
-
     const currentCard = dueCards[currentCardIndex];
     const responseTime = Math.floor((Date.now() - startTime) / 1000);
-
     try {
       await api.reviewFlashcard(currentCard.cardId, { quality, responseTime });
-
-      // Move to next card
       if (currentCardIndex < dueCards.length - 1) {
         setCurrentCardIndex(currentCardIndex + 1);
         setShowAnswer(false);
         setStartTime(Date.now());
       } else {
-        // All cards reviewed
         setDueCards([]);
       }
-    } catch (err: any) {
+    } catch {
       setError('Failed to submit review');
     }
   };
 
   const currentCard = dueCards[currentCardIndex];
+  const progress = dueCards.length > 0 ? (currentCardIndex / dueCards.length) * 100 : 0;
 
   if (loading) {
     return (
       <Layout>
-        <div className="text-center py-8">Loading flashcards...</div>
+        <div className="max-w-2xl mx-auto">
+          <header className="mb-10">
+            <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Spaced Repetition</p>
+            <h2 className="font-newsreader text-4xl font-bold text-on-surface">Flashcards</h2>
+          </header>
+          <div className="flex flex-col items-center justify-center py-24">
+            <span className="material-symbols-outlined text-4xl text-on-surface-variant animate-spin">progress_activity</span>
+            <p className="text-sm text-on-surface-variant font-inter mt-3">Loading flashcards…</p>
+          </div>
+        </div>
       </Layout>
     );
   }
@@ -66,8 +80,15 @@ export const Flashcards = () => {
   if (error) {
     return (
       <Layout>
-        <div className="rounded-md bg-red-50 p-4">
-          <p className="text-sm text-red-800">{error}</p>
+        <div className="max-w-2xl mx-auto">
+          <header className="mb-10">
+            <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Spaced Repetition</p>
+            <h2 className="font-newsreader text-4xl font-bold text-on-surface">Flashcards</h2>
+          </header>
+          <div className="flex items-center gap-2 rounded-xl bg-error-container/30 border border-error/20 px-4 py-3 font-inter text-sm text-on-error-container">
+            <span className="material-symbols-outlined text-[18px]">error</span>
+            {error}
+          </div>
         </div>
       </Layout>
     );
@@ -76,19 +97,36 @@ export const Flashcards = () => {
   if (dueCards.length === 0) {
     return (
       <Layout>
-        <div className="text-center py-12">
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">
-            No cards due for review!
-          </h2>
-          <p className="text-gray-600 mb-6">
-            Great job! Check back later for more reviews.
-          </p>
-          <button
-            onClick={loadDueCards}
-            className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700"
-          >
-            Refresh
-          </button>
+        <div className="max-w-2xl mx-auto">
+          <header className="mb-10">
+            <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Spaced Repetition</p>
+            <h2 className="font-newsreader text-4xl font-bold text-on-surface">Flashcards</h2>
+          </header>
+          <div className="bg-surface-container-low rounded-2xl border border-outline-variant/20 p-14 text-center">
+            <div className="w-20 h-20 rounded-2xl bg-green-50 dark:bg-green-950/30 flex items-center justify-center mx-auto mb-5">
+              <span className="material-symbols-outlined text-green-500 text-4xl">check_circle</span>
+            </div>
+            <h3 className="font-newsreader text-2xl font-bold text-on-surface mb-2">All caught up!</h3>
+            <p className="text-sm text-on-surface-variant font-inter mb-8 max-w-xs mx-auto leading-relaxed">
+              No cards are due for review right now. Check back later or upload more documents to generate new flashcards.
+            </p>
+            <div className="flex items-center justify-center gap-3">
+              <button
+                onClick={loadDueCards}
+                className="inline-flex items-center gap-2 bg-primary text-on-primary px-6 py-3 rounded-xl text-sm font-bold hover:opacity-90 transition-all active:scale-[0.98]"
+              >
+                <span className="material-symbols-outlined text-[18px]">refresh</span>
+                Refresh
+              </button>
+              <Link
+                to="/study?mode=generate"
+                className="inline-flex items-center gap-2 bg-surface-container-highest text-on-surface px-6 py-3 rounded-xl text-sm font-bold hover:bg-surface-container transition-all"
+              >
+                <span className="material-symbols-outlined text-[18px]">style</span>
+                Generate Cards
+              </Link>
+            </div>
+          </div>
         </div>
       </Layout>
     );
@@ -96,104 +134,86 @@ export const Flashcards = () => {
 
   return (
     <Layout>
-      <div className="max-w-2xl mx-auto space-y-6">
-        <div className="flex justify-between items-center">
-          <h1 className="text-3xl font-bold text-gray-900">Flashcard Review</h1>
-          <span className="text-sm text-gray-600">
-            {currentCardIndex + 1} / {dueCards.length}
+      <div className="max-w-2xl mx-auto">
+
+        <header className="mb-8">
+          <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Spaced Repetition</p>
+          <h2 className="font-newsreader text-4xl font-bold text-on-surface">Flashcards</h2>
+        </header>
+
+        {/* Progress */}
+        <div className="flex items-center justify-between mb-3">
+          <span className="text-sm font-semibold text-on-surface font-inter">
+            {currentCardIndex + 1}{' '}
+            <span className="text-on-surface-variant font-normal">of {dueCards.length}</span>
+          </span>
+          <span className="text-xs font-bold text-primary bg-primary/10 px-3 py-1 rounded-full font-inter">
+            {dueCards.length - currentCardIndex} remaining
           </span>
         </div>
-
-        {/* Progress bar */}
-        <div className="w-full bg-gray-200 rounded-full h-2">
+        <div className="w-full bg-surface-container-highest rounded-full h-1.5 mb-8 overflow-hidden">
           <div
-            className="bg-blue-600 h-2 rounded-full transition-all"
-            style={{ width: `${((currentCardIndex + 1) / dueCards.length) * 100}%` }}
+            className="bg-primary h-full rounded-full transition-all duration-500"
+            style={{ width: `${progress}%` }}
           />
         </div>
 
-        {/* Flashcard */}
-        <div className="bg-white shadow-lg rounded-lg p-8 min-h-[300px] flex flex-col justify-center">
+        {/* Card */}
+        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/20 shadow-sm overflow-hidden mb-4 min-h-[280px] flex flex-col justify-center px-10 py-8">
           <div className="space-y-6">
             <div>
-              <h2 className="text-sm font-medium text-gray-500 mb-2">Question</h2>
-              <p className="text-xl text-gray-900">{currentCard.question}</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant font-inter mb-3">Question</p>
+              <p className="text-xl text-on-surface font-newsreader leading-relaxed">{currentCard.question}</p>
             </div>
 
             {showAnswer && (
-              <div className="border-t pt-6">
-                <h2 className="text-sm font-medium text-gray-500 mb-2">Answer</h2>
-                <p className="text-xl text-gray-900">{currentCard.answer}</p>
+              <div className="border-t border-outline-variant/30 pt-6">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant font-inter mb-3">Answer</p>
+                <p className="text-xl text-on-surface font-newsreader leading-relaxed">{currentCard.answer}</p>
               </div>
             )}
           </div>
+        </div>
+
+        {/* Card meta */}
+        <div className="flex items-center gap-4 mb-6 justify-center">
+          <span className="text-xs text-on-surface-variant font-inter">
+            Interval: <span className="font-semibold text-on-surface">{currentCard.interval}d</span>
+          </span>
+          <span className="w-px h-3 bg-outline-variant" />
+          <span className="text-xs text-on-surface-variant font-inter">
+            Ease: <span className="font-semibold text-on-surface">{currentCard.easinessFactor.toFixed(2)}</span>
+          </span>
         </div>
 
         {/* Controls */}
         {!showAnswer ? (
           <button
             onClick={() => setShowAnswer(true)}
-            className="w-full py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+            className="w-full py-3.5 px-4 bg-primary text-on-primary text-sm font-bold rounded-xl hover:opacity-90 transition-all active:scale-[0.99]"
           >
-            Show Answer
+            Reveal Answer
           </button>
         ) : (
-          <div className="space-y-4">
-            <p className="text-center text-sm text-gray-600">
+          <div>
+            <p className="text-center text-xs font-bold uppercase tracking-wider text-on-surface-variant font-inter mb-4">
               How well did you remember?
             </p>
-            <div className="grid grid-cols-3 gap-3">
-              <button
-                onClick={() => handleReview(0)}
-                className="py-3 px-4 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
-              >
-                <div className="font-bold">0</div>
-                <div className="text-xs">Complete blackout</div>
-              </button>
-              <button
-                onClick={() => handleReview(1)}
-                className="py-3 px-4 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
-              >
-                <div className="font-bold">1</div>
-                <div className="text-xs">Incorrect, remembered</div>
-              </button>
-              <button
-                onClick={() => handleReview(2)}
-                className="py-3 px-4 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
-              >
-                <div className="font-bold">2</div>
-                <div className="text-xs">Incorrect, easy recall</div>
-              </button>
-              <button
-                onClick={() => handleReview(3)}
-                className="py-3 px-4 border border-yellow-300 rounded-md text-sm font-medium text-gray-700 bg-yellow-50 hover:bg-yellow-100"
-              >
-                <div className="font-bold">3</div>
-                <div className="text-xs">Correct, difficult</div>
-              </button>
-              <button
-                onClick={() => handleReview(4)}
-                className="py-3 px-4 border border-green-300 rounded-md text-sm font-medium text-gray-700 bg-green-50 hover:bg-green-100"
-              >
-                <div className="font-bold">4</div>
-                <div className="text-xs">Correct, hesitation</div>
-              </button>
-              <button
-                onClick={() => handleReview(5)}
-                className="py-3 px-4 border border-green-300 rounded-md text-sm font-medium text-white bg-green-600 hover:bg-green-700"
-              >
-                <div className="font-bold">5</div>
-                <div className="text-xs">Perfect recall</div>
-              </button>
+            <div className="grid grid-cols-4 gap-2">
+              {REVIEW_OPTIONS.map(({ quality, label, sublabel, className }) => (
+                <button
+                  key={quality}
+                  onClick={() => handleReview(quality)}
+                  className={`py-3 px-2 border rounded-xl transition-all active:scale-[0.97] ${className}`}
+                >
+                  <p className="text-sm font-bold">{label}</p>
+                  <p className="text-xs opacity-70 mt-0.5 font-inter">{sublabel}</p>
+                </button>
+              ))}
             </div>
           </div>
         )}
 
-        {/* Card info */}
-        <div className="text-center text-sm text-gray-500">
-          <p>Interval: {currentCard.interval} days</p>
-          <p>Easiness: {currentCard.easinessFactor.toFixed(2)}</p>
-        </div>
       </div>
     </Layout>
   );

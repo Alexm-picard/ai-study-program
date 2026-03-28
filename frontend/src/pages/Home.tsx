@@ -18,7 +18,7 @@ function CircularProgress({ percent }: { percent: number }) {
         style={{
           width: 192,
           height: 192,
-          border: '12px solid #e1e3e4',
+          border: '12px solid var(--color-surface-container-highest)',
         }}
       >
         <svg
@@ -30,7 +30,7 @@ function CircularProgress({ percent }: { percent: number }) {
             cy="96"
             r={r}
             fill="transparent"
-            stroke="#001944"
+            stroke="var(--color-primary)"
             strokeWidth="12"
             strokeDasharray={circumference}
             strokeDashoffset={offset}

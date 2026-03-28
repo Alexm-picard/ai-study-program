@@ -38,7 +38,7 @@ function CircularProgress({ percent }: { percent: number }) {
           />
         </svg>
         <div className="text-center z-10">
-          <span className="block font-newsreader text-4xl font-bold text-primary">
+          <span className="block text-4xl font-bold text-primary">
             {percent}%
           </span>
           <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant font-inter">
@@ -79,21 +79,21 @@ function ProgressBar({
 
 function getDocIcon(fileType: string) {
   switch (fileType.toUpperCase()) {
-    case 'PDF': return { icon: 'picture_as_pdf', bg: 'bg-red-50', text: 'text-red-600' };
-    case 'DOCX': return { icon: 'description', bg: 'bg-blue-50', text: 'text-blue-600' };
-    case 'IMAGE': return { icon: 'image', bg: 'bg-green-50', text: 'text-green-600' };
-    case 'AUDIO': return { icon: 'audio_file', bg: 'bg-purple-50', text: 'text-purple-600' };
-    default: return { icon: 'description', bg: 'bg-slate-50', text: 'text-slate-600' };
+    case 'PDF': return { icon: 'picture_as_pdf', bg: 'bg-error-container', text: 'text-error' };
+    case 'DOCX': return { icon: 'description', bg: 'bg-primary-container', text: 'text-on-primary-container' };
+    case 'IMAGE': return { icon: 'image', bg: 'bg-tertiary-container', text: 'text-on-tertiary-container' };
+    case 'AUDIO': return { icon: 'audio_file', bg: 'bg-secondary-container', text: 'text-on-secondary-container' };
+    default: return { icon: 'description', bg: 'bg-surface-container', text: 'text-on-surface-variant' };
   }
 }
 
 function getStatusBadge(status: string) {
   switch (status.toUpperCase()) {
-    case 'COMPLETED': return { label: 'Vectorized', className: 'bg-green-100 text-green-700' };
-    case 'PROCESSING': return { label: 'Processing', className: 'bg-yellow-100 text-yellow-700' };
-    case 'PENDING': return { label: 'Pending', className: 'bg-blue-100 text-blue-700' };
-    case 'FAILED': return { label: 'Failed', className: 'bg-red-100 text-red-700' };
-    default: return { label: status, className: 'bg-slate-100 text-slate-600' };
+    case 'COMPLETED': return { label: 'Ready', className: 'chip-success' };
+    case 'PROCESSING': return { label: 'Processing', className: 'chip-warning' };
+    case 'PENDING': return { label: 'Pending', className: 'chip-info' };
+    case 'FAILED': return { label: 'Failed', className: 'chip-error' };
+    default: return { label: status, className: 'chip-muted' };
   }
 }
 
@@ -158,7 +158,7 @@ export const Home = () => {
           <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">
             Welcome back, {firstName}
           </p>
-          <h2 className="font-newsreader text-4xl font-bold text-on-surface">
+          <h2 className="text-4xl font-bold text-on-surface">
             Digital Workspace
           </h2>
         </header>
@@ -171,7 +171,7 @@ export const Home = () => {
             <div className="flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="font-newsreader text-2xl font-semibold">Daily Progress</h3>
+                  <h3 className="text-2xl font-semibold">Daily Progress</h3>
                   <Link
                     to="/settings"
                     className="text-xs font-bold uppercase tracking-widest text-primary/60 hover:text-primary transition-colors font-inter"
@@ -211,7 +211,7 @@ export const Home = () => {
             <div className="absolute -top-12 -right-12 w-48 h-48 bg-white/5 rounded-full blur-3xl group-hover:bg-white/10 transition-all duration-700 pointer-events-none" />
             <div>
               <span className="material-symbols-outlined text-4xl mb-4 block">auto_awesome</span>
-              <h3 className="font-newsreader text-3xl font-bold mb-2">Upcoming Reviews</h3>
+              <h3 className="text-3xl font-bold mb-2">Upcoming Reviews</h3>
               <p className="text-primary-fixed/70 text-sm leading-relaxed mb-6 font-inter">
                 You have{' '}
                 <span className="text-on-primary font-bold">
@@ -236,7 +236,7 @@ export const Home = () => {
                 <div className="bg-tertiary p-2 rounded-lg text-on-tertiary">
                   <span className="material-symbols-outlined text-xl">history_edu</span>
                 </div>
-                <h3 className="font-newsreader text-xl font-bold">Recent Sessions</h3>
+                <h3 className="text-xl font-bold">Recent Sessions</h3>
               </div>
               <Link
                 to="/history"
@@ -254,9 +254,9 @@ export const Home = () => {
               </div>
             ) : sessions.length === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center py-6 text-center">
-                <span className="material-symbols-outlined text-4xl text-slate-200 block mb-2">chat_bubble_outline</span>
-                <p className="text-sm font-semibold text-slate-500">No sessions yet</p>
-                <p className="text-xs text-slate-400 mt-1 font-inter">Start a study session to see your history here.</p>
+                <span className="material-symbols-outlined text-4xl text-outline-variant block mb-2">chat_bubble_outline</span>
+                <p className="text-sm font-semibold text-on-surface-variant">No sessions yet</p>
+                <p className="text-xs text-on-surface-variant/60 mt-1 font-inter">Start a study session to see your history here.</p>
                 <Link
                   to="/study"
                   className="mt-4 bg-primary text-on-primary px-5 py-2 rounded-xl text-sm font-bold hover:opacity-90 transition-all"
@@ -268,12 +268,12 @@ export const Home = () => {
               <div className="space-y-2 flex-1">
                 {sessions.map(session => {
                   const modeColors: Record<string, string> = {
-                    socratic: 'bg-purple-100 text-purple-700',
-                    direct: 'bg-blue-100 text-blue-700',
-                    recall: 'bg-green-100 text-green-700',
-                    generate: 'bg-amber-100 text-amber-700',
+                    socratic: 'chip-info',
+                    direct: 'chip-muted',
+                    recall: 'chip-success',
+                    generate: 'chip-warning',
                   };
-                  const modeClass = modeColors[session.tutoringMode?.toLowerCase()] ?? 'bg-slate-100 text-slate-600';
+                  const modeClass = modeColors[session.tutoringMode?.toLowerCase()] ?? 'chip-muted';
                   const dateStr = session.lastMessageAt || session.createdAt;
                   return (
                     <Link
@@ -286,13 +286,13 @@ export const Home = () => {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold text-on-surface truncate">{session.title || 'Untitled Session'}</p>
-                        <p className="text-xs text-slate-400 font-inter mt-0.5">{timeAgo(dateStr)}</p>
+                        <p className="text-xs text-on-surface-variant font-inter mt-0.5">{timeAgo(dateStr)}</p>
                       </div>
                       <div className="flex items-center gap-2 flex-shrink-0">
                         <span className={`text-[10px] font-bold uppercase tracking-tight px-2 py-0.5 rounded-full font-inter ${modeClass}`}>
                           {session.tutoringMode || 'Chat'}
                         </span>
-                        <span className="material-symbols-outlined text-[16px] text-slate-300 group-hover:text-primary transition-colors">arrow_forward</span>
+                        <span className="material-symbols-outlined text-[16px] text-outline group-hover:text-primary transition-colors">arrow_forward</span>
                       </div>
                     </Link>
                   );
@@ -316,7 +316,7 @@ export const Home = () => {
           {/* ── Recently Accessed ── col-span-7 */}
           <section className="col-span-12 lg:col-span-7 bg-surface-container-lowest p-8 rounded-xl shadow-sm shadow-black/5">
             <div className="flex justify-between items-center mb-8">
-              <h3 className="font-newsreader text-xl font-bold">Recently Accessed</h3>
+              <h3 className="text-xl font-bold">Recently Accessed</h3>
               <Link
                 to="/documents"
                 className="text-xs font-bold uppercase tracking-widest text-primary/60 hover:text-primary transition-colors font-inter"
@@ -356,7 +356,7 @@ export const Home = () => {
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-tighter font-inter ${className}`}>
                           {label}
                         </span>
-                        <button className="opacity-0 group-hover:opacity-100 p-2 text-slate-400 hover:text-primary transition-all">
+                        <button className="opacity-0 group-hover:opacity-100 p-2 text-on-surface-variant hover:text-primary transition-all">
                           <span className="material-symbols-outlined text-xl">more_vert</span>
                         </button>
                       </div>

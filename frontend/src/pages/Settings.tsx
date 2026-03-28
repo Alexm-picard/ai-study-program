@@ -54,13 +54,13 @@ export const Settings = () => {
 
         <header className="mb-10">
           <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Preferences</p>
-          <h2 className="font-newsreader text-4xl font-bold text-on-surface">Settings</h2>
+          <h2 className="text-4xl font-bold text-on-surface">Settings</h2>
         </header>
 
         {/* Appearance */}
         <section className="bg-surface-container-low rounded-xl p-8 mb-6">
-          <h3 className="font-newsreader text-xl font-semibold mb-1">Appearance</h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400 font-inter mb-6">
+          <h3 className="text-xl font-semibold mb-1">Appearance</h3>
+          <p className="text-sm text-on-surface-variant font-inter mb-6">
             Choose between light and dark interface.
           </p>
           <div className="flex items-center justify-between">
@@ -75,7 +75,7 @@ export const Settings = () => {
             <button
               onClick={toggleTheme}
               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                theme === 'dark' ? 'bg-primary' : 'bg-slate-200'
+                theme === 'dark' ? 'bg-primary' : 'bg-surface-container-highest'
               }`}
               role="switch"
               aria-checked={theme === 'dark'}
@@ -91,8 +91,8 @@ export const Settings = () => {
         </section>
 
         <section className="bg-surface-container-low rounded-xl p-8">
-          <h3 className="font-newsreader text-xl font-semibold mb-1">Daily Study Goals</h3>
-          <p className="text-sm text-slate-500 font-inter mb-6">
+          <h3 className="text-xl font-semibold mb-1">Daily Study Goals</h3>
+          <p className="text-sm text-on-surface-variant font-inter mb-6">
             Adjust your targets to match your schedule — ramp up during exam season.
           </p>
 
@@ -100,8 +100,8 @@ export const Settings = () => {
             <div className="space-y-6">
               {[0, 1].map(i => (
                 <div key={i} className="space-y-2">
-                  <div className="h-4 w-40 bg-slate-200 rounded animate-pulse" />
-                  <div className="h-6 bg-slate-100 rounded-full animate-pulse" />
+                  <div className="h-4 w-40 skeleton rounded" />
+                  <div className="h-6 skeleton rounded-full" />
                 </div>
               ))}
             </div>
@@ -109,7 +109,7 @@ export const Settings = () => {
             <div className="space-y-8">
               <div>
                 <div className="flex justify-between items-center mb-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-500 font-inter">
+                  <label className="text-xs font-bold uppercase tracking-wider text-on-surface-variant font-inter">
                     Flashcards per day
                   </label>
                   <span className="font-bold text-primary text-sm bg-primary/10 rounded-lg px-3 py-1 font-inter">
@@ -124,14 +124,14 @@ export const Settings = () => {
                   onChange={e => setFlashcardsGoal(Number(e.target.value))}
                   className="w-full accent-primary"
                 />
-                <div className="flex justify-between text-xs text-slate-400 font-inter mt-1">
+                <div className="flex justify-between text-xs text-on-surface-variant/60 font-inter mt-1">
                   <span>5 – light</span><span>100 – intense</span><span>200 – cram</span>
                 </div>
               </div>
 
               <div>
                 <div className="flex justify-between items-center mb-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-500 font-inter">
+                  <label className="text-xs font-bold uppercase tracking-wider text-on-surface-variant font-inter">
                     Study minutes per day
                   </label>
                   <span className="font-bold text-primary text-sm bg-primary/10 rounded-lg px-3 py-1 font-inter">
@@ -148,12 +148,12 @@ export const Settings = () => {
                   onChange={e => setMinutesGoal(Number(e.target.value))}
                   className="w-full accent-primary"
                 />
-                <div className="flex justify-between text-xs text-slate-400 font-inter mt-1">
+                <div className="flex justify-between text-xs text-on-surface-variant/60 font-inter mt-1">
                   <span>5m</span><span>2h</span><span>4h</span>
                 </div>
               </div>
 
-              {error && <p className="text-sm text-red-500 font-inter">{error}</p>}
+              {error && <p className="text-sm text-error font-inter">{error}</p>}
 
               <button
                 onClick={handleSave}

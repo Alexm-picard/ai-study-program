@@ -117,7 +117,7 @@ function FlashcardsSaver({
               onClick={() => save(card, idx)}
               disabled={saved.has(idx) || saving === idx}
               className={`mt-2 inline-flex items-center gap-1 text-xs font-bold transition-colors disabled:opacity-50 ${
-                saved.has(idx) ? 'text-green-600' : 'text-primary hover:text-primary/80'
+                saved.has(idx) ? 'text-tertiary' : 'text-primary hover:text-primary/80'
               }`}
             >
               <span className="material-symbols-outlined text-[13px]">
@@ -386,7 +386,7 @@ export const Study = () => {
                   onClick={() => setTutoringMode(val)}
                   className={`text-xs font-semibold py-1.5 px-2 rounded-lg transition-all text-center ${
                     tutoringMode === val
-                      ? 'bg-white dark:bg-surface-container text-primary shadow-sm'
+                      ? 'bg-surface text-primary shadow-sm'
                       : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >

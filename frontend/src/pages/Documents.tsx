@@ -7,18 +7,18 @@ import { Layout } from '../components/Layout';
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 const FILE_META: Record<string, { icon: string; bg: string; text: string; label: string }> = {
-  PDF:   { icon: 'picture_as_pdf', bg: 'bg-red-50',    text: 'text-red-500',    label: 'PDF'  },
-  DOCX:  { icon: 'description',    bg: 'bg-blue-50',   text: 'text-blue-500',   label: 'DOCX' },
-  IMAGE: { icon: 'image',          bg: 'bg-emerald-50',text: 'text-emerald-500',label: 'IMG'  },
-  AUDIO: { icon: 'audio_file',     bg: 'bg-purple-50', text: 'text-purple-500', label: 'MP3'  },
-  TXT:   { icon: 'article',        bg: 'bg-slate-50',  text: 'text-slate-500',  label: 'TXT'  },
+  PDF:   { icon: 'picture_as_pdf', bg: 'bg-error-container',     text: 'text-error',                  label: 'PDF'  },
+  DOCX:  { icon: 'description',    bg: 'bg-primary-container',   text: 'text-on-primary-container',   label: 'DOCX' },
+  IMAGE: { icon: 'image',          bg: 'bg-tertiary-container',  text: 'text-on-tertiary-container',  label: 'IMG'  },
+  AUDIO: { icon: 'audio_file',     bg: 'bg-secondary-container', text: 'text-on-secondary-container', label: 'MP3'  },
+  TXT:   { icon: 'article',        bg: 'bg-surface-container',   text: 'text-on-surface-variant',     label: 'TXT'  },
 };
 
 const STATUS_META: Record<string, { chip: string; icon: string; label: string }> = {
-  COMPLETED:  { chip: 'bg-green-100 text-green-700',  icon: 'check_circle', label: 'Vectorized' },
-  PROCESSING: { chip: 'bg-yellow-100 text-yellow-700',icon: 'hourglass_top',label: 'Processing' },
-  PENDING:    { chip: 'bg-blue-100 text-blue-700',    icon: 'schedule',     label: 'Pending'    },
-  FAILED:     { chip: 'bg-red-100 text-red-700',      icon: 'error',        label: 'Failed'     },
+  COMPLETED:  { chip: 'chip-success', icon: 'check_circle', label: 'Ready'      },
+  PROCESSING: { chip: 'chip-warning', icon: 'hourglass_top',label: 'Processing' },
+  PENDING:    { chip: 'chip-info',    icon: 'schedule',     label: 'Pending'    },
+  FAILED:     { chip: 'chip-error',   icon: 'error',        label: 'Failed'     },
 };
 
 function formatBytes(bytes: number): string {
@@ -125,13 +125,13 @@ function FileCard({
   }, [doc.documentId, canPreview]);
 
   return (
-    <div ref={cardRef} className="group relative bg-white rounded-2xl border border-slate-100 hover:border-slate-200 hover:shadow-lg transition-all duration-200 overflow-hidden flex flex-col">
+    <div ref={cardRef} className="group relative bg-surface-container-low rounded-2xl border border-outline-variant hover:border-outline hover:shadow-lg transition-all duration-200 overflow-hidden flex flex-col">
       {/* Thumbnail area */}
-      <div className={`${previewUrl ? 'bg-slate-100' : meta.bg} flex items-center justify-center h-28 flex-shrink-0 relative overflow-hidden`}>
+      <div className={`${previewUrl ? 'bg-surface-container' : meta.bg} flex items-center justify-center h-28 flex-shrink-0 relative overflow-hidden`}>
         {previewUrl ? (
           <img src={previewUrl} alt={doc.title} className="w-full h-full object-cover" />
         ) : previewLoading ? (
-          <div className="w-full h-full bg-slate-200 animate-pulse" />
+          <div className="w-full h-full skeleton" />
         ) : (
           <span className={`material-symbols-outlined text-5xl ${meta.text}`}>{meta.icon}</span>
         )}
@@ -143,7 +143,7 @@ function FileCard({
           {status.label}
         </span>
         {/* File-type badge — always visible for quick identification */}
-        <span className={`absolute bottom-2 left-2 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded font-inter backdrop-blur-sm ${previewUrl ? 'bg-white/80 text-slate-700 border border-white/40' : `${meta.bg} ${meta.text} border border-current/20`}`}>
+        <span className={`absolute bottom-2 left-2 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded font-inter backdrop-blur-sm ${previewUrl ? 'bg-surface/80 text-on-surface border border-outline-variant/40' : `${meta.bg} ${meta.text} border border-current/20`}`}>
           {meta.label}
         </span>
       </div>
@@ -155,8 +155,8 @@ function FileCard({
           <p className="text-xs text-red-500 font-inter truncate">{doc.errorMessage}</p>
         )}
         <div className="flex items-center justify-between mt-auto pt-1">
-          <span className="text-xs text-slate-400 font-inter">{formatBytes(doc.fileSize)}</span>
-          <span className="text-xs text-slate-400 font-inter">{timeAgo(doc.createdAt)}</span>
+          <span className="text-xs text-on-surface-variant font-inter">{formatBytes(doc.fileSize)}</span>
+          <span className="text-xs text-on-surface-variant font-inter">{timeAgo(doc.createdAt)}</span>
         </div>
       </div>
 
@@ -167,17 +167,17 @@ function FileCard({
       >
         <button
           onClick={() => setMenuOpen(p => !p)}
-          className="w-7 h-7 bg-white/90 backdrop-blur-sm rounded-lg shadow flex items-center justify-center text-slate-500 hover:text-primary transition-colors"
+          className="w-7 h-7 bg-surface/90 backdrop-blur-sm rounded-lg shadow flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors"
         >
           <span className="material-symbols-outlined text-[18px]">more_vert</span>
         </button>
         {menuOpen && (
-          <div className="absolute top-8 left-0 bg-white rounded-xl shadow-2xl border border-slate-100 py-1 w-36 z-20">
+          <div className="absolute top-8 left-0 bg-surface rounded-xl shadow-2xl border border-outline-variant py-1 w-36 z-20">
             {(doc.processingStatus === 'FAILED' || doc.processingStatus === 'PENDING') && (
               <button
                 onClick={() => { onRetry(doc.documentId); setMenuOpen(false); }}
                 disabled={retrying === doc.documentId}
-                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
+                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-on-surface hover:bg-surface-container transition-colors disabled:opacity-50"
               >
                 <span className="material-symbols-outlined text-[16px]">refresh</span>
                 {retrying === doc.documentId ? 'Retrying…' : 'Retry'}
@@ -185,7 +185,7 @@ function FileCard({
             )}
             <button
               onClick={() => { onDelete(doc.documentId); setMenuOpen(false); }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
+              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-error hover:bg-error-container transition-colors"
             >
               <span className="material-symbols-outlined text-[16px]">delete</span>
               Delete
@@ -311,7 +311,7 @@ export const Documents = () => {
         {/* Header */}
         <header className="mb-8">
           <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Your files</p>
-          <h2 className="font-newsreader text-4xl font-bold text-on-surface">Library</h2>
+          <h2 className="text-4xl font-bold text-on-surface">Library</h2>
         </header>
 
         {/* Upload bar */}
@@ -321,7 +321,7 @@ export const Documents = () => {
           onDragOver={handleDrag}
           onDrop={handleDrop}
           className={`mb-6 rounded-2xl border-2 border-dashed transition-all ${
-            dragActive ? 'border-primary bg-primary/5 scale-[1.01]' : 'border-slate-200 bg-surface-container-low hover:border-primary/40'
+            dragActive ? 'border-primary bg-primary/5 scale-[1.01]' : 'border-outline-variant bg-surface-container-low hover:border-primary/40'
           }`}
         >
           <label htmlFor="file-upload" className="flex items-center gap-4 px-6 py-4 cursor-pointer">
@@ -334,7 +334,7 @@ export const Documents = () => {
               <p className="text-sm font-semibold text-on-surface">
                 {uploading ? 'Uploading…' : dragActive ? 'Drop to upload' : 'Upload a file'}
               </p>
-              <p className="text-xs text-slate-400 font-inter">PDF, DOCX, TXT, PNG, JPG, MP3, WAV — up to 50 MB</p>
+              <p className="text-xs text-on-surface-variant font-inter">PDF, DOCX, TXT, PNG, JPG, MP3, WAV — up to 50 MB</p>
             </div>
             {!uploading && (
               <span className="text-xs font-bold text-primary bg-primary/10 px-3 py-1.5 rounded-lg font-inter">
@@ -351,7 +351,7 @@ export const Documents = () => {
         </div>
 
         {error && (
-          <div className="mb-6 flex items-center gap-2 text-sm text-red-700 bg-red-50 border border-red-100 rounded-xl px-4 py-3 font-inter">
+          <div className="mb-6 flex items-center gap-2 text-sm text-error bg-error-container border border-error/10 rounded-xl px-4 py-3 font-inter">
             <span className="material-symbols-outlined text-[18px]">error</span>
             {error}
           </div>
@@ -360,7 +360,7 @@ export const Documents = () => {
         {/* Toolbar */}
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-3">
-            <span className="text-sm text-slate-500 font-inter">
+            <span className="text-sm text-on-surface-variant font-inter">
               {loading ? '…' : `${documents.length} file${documents.length !== 1 ? 's' : ''}`}
             </span>
             {searchQuery && (
@@ -376,7 +376,7 @@ export const Documents = () => {
           <div className="flex items-center gap-3">
             {/* Search */}
             <div className="relative">
-              <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+              <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-on-surface-variant">
                 <span className="material-symbols-outlined text-[16px]">search</span>
               </span>
               <input
@@ -386,7 +386,7 @@ export const Documents = () => {
                 placeholder="Filter files…"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                className="pl-8 pr-3 py-1.5 bg-surface-container-low rounded-lg text-sm border-0 outline-none focus:ring-1 focus:ring-primary/20 placeholder:text-slate-400 w-44 font-inter"
+                className="pl-8 pr-3 py-1.5 bg-surface-container-low rounded-lg text-sm border-0 outline-none focus:ring-1 focus:ring-primary/20 placeholder:text-on-surface-variant/50 w-44 font-inter"
               />
             </div>
             {/* Sort */}
@@ -402,19 +402,19 @@ export const Documents = () => {
                     onClick={() => setSortKey(key)}
                     className={`p-1.5 rounded-md transition-all ${
                       sortKey === key
-                        ? 'bg-white text-primary shadow-sm'
-                        : 'text-slate-400 hover:text-slate-600'
+                        ? 'bg-surface text-primary shadow-sm'
+                        : 'text-on-surface-variant hover:text-on-surface'
                     }`}
                   >
                     <span className="material-symbols-outlined text-[18px]">{icon}</span>
                   </button>
                   {/* Tooltip */}
                   <div className="absolute bottom-full right-0 mb-2 hidden group-hover/sort:flex flex-col items-end pointer-events-none z-30">
-                    <div className="bg-slate-800 text-white rounded-lg px-3 py-2 text-xs whitespace-nowrap shadow-xl">
+                    <div className="bg-inverse-surface text-inverse-on-surface rounded-lg px-3 py-2 text-xs whitespace-nowrap shadow-xl">
                       <p className="font-semibold">{label}</p>
-                      <p className="text-slate-300 mt-0.5">{description}</p>
+                      <p className="text-inverse-on-surface/70 mt-0.5">{description}</p>
                     </div>
-                    <div className="w-2 h-2 bg-slate-800 rotate-45 -mt-1 mr-2.5" />
+                    <div className="w-2 h-2 bg-inverse-surface rotate-45 -mt-1 mr-2.5" />
                   </div>
                 </div>
               ))}
@@ -426,17 +426,17 @@ export const Documents = () => {
         {loading ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
             {[...Array(12)].map((_, i) => (
-              <div key={i} className="rounded-2xl bg-slate-100 animate-pulse h-44" />
+              <div key={i} className="rounded-2xl skeleton h-44" />
             ))}
           </div>
         ) : sorted.length === 0 ? (
           <div className="text-center py-24">
-            <span className="material-symbols-outlined text-6xl text-slate-200 block mb-4">folder_open</span>
-            <p className="font-semibold text-slate-500">
+            <span className="material-symbols-outlined text-6xl text-outline-variant block mb-4">folder_open</span>
+            <p className="font-semibold text-on-surface-variant">
               {searchQuery ? `No files match "${searchQuery}"` : 'No files yet.'}
             </p>
             {!searchQuery && (
-              <p className="text-sm text-slate-400 font-inter mt-1">Upload a document above to get started.</p>
+              <p className="text-sm text-on-surface-variant/60 font-inter mt-1">Upload a document above to get started.</p>
             )}
           </div>
         ) : (

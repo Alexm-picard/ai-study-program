@@ -12,10 +12,10 @@ const MODE_LABELS: Record<string, string> = {
 };
 
 const MODE_COLORS: Record<string, string> = {
-  socratic_questioning: 'bg-purple-50 text-purple-700',
-  direct_explanation: 'bg-blue-50 text-blue-700',
-  active_recall: 'bg-green-50 text-green-700',
-  flashcard_generation: 'bg-amber-50 text-amber-700',
+  socratic_questioning: 'chip-info',
+  direct_explanation: 'chip-muted',
+  active_recall: 'chip-success',
+  flashcard_generation: 'chip-warning',
 };
 
 function parseUTC(dateStr: string): Date {
@@ -87,12 +87,12 @@ export const History = () => {
 
         <header className="mb-10">
           <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Chat History</p>
-          <h2 className="font-newsreader text-4xl font-bold text-on-surface">Study Sessions</h2>
+          <h2 className="text-4xl font-bold text-on-surface">Study Sessions</h2>
         </header>
 
         {/* Search */}
         <div className="relative mb-8">
-          <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+          <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-on-surface-variant">
             <span className="material-symbols-outlined text-[18px]">search</span>
           </span>
           <input
@@ -102,20 +102,20 @@ export const History = () => {
             placeholder="Search sessions…"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-3 bg-surface-container-low rounded-xl text-sm font-inter border-0 outline-none focus:ring-1 focus:ring-primary/20 placeholder:text-slate-400"
+            className="w-full pl-10 pr-4 py-3 bg-surface-container-low rounded-xl text-sm font-inter border-0 outline-none focus:ring-1 focus:ring-primary/20 placeholder:text-on-surface-variant/50"
           />
         </div>
 
         {loading ? (
           <div className="space-y-3">
             {[...Array(5)].map((_, i) => (
-              <div key={i} className="h-16 bg-surface-container-low rounded-xl animate-pulse" />
+              <div key={i} className="h-16 skeleton rounded-xl" />
             ))}
           </div>
         ) : groups.length === 0 ? (
           <div className="text-center py-20">
-            <span className="material-symbols-outlined text-5xl text-slate-200 block mb-4">chat</span>
-            <p className="font-semibold text-slate-500">
+            <span className="material-symbols-outlined text-5xl text-outline-variant block mb-4">chat</span>
+            <p className="font-semibold text-on-surface-variant">
               {search ? 'No sessions match your search.' : 'No study sessions yet.'}
             </p>
             {!search && (
@@ -132,14 +132,14 @@ export const History = () => {
           <div className="space-y-8">
             {groups.map(({ label, sessions: group }) => (
               <div key={label}>
-                <p className="text-xs font-bold uppercase tracking-widest text-slate-400 font-inter mb-3">
+                <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant/50 font-inter mb-3">
                   {label}
                 </p>
                 <div className="space-y-2">
                   {group.map(session => {
                     const modeKey = session.tutoringMode?.toLowerCase() ?? '';
                     const modeLabel = MODE_LABELS[modeKey] ?? 'Chat';
-                    const modeColor = MODE_COLORS[modeKey] ?? 'bg-slate-100 text-slate-600';
+                    const modeColor = MODE_COLORS[modeKey] ?? 'chip-muted';
                     return (
                       <button
                         key={session.sessionId}
@@ -151,7 +151,7 @@ export const History = () => {
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="font-semibold text-sm text-on-surface truncate">{session.title}</p>
-                          <p className="text-xs text-slate-400 font-inter mt-0.5">
+                          <p className="text-xs text-on-surface-variant font-inter mt-0.5">
                             {session.messageCount} message{session.messageCount !== 1 ? 's' : ''}{' '}
                             · {timeAgo(session.lastMessageAt || session.createdAt)}
                           </p>
@@ -159,7 +159,7 @@ export const History = () => {
                         <span className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full flex-shrink-0 font-inter ${modeColor}`}>
                           {modeLabel}
                         </span>
-                        <span className="material-symbols-outlined text-slate-300 group-hover:text-primary transition-colors text-[20px]">
+                        <span className="material-symbols-outlined text-outline group-hover:text-primary transition-colors text-[20px]">
                           chevron_right
                         </span>
                       </button>

@@ -7,7 +7,6 @@ export const Account = () => {
 
   const tier = (user?.publicMetadata as { subscription_tier?: string })?.subscription_tier ?? 'Free';
   const tierLabel = tier.charAt(0).toUpperCase() + tier.slice(1).toLowerCase();
-  const isPro = tier.toUpperCase() !== 'FREE';
 
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'User';
   const email = (user as any)?.primaryEmailAddress?.emailAddress ?? '';
@@ -22,7 +21,7 @@ export const Account = () => {
 
         <header className="mb-10">
           <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Your Profile</p>
-          <h2 className="font-newsreader text-4xl font-bold text-on-surface">Account</h2>
+          <h2 className="text-4xl font-bold text-on-surface">Account</h2>
         </header>
 
         {/* Profile card */}
@@ -32,7 +31,7 @@ export const Account = () => {
               {user?.imageUrl ? (
                 <img src={user.imageUrl} alt={fullName} className="w-full h-full object-cover" />
               ) : (
-                <div className="w-full h-full bg-primary flex items-center justify-center text-on-primary text-xl font-bold font-manrope">
+                <div className="w-full h-full bg-primary flex items-center justify-center text-on-primary text-xl font-bold">
                   {initials}
                 </div>
               )}
@@ -41,15 +40,6 @@ export const Account = () => {
               <h3 className="font-semibold text-lg text-on-surface truncate">{fullName}</h3>
               <p className="text-sm text-on-surface-variant font-inter truncate">{email}</p>
             </div>
-            {!isPro && (
-              <Link
-                to="/account"
-                onClick={() => {}}
-                className="flex-shrink-0 text-xs font-bold bg-primary text-on-primary px-4 py-2 rounded-xl hover:opacity-90 transition-all"
-              >
-                Upgrade to Pro
-              </Link>
-            )}
           </div>
 
           <div className="grid grid-cols-3 gap-3">

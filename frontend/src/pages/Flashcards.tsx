@@ -6,9 +6,9 @@ import { Layout } from '../components/Layout';
 
 // SM-2 quality → simplified 4-button UX
 const REVIEW_OPTIONS = [
-  { quality: 0, label: 'Again',  sublabel: 'Forgot',     className: 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100 dark:bg-red-950/30 dark:text-red-400 dark:border-red-900/40' },
-  { quality: 2, label: 'Hard',   sublabel: 'Difficult',  className: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-900/40' },
-  { quality: 4, label: 'Good',   sublabel: 'Remembered', className: 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100 dark:bg-green-950/30 dark:text-green-400 dark:border-green-900/40' },
+  { quality: 0, label: 'Again',  sublabel: 'Forgot',     className: 'bg-error-container text-error border-error/20 hover:bg-error-container/80' },
+  { quality: 2, label: 'Hard',   sublabel: 'Difficult',  className: 'bg-surface-container text-on-surface-variant border-outline-variant hover:bg-surface-container-high' },
+  { quality: 4, label: 'Good',   sublabel: 'Remembered', className: 'bg-tertiary-container text-tertiary border-tertiary/20 hover:bg-tertiary-container/80' },
   { quality: 5, label: 'Easy',   sublabel: 'Perfect',    className: 'bg-primary/10 text-primary border-primary/20 hover:bg-primary/20' },
 ];
 
@@ -66,7 +66,7 @@ export const Flashcards = () => {
         <div className="max-w-2xl mx-auto">
           <header className="mb-10">
             <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Spaced Repetition</p>
-            <h2 className="font-newsreader text-4xl font-bold text-on-surface">Flashcards</h2>
+            <h2 className="text-4xl font-bold text-on-surface">Flashcards</h2>
           </header>
           <div className="flex flex-col items-center justify-center py-24">
             <span className="material-symbols-outlined text-4xl text-on-surface-variant animate-spin">progress_activity</span>
@@ -83,7 +83,7 @@ export const Flashcards = () => {
         <div className="max-w-2xl mx-auto">
           <header className="mb-10">
             <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Spaced Repetition</p>
-            <h2 className="font-newsreader text-4xl font-bold text-on-surface">Flashcards</h2>
+            <h2 className="text-4xl font-bold text-on-surface">Flashcards</h2>
           </header>
           <div className="flex items-center gap-2 rounded-xl bg-error-container/30 border border-error/20 px-4 py-3 font-inter text-sm text-on-error-container">
             <span className="material-symbols-outlined text-[18px]">error</span>
@@ -100,13 +100,13 @@ export const Flashcards = () => {
         <div className="max-w-2xl mx-auto">
           <header className="mb-10">
             <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Spaced Repetition</p>
-            <h2 className="font-newsreader text-4xl font-bold text-on-surface">Flashcards</h2>
+            <h2 className="text-4xl font-bold text-on-surface">Flashcards</h2>
           </header>
           <div className="bg-surface-container-low rounded-2xl border border-outline-variant/20 p-14 text-center">
-            <div className="w-20 h-20 rounded-2xl bg-green-50 dark:bg-green-950/30 flex items-center justify-center mx-auto mb-5">
-              <span className="material-symbols-outlined text-green-500 text-4xl">check_circle</span>
+            <div className="w-20 h-20 rounded-2xl bg-tertiary-container flex items-center justify-center mx-auto mb-5">
+              <span className="material-symbols-outlined text-tertiary text-4xl">check_circle</span>
             </div>
-            <h3 className="font-newsreader text-2xl font-bold text-on-surface mb-2">All caught up!</h3>
+            <h3 className="text-2xl font-bold text-on-surface mb-2">All caught up!</h3>
             <p className="text-sm text-on-surface-variant font-inter mb-8 max-w-xs mx-auto leading-relaxed">
               No cards are due for review right now. Check back later or upload more documents to generate new flashcards.
             </p>
@@ -138,7 +138,7 @@ export const Flashcards = () => {
 
         <header className="mb-8">
           <p className="font-inter text-xs uppercase tracking-widest text-primary/60 mb-2">Spaced Repetition</p>
-          <h2 className="font-newsreader text-4xl font-bold text-on-surface">Flashcards</h2>
+          <h2 className=" text-4xl font-bold text-on-surface">Flashcards</h2>
         </header>
 
         {/* Progress */}
@@ -163,13 +163,13 @@ export const Flashcards = () => {
           <div className="space-y-6">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant font-inter mb-3">Question</p>
-              <p className="text-xl text-on-surface font-newsreader leading-relaxed">{currentCard.question}</p>
+              <p className="text-xl text-on-surface  leading-relaxed">{currentCard.question}</p>
             </div>
 
             {showAnswer && (
               <div className="border-t border-outline-variant/30 pt-6">
                 <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant font-inter mb-3">Answer</p>
-                <p className="text-xl text-on-surface font-newsreader leading-relaxed">{currentCard.answer}</p>
+                <p className="text-xl text-on-surface  leading-relaxed">{currentCard.answer}</p>
               </div>
             )}
           </div>

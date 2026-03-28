@@ -2,182 +2,304 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ─────────────────────────────────────────────────────────────────────────────
+   DESIGN SYSTEM — Light mode tokens
+   Aesthetic: Linear / Vercel tier — Inter Variable, zinc neutrals, violet accent
+───────────────────────────────────────────────────────────────────────────── */
+
 @theme {
-  /* Primary */
-  --color-primary: #001944;
-  --color-on-primary: #ffffff;
-  --color-primary-container: #002c6e;
-  --color-on-primary-container: #6b95f3;
-  --color-primary-fixed: #d9e2ff;
-  --color-primary-fixed-dim: #b0c6ff;
-  --color-on-primary-fixed: #001945;
-  --color-on-primary-fixed-variant: #00429c;
-  --color-inverse-primary: #b0c6ff;
+  /* ── Accent (Violet) ──────────────────────────────────────────────────── */
+  --color-primary:                  #6d28d9;   /* violet-700 — interactive accent */
+  --color-on-primary:               #ffffff;
+  --color-primary-container:        #ede9fe;   /* violet-100 — subtle bg tints */
+  --color-on-primary-container:     #4c1d95;   /* violet-900 */
+  --color-primary-fixed:            #ede9fe;
+  --color-primary-fixed-dim:        #ddd6fe;   /* violet-200 */
+  --color-on-primary-fixed:         #4c1d95;
+  --color-on-primary-fixed-variant: #5b21b6;   /* violet-800 */
+  --color-inverse-primary:          #a78bfa;   /* violet-400 */
 
-  /* Secondary */
-  --color-secondary: #546067;
-  --color-on-secondary: #ffffff;
-  --color-secondary-container: #d7e4ec;
-  --color-on-secondary-container: #5a666d;
-  --color-secondary-fixed: #d7e4ec;
-  --color-secondary-fixed-dim: #bbc8d0;
-  --color-on-secondary-fixed: #111d23;
-  --color-on-secondary-fixed-variant: #3c494f;
+  /* ── Secondary (muted zinc) ───────────────────────────────────────────── */
+  --color-secondary:                #52525b;   /* zinc-600 */
+  --color-on-secondary:             #ffffff;
+  --color-secondary-container:      #f4f4f5;   /* zinc-100 */
+  --color-on-secondary-container:   #18181b;   /* zinc-900 */
+  --color-secondary-fixed:          #f4f4f5;
+  --color-secondary-fixed-dim:      #e4e4e7;   /* zinc-200 */
+  --color-on-secondary-fixed:       #18181b;
+  --color-on-secondary-fixed-variant: #3f3f46; /* zinc-700 */
 
-  /* Tertiary */
-  --color-tertiary: #1f005d;
-  --color-on-tertiary: #ffffff;
-  --color-tertiary-container: #360094;
-  --color-on-tertiary-container: #a084ff;
-  --color-tertiary-fixed: #e8deff;
-  --color-tertiary-fixed-dim: #cdbdff;
-  --color-on-tertiary-fixed: #20005f;
-  --color-on-tertiary-fixed-variant: #4f00d0;
+  /* ── Tertiary (teal — for success/complementary accents) ─────────────── */
+  --color-tertiary:                 #0d9488;   /* teal-600 */
+  --color-on-tertiary:              #ffffff;
+  --color-tertiary-container:       #ccfbf1;   /* teal-100 */
+  --color-on-tertiary-container:    #134e4a;   /* teal-900 */
+  --color-tertiary-fixed:           #ccfbf1;
+  --color-tertiary-fixed-dim:       #99f6e4;   /* teal-200 */
+  --color-on-tertiary-fixed:        #134e4a;
+  --color-on-tertiary-fixed-variant:#0f766e;   /* teal-700 */
 
-  /* Error */
-  --color-error: #ba1a1a;
-  --color-on-error: #ffffff;
-  --color-error-container: #ffdad6;
-  --color-on-error-container: #93000a;
+  /* ── Error ────────────────────────────────────────────────────────────── */
+  --color-error:                    #dc2626;   /* red-600 */
+  --color-on-error:                 #ffffff;
+  --color-error-container:          #fee2e2;   /* red-100 */
+  --color-on-error-container:       #991b1b;   /* red-800 */
 
-  /* Surface & Background */
-  --color-background: #f8f9fa;
-  --color-on-background: #191c1d;
-  --color-surface: #f8f9fa;
-  --color-on-surface: #191c1d;
-  --color-surface-variant: #e1e3e4;
-  --color-on-surface-variant: #454652;
-  --color-surface-tint: #2b5bb5;
-  --color-inverse-surface: #2e3132;
-  --color-inverse-on-surface: #f0f1f2;
-  --color-surface-bright: #f8f9fa;
-  --color-surface-dim: #d9dadb;
+  /* ── Surface & Background ─────────────────────────────────────────────── */
+  --color-background:               #ffffff;
+  --color-on-background:            #09090b;   /* zinc-950 */
+  --color-surface:                  #ffffff;
+  --color-on-surface:               #09090b;
+  --color-surface-variant:          #f4f4f5;   /* zinc-100 */
+  --color-on-surface-variant:       #52525b;   /* zinc-600 */
+  --color-surface-tint:             #6d28d9;
+  --color-inverse-surface:          #18181b;   /* zinc-900 */
+  --color-inverse-on-surface:       #fafafa;   /* zinc-50 */
+  --color-surface-bright:           #ffffff;
+  --color-surface-dim:              #e4e4e7;   /* zinc-200 */
+
+  /* Surface containers — subtle layering for cards, sidebars, modals */
   --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #f3f4f5;
-  --color-surface-container: #edeeef;
-  --color-surface-container-high: #e7e8e9;
-  --color-surface-container-highest: #e1e3e4;
+  --color-surface-container-low:    #fafafa;   /* zinc-50 */
+  --color-surface-container:        #f4f4f5;   /* zinc-100 */
+  --color-surface-container-high:   #e4e4e7;   /* zinc-200 */
+  --color-surface-container-highest:#d4d4d8;   /* zinc-300 */
 
-  /* Outline */
-  --color-outline: #767683;
-  --color-outline-variant: #c6c5d4;
+  /* ── Outline / Border ────────────────────────────────────────────────── */
+  --color-outline:                  #71717a;   /* zinc-500 */
+  --color-outline-variant:          #e4e4e7;   /* zinc-200 */
 
-  /* Fonts */
-  --font-manrope: "Manrope", sans-serif;
-  --font-newsreader: "Newsreader", serif;
-  --font-inter: "Inter", sans-serif;
-  --font-headline: "Manrope", sans-serif;
-  --font-body: "Newsreader", serif;
-  --font-label: "Inter", sans-serif;
+  /* ── Typography (all Inter) ──────────────────────────────────────────── */
+  --font-manrope:   "Inter", system-ui, sans-serif;
+  --font-newsreader:"Inter", system-ui, sans-serif;
+  --font-inter:     "Inter", system-ui, sans-serif;
+  --font-headline:  "Inter", system-ui, sans-serif;
+  --font-body:      "Inter", system-ui, sans-serif;
+  --font-label:     "Inter", system-ui, sans-serif;
+  --font-mono:      ui-monospace, "Cascadia Code", "Fira Mono", monospace;
 }
 
-* {
+/* ─────────────────────────────────────────────────────────────────────────────
+   DARK MODE OVERRIDES
+───────────────────────────────────────────────────────────────────────────── */
+
+.dark {
+  /* ── Accent (lighter violet for dark bg) ─────────────────────────────── */
+  --color-primary:                  #a78bfa;   /* violet-400 */
+  --color-on-primary:               #1c0d4e;
+  --color-primary-container:        #2e1065;   /* violet-950 */
+  --color-on-primary-container:     #c4b5fd;   /* violet-300 */
+  --color-primary-fixed:            #ede9fe;
+  --color-primary-fixed-dim:        #c4b5fd;
+  --color-on-primary-fixed:         #1c0d4e;
+  --color-on-primary-fixed-variant: #7c3aed;
+  --color-inverse-primary:          #6d28d9;
+
+  /* ── Secondary ───────────────────────────────────────────────────────── */
+  --color-secondary:                #a1a1aa;   /* zinc-400 */
+  --color-on-secondary:             #09090b;
+  --color-secondary-container:      #27272a;   /* zinc-800 */
+  --color-on-secondary-container:   #e4e4e7;
+
+  /* ── Tertiary ────────────────────────────────────────────────────────── */
+  --color-tertiary:                 #2dd4bf;   /* teal-400 */
+  --color-on-tertiary:              #042f2e;
+  --color-tertiary-container:       #134e4a;
+  --color-on-tertiary-container:    #99f6e4;
+
+  /* ── Error ───────────────────────────────────────────────────────────── */
+  --color-error:                    #f87171;   /* red-400 */
+  --color-on-error:                 #450a0a;
+  --color-error-container:          #7f1d1d;
+  --color-on-error-container:       #fecaca;
+
+  /* ── Surface & Background ────────────────────────────────────────────── */
+  --color-background:               #09090b;   /* zinc-950 */
+  --color-on-background:            #fafafa;   /* zinc-50 */
+  --color-surface:                  #09090b;
+  --color-on-surface:               #fafafa;
+  --color-surface-variant:          #1f1f23;
+  --color-on-surface-variant:       #a1a1aa;   /* zinc-400 */
+  --color-inverse-surface:          #e4e4e7;
+  --color-inverse-on-surface:       #18181b;
+  --color-surface-bright:           #2a2a30;
+  --color-surface-dim:              #09090b;
+
+  --color-surface-container-lowest: #050507;
+  --color-surface-container-low:    #111116;   /* bespoke near-zinc-900 */
+  --color-surface-container:        #1a1a1f;
+  --color-surface-container-high:   #26262d;
+  --color-surface-container-highest:#333339;
+
+  /* ── Outline / Border ────────────────────────────────────────────────── */
+  --color-outline:                  #52525b;   /* zinc-600 */
+  --color-outline-variant:          #27272a;   /* zinc-800 */
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   BASE STYLES
+───────────────────────────────────────────────────────────────────────────── */
+
+*, *::before, *::after {
   box-sizing: border-box;
 }
 
-body {
-  font-family: "Manrope", sans-serif;
-  background-color: var(--color-background);
-  color: var(--color-on-surface);
-}
-
-/* ── Dark mode overrides ──────────────────────────────────────────────────── */
-.dark {
-  --color-primary: #b0c6ff;
-  --color-on-primary: #002c6e;
-  --color-primary-container: #00429c;
-  --color-on-primary-container: #d9e2ff;
-  --color-primary-fixed: #d9e2ff;
-  --color-primary-fixed-dim: #b0c6ff;
-  --color-on-primary-fixed: #001945;
-  --color-on-primary-fixed-variant: #00429c;
-  --color-inverse-primary: #001944;
-
-  --color-secondary: #bbc8d0;
-  --color-on-secondary: #253238;
-  --color-secondary-container: #3c494f;
-  --color-on-secondary-container: #d7e4ec;
-
-  --color-tertiary: #cdbdff;
-  --color-on-tertiary: #320085;
-  --color-tertiary-container: #4f00d0;
-  --color-on-tertiary-container: #e8deff;
-
-  --color-error: #ffb4ab;
-  --color-on-error: #690005;
-  --color-error-container: #93000a;
-  --color-on-error-container: #ffdad6;
-
-  --color-background: #111316;
-  --color-on-background: #e2e3e4;
-  --color-surface: #111316;
-  --color-on-surface: #e2e3e4;
-  --color-surface-variant: #44474e;
-  --color-on-surface-variant: #c4c6cf;
-  --color-inverse-surface: #e2e3e4;
-  --color-inverse-on-surface: #2e3132;
-  --color-surface-bright: #37393e;
-  --color-surface-dim: #111316;
-  --color-surface-container-lowest: #0c0e12;
-  --color-surface-container-low: #191c1f;
-  --color-surface-container: #1d2024;
-  --color-surface-container-high: #272a2e;
-  --color-surface-container-highest: #323539;
-
-  --color-outline: #8e9099;
-  --color-outline-variant: #44474e;
-}
-
-.material-symbols-outlined {
-  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-  vertical-align: middle;
-  line-height: 1;
-}
-
-/* ── Global polish ────────────────────────────────────────────────────────── */
-
-/* Smooth scroll */
 html {
   scroll-behavior: smooth;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11"; /* Inter OpenType alternates */
 }
 
-/* Refined scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: var(--color-outline-variant);
-  border-radius: 999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--color-outline);
-}
-
-/* Remove tap highlight on mobile */
-* {
-  -webkit-tap-highlight-color: transparent;
-}
-
-/* Better text rendering */
 body {
+  font-family: "Inter", system-ui, sans-serif;
+  font-optical-sizing: auto;
+  background-color: var(--color-background);
+  color: var(--color-on-surface);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
 
-/* Focus ring — accessible but not obtrusive */
+/* ─────────────────────────────────────────────────────────────────────────────
+   MATERIAL SYMBOLS
+───────────────────────────────────────────────────────────────────────────── */
+
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 350, 'GRAD' 0, 'opsz' 24;
+  vertical-align: middle;
+  line-height: 1;
+  user-select: none;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   SCROLLBARS — refined, minimal
+───────────────────────────────────────────────────────────────────────────── */
+
+::-webkit-scrollbar          { width: 5px; height: 5px; }
+::-webkit-scrollbar-track    { background: transparent; }
+::-webkit-scrollbar-thumb    { background: var(--color-outline-variant); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-outline); }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   FOCUS — beautiful, accessible
+───────────────────────────────────────────────────────────────────────────── */
+
 :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
   border-radius: 4px;
 }
 
-/* Selection color */
+/* ─────────────────────────────────────────────────────────────────────────────
+   SELECTION
+───────────────────────────────────────────────────────────────────────────── */
+
 ::selection {
   background: var(--color-primary-fixed-dim);
   color: var(--color-on-primary-fixed);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   TAP HIGHLIGHT — off on mobile
+───────────────────────────────────────────────────────────────────────────── */
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   RANGE INPUT — accent color
+───────────────────────────────────────────────────────────────────────────── */
+
+input[type="range"] {
+  accent-color: var(--color-primary);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   PAGE TRANSITIONS — subtle entrance animation
+───────────────────────────────────────────────────────────────────────────── */
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-up {
+  animation: fade-up 280ms cubic-bezier(0, 0, 0.2, 1) both;
+}
+
+/* Staggered children */
+.animate-fade-up > *:nth-child(1) { animation-delay: 0ms; }
+.animate-fade-up > *:nth-child(2) { animation-delay: 40ms; }
+.animate-fade-up > *:nth-child(3) { animation-delay: 80ms; }
+.animate-fade-up > *:nth-child(4) { animation-delay: 120ms; }
+.animate-fade-up > *:nth-child(5) { animation-delay: 160ms; }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   SKELETON LOADER ANIMATION
+───────────────────────────────────────────────────────────────────────────── */
+
+@keyframes shimmer {
+  0%   { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-surface-container)     25%,
+    var(--color-surface-container-high) 50%,
+    var(--color-surface-container)     75%
+  );
+  background-size: 800px 100%;
+  animation: shimmer 1.4s infinite linear;
+  border-radius: 6px;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   CARD HOVER LIFT EFFECT
+───────────────────────────────────────────────────────────────────────────── */
+
+.card-hover {
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+
+.card-hover:hover {
+  border-color: var(--color-outline);
+  box-shadow: 0 4px 12px -2px rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.04);
+  transform: translateY(-1px);
+}
+
+.dark .card-hover:hover {
+  border-color: var(--color-outline-variant);
+  box-shadow: 0 4px 12px -2px rgb(0 0 0 / 0.4);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   STATUS CHIPS — dark-mode-safe semantic colors
+───────────────────────────────────────────────────────────────────────────── */
+
+.chip-success {
+  background-color: color-mix(in srgb, var(--color-tertiary) 12%, transparent);
+  color: var(--color-tertiary);
+}
+
+.chip-warning {
+  background-color: color-mix(in srgb, #f59e0b 12%, transparent);
+  color: #d97706;
+}
+.dark .chip-warning { color: #fbbf24; }
+
+.chip-info {
+  background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
+  color: var(--color-primary);
+}
+
+.chip-error {
+  background-color: color-mix(in srgb, var(--color-error) 12%, transparent);
+  color: var(--color-error);
+}
+
+.chip-muted {
+  background-color: var(--color-surface-container);
+  color: var(--color-on-surface-variant);
 }

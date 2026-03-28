@@ -160,3 +160,29 @@ def test_sanitize_filename_truncates_long_names_without_extension():
 def test_sanitize_filename_returns_valid_normal_filename():
     result = sanitize_filename("lecture_notes.pdf")
     assert result == "lecture_notes.pdf"
+
+
+# ---------------------------------------------------------------------------
+# EncryptionService — encrypt / decrypt (services/encryption.py lines 32, 44)
+# ---------------------------------------------------------------------------
+
+
+def test_encryption_service_encrypt_returns_bytes():
+    """encrypt() returns bytes (line 32)."""
+    from services.encryption import EncryptionService
+
+    svc = EncryptionService()
+    result = svc.encrypt("hello world")
+    assert isinstance(result, bytes)
+    assert len(result) > 0
+
+
+def test_encryption_service_decrypt_returns_original_string():
+    """decrypt() reverses encrypt() (line 44)."""
+    from services.encryption import EncryptionService
+
+    svc = EncryptionService()
+    plaintext = "test token value"
+    ciphertext = svc.encrypt(plaintext)
+    decrypted = svc.decrypt(ciphertext)
+    assert decrypted == plaintext

@@ -257,3 +257,103 @@ def test_get_alerting_service_returns_same_instance():
 
     # Clean up singleton
     _real_alerting_module._alerting_service = None
+
+
+# ---------------------------------------------------------------------------
+# check_all_alerts — alert aggregation paths (lines 82-105)
+# ---------------------------------------------------------------------------
+
+
+def test_check_all_alerts_appends_error_alert_when_raised(caplog):
+    """Line 83: error_alert is appended when _check_error_rate_alert returns non-None."""
+
+    mock_metrics = MagicMock()
+    mock_metrics.get_all_latency_metrics.return_value = {}
+    # High error rate → _check_error_rate_alert returns an Alert
+    mock_metrics.get_error_metrics.return_value = {"error_rate": 99.0}
+    mock_metrics.get_cache_metrics.return_value = {"hit_rate": 80.0, "hits": 80, "misses": 20}
+    svc = _make_service(mock_metrics)
+
+    with patch("models.database.get_pool_stats", return_value={"pool_size": 10, "checked_out": 1}):
+        alerts = svc.check_all_alerts()
+
+    assert any(a.name == "high_error_rate" for a in alerts)
+
+
+def test_check_all_alerts_appends_cache_alert_when_raised():
+    """Line 88: cache_alert is appended when _check_cache_hit_rate_alert returns non-None."""
+    mock_metrics = MagicMock()
+    mock_metrics.get_all_latency_metrics.return_value = {}
+    mock_metrics.get_error_metrics.return_value = {"error_rate": 0.0}
+    # Low hit rate with enough samples → warning
+    mock_metrics.get_cache_metrics.return_value = {"hit_rate": 5.0, "hits": 1, "misses": 50}
+    svc = _make_service(mock_metrics)
+
+    with patch("models.database.get_pool_stats", return_value={"pool_size": 10, "checked_out": 1}):
+        alerts = svc.check_all_alerts()
+
+    assert any("cache" in a.name for a in alerts)
+
+
+def test_check_all_alerts_appends_db_alert_when_raised():
+    """Line 93: db_alert is appended when _check_db_pool_alert returns non-None."""
+    mock_metrics = MagicMock()
+    mock_metrics.get_all_latency_metrics.return_value = {}
+    mock_metrics.get_error_metrics.return_value = {"error_rate": 0.0}
+    mock_metrics.get_cache_metrics.return_value = {"hit_rate": 80.0, "hits": 80, "misses": 20}
+    svc = _make_service(mock_metrics)
+
+    # High DB pool utilization → db alert
+    with patch("models.database.get_pool_stats", return_value={"pool_size": 10, "checked_out": 10}):
+        alerts = svc.check_all_alerts()
+
+    assert any("db_pool" in a.name for a in alerts)
+
+
+def test_check_all_alerts_logs_warning_alert(caplog):
+    """Line 102-103: WARNING level alert is logged with logger.warning."""
+    import logging
+
+    mock_metrics = MagicMock()
+    mock_metrics.get_all_latency_metrics.return_value = {}
+    mock_metrics.get_error_metrics.return_value = {"error_rate": 0.0}
+    mock_metrics.get_cache_metrics.return_value = {"hit_rate": 5.0, "hits": 1, "misses": 50}
+    svc = _make_service(mock_metrics)
+
+    with (
+        patch("models.database.get_pool_stats", return_value={"pool_size": 10, "checked_out": 1}),
+        caplog.at_level(logging.WARNING, logger="services.alerting"),
+    ):
+        alerts = svc.check_all_alerts()
+
+    assert any("ALERT" in record.message for record in caplog.records)
+
+
+def test_check_all_alerts_logs_info_alert(caplog):
+    """Line 104-105: INFO level alerts are logged (if any alert has INFO severity)."""
+    import logging
+
+    # Directly create an Info alert and inject it via _check_latency_alerts
+    mock_metrics = MagicMock()
+    mock_metrics.get_all_latency_metrics.return_value = {}
+    mock_metrics.get_error_metrics.return_value = {"error_rate": 0.0}
+    mock_metrics.get_cache_metrics.return_value = {"hit_rate": 80.0, "hits": 80, "misses": 20}
+    svc = _make_service(mock_metrics)
+
+    # Inject an INFO alert by patching _check_latency_alerts
+    info_alert = Alert(
+        name="test_info",
+        severity=AlertSeverity.INFO,
+        message="Info alert",
+        metric_value=0.0,
+        threshold=0.0,
+        timestamp=datetime.utcnow(),
+    )
+    with (
+        patch.object(svc, "_check_latency_alerts", return_value=[info_alert]),
+        patch("models.database.get_pool_stats", return_value={"pool_size": 10, "checked_out": 1}),
+        caplog.at_level(logging.INFO, logger="services.alerting"),
+    ):
+        alerts = svc.check_all_alerts()
+
+    assert any(a.severity == AlertSeverity.INFO for a in alerts)

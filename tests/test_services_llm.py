@@ -297,6 +297,161 @@ async def test_generate_title_caps_at_80_chars(llm):
 
 
 # ---------------------------------------------------------------------------
+# stream_response (mocked httpx SSE)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_stream_response_yields_tokens(llm):
+    """stream_response yields tokens from SSE data lines."""
+    sse_lines = [
+        'data: {"response": "Hello"}',
+        'data: {"response": " world"}',
+        "data: [DONE]",
+    ]
+
+    # Build async mock for the streaming context
+    mock_stream_response = AsyncMock()
+    mock_stream_response.raise_for_status = MagicMock()
+
+    async def _aiter_lines():
+        for line in sse_lines:
+            yield line
+
+    mock_stream_response.aiter_lines = _aiter_lines
+
+    mock_stream_cm = AsyncMock()
+    mock_stream_cm.__aenter__ = AsyncMock(return_value=mock_stream_response)
+    mock_stream_cm.__aexit__ = AsyncMock(return_value=False)
+
+    mock_client = AsyncMock()
+    mock_client.stream = MagicMock(return_value=mock_stream_cm)
+
+    mock_client_cm = AsyncMock()
+    mock_client_cm.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client_cm.__aexit__ = AsyncMock(return_value=False)
+
+    with patch("services.llm_service.httpx.AsyncClient", return_value=mock_client_cm):
+        tokens = []
+        async for token in llm.stream_response("Hello?"):
+            tokens.append(token)
+
+    assert tokens == ["Hello", " world"]
+
+
+@pytest.mark.asyncio
+async def test_stream_response_skips_non_data_lines(llm):
+    """Lines not starting with 'data: ' are skipped."""
+    sse_lines = [
+        "event: message",
+        ": keep-alive",
+        'data: {"response": "token"}',
+        "data: [DONE]",
+    ]
+
+    mock_stream_response = AsyncMock()
+    mock_stream_response.raise_for_status = MagicMock()
+
+    async def _aiter_lines():
+        for line in sse_lines:
+            yield line
+
+    mock_stream_response.aiter_lines = _aiter_lines
+
+    mock_stream_cm = AsyncMock()
+    mock_stream_cm.__aenter__ = AsyncMock(return_value=mock_stream_response)
+    mock_stream_cm.__aexit__ = AsyncMock(return_value=False)
+
+    mock_client = AsyncMock()
+    mock_client.stream = MagicMock(return_value=mock_stream_cm)
+
+    mock_client_cm = AsyncMock()
+    mock_client_cm.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client_cm.__aexit__ = AsyncMock(return_value=False)
+
+    with patch("services.llm_service.httpx.AsyncClient", return_value=mock_client_cm):
+        tokens = []
+        async for token in llm.stream_response("test"):
+            tokens.append(token)
+
+    assert tokens == ["token"]
+
+
+@pytest.mark.asyncio
+async def test_stream_response_handles_json_decode_error(llm):
+    """Malformed JSON lines are skipped gracefully."""
+    sse_lines = [
+        "data: not valid json {",
+        'data: {"response": "valid"}',
+        "data: [DONE]",
+    ]
+
+    mock_stream_response = AsyncMock()
+    mock_stream_response.raise_for_status = MagicMock()
+
+    async def _aiter_lines():
+        for line in sse_lines:
+            yield line
+
+    mock_stream_response.aiter_lines = _aiter_lines
+
+    mock_stream_cm = AsyncMock()
+    mock_stream_cm.__aenter__ = AsyncMock(return_value=mock_stream_response)
+    mock_stream_cm.__aexit__ = AsyncMock(return_value=False)
+
+    mock_client = AsyncMock()
+    mock_client.stream = MagicMock(return_value=mock_stream_cm)
+
+    mock_client_cm = AsyncMock()
+    mock_client_cm.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client_cm.__aexit__ = AsyncMock(return_value=False)
+
+    with patch("services.llm_service.httpx.AsyncClient", return_value=mock_client_cm):
+        tokens = []
+        async for token in llm.stream_response("test"):
+            tokens.append(token)
+
+    assert tokens == ["valid"]
+
+
+@pytest.mark.asyncio
+async def test_stream_response_skips_empty_token(llm):
+    """Entries with empty 'response' field are not yielded."""
+    sse_lines = [
+        'data: {"response": ""}',
+        'data: {"response": "real token"}',
+        "data: [DONE]",
+    ]
+
+    mock_stream_response = AsyncMock()
+    mock_stream_response.raise_for_status = MagicMock()
+
+    async def _aiter_lines():
+        for line in sse_lines:
+            yield line
+
+    mock_stream_response.aiter_lines = _aiter_lines
+
+    mock_stream_cm = AsyncMock()
+    mock_stream_cm.__aenter__ = AsyncMock(return_value=mock_stream_response)
+    mock_stream_cm.__aexit__ = AsyncMock(return_value=False)
+
+    mock_client = AsyncMock()
+    mock_client.stream = MagicMock(return_value=mock_stream_cm)
+
+    mock_client_cm = AsyncMock()
+    mock_client_cm.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client_cm.__aexit__ = AsyncMock(return_value=False)
+
+    with patch("services.llm_service.httpx.AsyncClient", return_value=mock_client_cm):
+        tokens = []
+        async for token in llm.stream_response("test"):
+            tokens.append(token)
+
+    assert tokens == ["real token"]
+
+
+# ---------------------------------------------------------------------------
 # get_llm_service singleton
 # ---------------------------------------------------------------------------
 

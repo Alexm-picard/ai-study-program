@@ -8,7 +8,7 @@ already stubbed in conftest.py at module level.
 import io
 import uuid
 from datetime import datetime
-
+from unittest.mock import MagicMock, patch
 
 from models.document import Document, FileType, ProcessingStatus, ChunkingStrategy
 
@@ -288,3 +288,395 @@ def test_delete_document_soft_deletes_and_returns_200(client, db_session, test_u
 def test_delete_document_returns_404_for_nonexistent(client):
     response = client.delete(f"/documents/{uuid.uuid4()}")
     assert response.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# POST /documents/{id}/reprocess
+# ---------------------------------------------------------------------------
+
+
+def test_reprocess_document_returns_202_for_failed_document(client, db_session, test_user):
+    doc = _make_doc(db_session, test_user, title="Failed Doc", status=ProcessingStatus.FAILED)
+    doc.s3_uri = f"supabase://documents/{test_user.user_id}/{doc.document_id}/file.pdf"
+    db_session.commit()
+
+    response = client.post(f"/documents/{doc.document_id}/reprocess")
+    assert response.status_code == 202
+    data = response.json()
+    assert "re-triggered" in data["message"].lower() or "reprocessing" in data["message"].lower()
+
+
+def test_reprocess_document_returns_200_for_already_completed_document(
+    client, db_session, test_user
+):
+    doc = _make_doc(db_session, test_user, title="Complete Doc", status=ProcessingStatus.COMPLETED)
+    response = client.post(f"/documents/{doc.document_id}/reprocess")
+    assert response.status_code == 202
+    data = response.json()
+    assert "already processed" in data["message"].lower()
+
+
+def test_reprocess_document_returns_404_for_nonexistent(client):
+    response = client.post(f"/documents/{uuid.uuid4()}/reprocess")
+    assert response.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# GET /documents/{id}/chunks
+# ---------------------------------------------------------------------------
+
+
+def test_get_document_chunks_returns_200(client, db_session, test_user):
+    from models.chunk import Chunk
+
+    doc = _make_doc(db_session, test_user, title="Chunked Doc")
+
+    # Add a chunk
+    chunk = Chunk(
+        document_id=doc.document_id,
+        user_id=test_user.user_id,
+        content="This is chunk text content",
+        chunk_index=0,
+        token_count=10,
+    )
+    db_session.add(chunk)
+    db_session.commit()
+
+    response = client.get(f"/documents/{doc.document_id}/chunks")
+    assert response.status_code == 200
+    data = response.json()
+    assert "chunks" in data
+    assert len(data["chunks"]) == 1
+    assert data["chunks"][0]["content"] == "This is chunk text content"
+
+
+def test_get_document_chunks_returns_404_for_nonexistent(client):
+    response = client.get(f"/documents/{uuid.uuid4()}/chunks")
+    assert response.status_code == 404
+
+
+def test_get_document_chunks_returns_empty_list_when_no_chunks(client, db_session, test_user):
+    doc = _make_doc(db_session, test_user, title="No Chunks Doc")
+    response = client.get(f"/documents/{doc.document_id}/chunks")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["chunks"] == []
+
+
+# ---------------------------------------------------------------------------
+# GET /documents/{id}/download-url
+# ---------------------------------------------------------------------------
+
+
+def test_get_download_url_returns_signed_url(client, db_session, test_user):
+    doc = _make_doc(db_session, test_user, title="Download Test")
+    doc.s3_uri = f"supabase://documents/{test_user.user_id}/{doc.document_id}/file.pdf"
+    db_session.commit()
+
+    response = client.get(f"/documents/{doc.document_id}/download-url")
+    assert response.status_code == 200
+    data = response.json()
+    assert "signed_url" in data
+    assert "file_type" in data
+
+
+def test_get_download_url_returns_404_for_nonexistent(client):
+    response = client.get(f"/documents/{uuid.uuid4()}/download-url")
+    assert response.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# get_file_size_limit helper
+# ---------------------------------------------------------------------------
+
+
+def test_get_file_size_limit_free_tier():
+    from api.documents import get_file_size_limit
+    from models.user import SubscriptionTier
+
+    limit = get_file_size_limit(SubscriptionTier.FREE)
+    assert limit == 50 * 1024 * 1024
+
+
+def test_get_file_size_limit_premium_tier():
+    from api.documents import get_file_size_limit
+    from models.user import SubscriptionTier
+
+    limit = get_file_size_limit(SubscriptionTier.PREMIUM)
+    assert limit == 500 * 1024 * 1024
+
+
+def test_get_file_size_limit_enterprise_tier():
+    from api.documents import get_file_size_limit
+    from models.user import SubscriptionTier
+
+    limit = get_file_size_limit(SubscriptionTier.ENTERPRISE)
+    assert limit == 500 * 1024 * 1024
+
+
+# ---------------------------------------------------------------------------
+# validate_file_type helper
+# ---------------------------------------------------------------------------
+
+
+def test_validate_file_type_raises_for_unknown_extension(client):
+    response = client.post(
+        "/documents/upload",
+        files={"file": ("test.xyz", b"content", "application/octet-stream")},
+    )
+    assert response.status_code == 400
+
+
+def test_validate_file_type_accepts_mp3():
+    from api.documents import validate_file_type
+
+    ft = validate_file_type("audio.mp3", "audio/mpeg")
+    assert ft == FileType.AUDIO
+
+
+def test_validate_file_type_accepts_png():
+    from api.documents import validate_file_type
+
+    ft = validate_file_type("image.png", "image/png")
+    assert ft == FileType.IMAGE
+
+
+# ---------------------------------------------------------------------------
+# _process_document_background
+# ---------------------------------------------------------------------------
+
+
+def test_process_document_background_handles_exception(db_session):
+    """_process_document_background should not raise; it logs the error."""
+    from unittest.mock import MagicMock, patch
+    from api.documents import _process_document_background
+
+    with (
+        patch("api.documents.process_document_message", side_effect=Exception("DB down")),
+        patch("api.documents.SessionLocal") as mock_session_cls,
+    ):
+        mock_db = MagicMock()
+        mock_session_cls.return_value = mock_db
+        # Should not raise
+        _process_document_background({"document_id": "test-id"})
+        mock_db.close.assert_called()
+
+
+# ---------------------------------------------------------------------------
+# Upload validation: content-type, file-size, duplicate
+# ---------------------------------------------------------------------------
+
+
+def test_upload_document_returns_400_when_content_type_unsupported(client):
+    """Unsupported content-type on an otherwise-valid file extension returns 400."""
+    response = client.post(
+        "/documents/upload",
+        files={"file": ("test.pdf", b"%PDF content", "application/octet-stream")},
+    )
+    assert response.status_code == 400
+
+
+def test_upload_document_returns_409_when_duplicate_file(client, db_session, test_user):
+    """Uploading a file with an identical SHA-256 hash returns 409 Conflict."""
+    import hashlib
+
+    content = b"Unique content " + uuid.uuid4().bytes
+    file_hash = hashlib.sha256(content).hexdigest()
+
+    # Insert existing document with that hash
+    existing = Document(
+        user_id=test_user.user_id,
+        title="Existing Document",
+        file_type=FileType.TEXT,
+        s3_uri=f"supabase://documents/{test_user.user_id}/existing/file.txt",
+        file_size=len(content),
+        file_hash=file_hash,
+        processing_status=ProcessingStatus.COMPLETED,
+        created_at=datetime.utcnow(),
+    )
+    db_session.add(existing)
+    db_session.commit()
+
+    response = client.post(
+        "/documents/upload",
+        files={"file": ("test.txt", content, "text/plain")},
+    )
+    assert response.status_code == 409
+
+
+def test_upload_document_returns_400_when_file_too_large_for_size_limit(
+    client, test_user, db_session
+):
+    """File that is exactly over the size limit returns 400."""
+    from api.documents import get_file_size_limit
+
+    size_limit = get_file_size_limit(test_user.subscription_tier)
+    # Create content 1 byte over the limit
+    large_content = b"x" * (size_limit + 1)
+
+    response = client.post(
+        "/documents/upload",
+        files={"file": ("large.txt", large_content, "text/plain")},
+    )
+    assert response.status_code == 400
+
+
+def test_upload_returns_500_on_storage_upload_failure(client):
+    """StorageUploadError during upload returns 500."""
+    from tests.conftest import StorageUploadError as MockStorageUploadError
+
+    with patch("api.documents.get_storage_client") as mock_storage_factory:
+        mock_sc = MagicMock()
+        mock_sc.upload.side_effect = MockStorageUploadError("S3 unavailable")
+        mock_storage_factory.return_value = mock_sc
+
+        response = client.post(
+            "/documents/upload",
+            files={"file": ("test.txt", b"content here", "text/plain")},
+        )
+    assert response.status_code == 500
+
+
+# ---------------------------------------------------------------------------
+# Document recover endpoint (soft-deleted)
+# ---------------------------------------------------------------------------
+
+
+def test_recover_document_returns_404_for_nonexistent(client):
+    response = client.post(f"/documents/{uuid.uuid4()}/recover")
+    assert response.status_code == 404
+
+
+def test_recover_document_returns_200_for_soft_deleted_document(client, db_session, test_user):
+    from datetime import timedelta
+
+    doc = _make_doc(db_session, test_user, title="Recoverable")
+    doc.deleted_at = datetime.utcnow() - timedelta(days=1)
+    doc.permanent_delete_at = datetime.utcnow() + timedelta(days=29)
+    doc.file_size = 1024
+    # User has room for recovery
+    test_user.storage_used = 0
+    db_session.commit()
+
+    response = client.post(f"/documents/{doc.document_id}/recover")
+    assert response.status_code == 200
+
+
+def test_recover_document_returns_410_when_recovery_period_expired(client, db_session, test_user):
+    from datetime import timedelta
+
+    doc = _make_doc(db_session, test_user, title="Expired Recovery")
+    doc.deleted_at = datetime.utcnow() - timedelta(days=31)
+    doc.permanent_delete_at = datetime.utcnow() - timedelta(days=1)
+    doc.file_size = 1024
+    db_session.commit()
+
+    response = client.post(f"/documents/{doc.document_id}/recover")
+    assert response.status_code == 410
+
+
+def test_recover_document_returns_413_when_storage_quota_exceeded(client, db_session, test_user):
+    """Recovering a document that would exceed storage quota returns 413 (line 665)."""
+    from datetime import timedelta
+
+    doc = _make_doc(db_session, test_user, title="Quota Test")
+    doc.deleted_at = datetime.utcnow() - timedelta(days=1)
+    doc.permanent_delete_at = datetime.utcnow() + timedelta(days=29)
+    doc.file_size = 10 * 1024 * 1024  # 10 MB
+
+    # Set user storage to just under limit so document would push it over
+    test_user.storage_used = test_user.storage_limit  # already at limit
+    db_session.commit()
+
+    response = client.post(f"/documents/{doc.document_id}/recover")
+    assert response.status_code == 413
+
+
+# ---------------------------------------------------------------------------
+# validate_file_type — extension/content-type mismatch (line 182)
+# ---------------------------------------------------------------------------
+
+
+def test_upload_document_returns_400_when_extension_content_type_mismatch(client):
+    """Extension says PDF but Content-Type says image → 400 mismatch error (line 182)."""
+    response = client.post(
+        "/documents/upload",
+        files={"file": ("document.pdf", b"fake content", "image/png")},
+    )
+    assert response.status_code == 400
+
+
+# ---------------------------------------------------------------------------
+# Upload — no filename (line 221)
+# ---------------------------------------------------------------------------
+
+
+def test_upload_document_returns_400_or_422_when_no_filename(client):
+    """Multipart upload without a filename — either Pydantic 422 or handler 400."""
+    # When filename is empty string, Pydantic may catch it as invalid or handler does
+    response = client.post(
+        "/documents/upload",
+        files={"file": ("", b"content", "text/plain")},
+    )
+    # 400 from handler guard OR 422 from Pydantic — both are valid rejections
+    assert response.status_code in (400, 422)
+
+
+# ---------------------------------------------------------------------------
+# Upload — semantic cache invalidation logged when entries cleared (lines 315-319)
+# ---------------------------------------------------------------------------
+
+
+def test_upload_logs_cache_invalidation_when_entries_cleared(client):
+    """Upload triggers cache invalidation; if entries > 0, a log message is emitted."""
+    mock_cache = MagicMock()
+    mock_cache.invalidate_user_cache.return_value = 5  # 5 entries cleared
+
+    with patch("api.documents.get_semantic_cache_manager", return_value=mock_cache):
+        response = client.post(
+            "/documents/upload",
+            files={"file": ("notes.txt", b"Some study content", "text/plain")},
+        )
+
+    # Upload should still succeed; cache invalidation is informational only
+    assert response.status_code == 202
+    mock_cache.invalidate_user_cache.assert_called_once()
+
+
+# ---------------------------------------------------------------------------
+# Upload — QStash exception path (lines 349-350)
+# ---------------------------------------------------------------------------
+
+
+def test_upload_succeeds_even_when_qstash_raises(client):
+    """QStash publish error is non-fatal; upload still returns 202 (lines 349-350)."""
+    with patch("api.documents.get_qstash_client") as mock_qstash_factory:
+        mock_qstash = MagicMock()
+        mock_qstash.publish_document_processing.side_effect = RuntimeError("QStash down")
+        mock_qstash_factory.return_value = mock_qstash
+
+        response = client.post(
+            "/documents/upload",
+            files={"file": ("essay.txt", b"Essay content here", "text/plain")},
+        )
+
+    assert response.status_code == 202
+
+
+# ---------------------------------------------------------------------------
+# GET /documents/{id}/download-url — storage error returns 500 (lines 774-776)
+# ---------------------------------------------------------------------------
+
+
+def test_download_url_returns_500_when_storage_raises(client, db_session, test_user):
+    """Storage.get_signed_url raising → 500 response (lines 774-776)."""
+    doc = _make_doc(db_session, test_user, title="Signable Doc")
+
+    with patch("api.documents.get_storage_client") as mock_storage_factory:
+        mock_storage = MagicMock()
+        mock_storage.get_signed_url.side_effect = RuntimeError("storage down")
+        mock_storage_factory.return_value = mock_storage
+
+        response = client.get(f"/documents/{doc.document_id}/download-url")
+
+    assert response.status_code == 500

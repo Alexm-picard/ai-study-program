@@ -324,3 +324,230 @@ def test_get_budget_guard_returns_service_instance(db_session):
         mock_redis_cls.from_url.return_value = MagicMock()
         svc = get_budget_guard(db_session)
     assert isinstance(svc, BudgetGuardService)
+
+
+# ---------------------------------------------------------------------------
+# get_config — fetches real value from DB (lines 116-120)
+# ---------------------------------------------------------------------------
+
+
+def test_get_config_fetches_value_from_db_and_caches_it(db_session, mock_redis):
+    """When cache is stale, query is run against DB; result cached afterwards."""
+    from models.api_usage import SystemConfig, ConfigType
+
+    svc = BudgetGuardService(db=db_session, redis_client=mock_redis)
+
+    # Insert a real SystemConfig row
+    cfg = SystemConfig(
+        config_key="test_flag",
+        config_value="42",
+        config_type=ConfigType.NUMBER.value,
+    )
+    db_session.add(cfg)
+    db_session.commit()
+
+    # Expire the cache so DB is queried
+    svc._config_cache_time = 0
+
+    result = svc.get_config("test_flag", default=0)
+    assert result == 42
+
+    # Second call should hit cache (not DB again)
+    db_session.query(SystemConfig).filter_by(config_key="test_flag").delete()
+    db_session.commit()
+    result2 = svc.get_config("test_flag", default=0)
+    assert result2 == 42  # still from cache
+
+
+# ---------------------------------------------------------------------------
+# check_budget — user daily limit and monthly limit paths (lines 232-246)
+# ---------------------------------------------------------------------------
+
+
+def test_check_budget_blocks_when_user_daily_limit_exceeded(budget_service, test_user):
+    budget_service.get_config = MagicMock(
+        side_effect=lambda key, default=None: {
+            "request_max_cost_usd": 100.0,
+            "user_daily_budget_usd": 0.001,
+            "app_monthly_budget_usd": 10000.0,
+        }.get(key, default)
+    )
+    # Budget is $0.001, cost is $0.01 → exceeds daily limit
+    allowed, reason = budget_service.check_budget(test_user.user_id, Decimal("0.01"))
+    assert allowed is False
+    assert "daily budget" in reason.lower()
+
+
+def test_check_budget_blocks_when_monthly_limit_exceeded(budget_service, test_user):
+    budget_service.get_config = MagicMock(
+        side_effect=lambda key, default=None: {
+            "request_max_cost_usd": 100.0,
+            "user_daily_budget_usd": 50.0,
+            "app_monthly_budget_usd": 0.001,
+        }.get(key, default)
+    )
+    allowed, reason = budget_service.check_budget(test_user.user_id, Decimal("0.01"))
+    assert allowed is False
+    assert "monthly" in reason.lower()
+
+
+# ---------------------------------------------------------------------------
+# track_concurrent_requests — default max_concurrent from config (line 300)
+# ---------------------------------------------------------------------------
+
+
+def test_track_concurrent_requests_reads_limit_from_config(budget_service, mock_redis):
+    """When max_concurrent is None, reads from get_config."""
+    mock_redis.incr.return_value = 1
+    budget_service.get_config = MagicMock(return_value=10)
+
+    with budget_service.track_concurrent_requests():
+        pass
+
+    budget_service.get_config.assert_called_with("max_concurrent_ai_requests", 20)
+
+
+# ---------------------------------------------------------------------------
+# guard_api_call — embedding / llm kill switches (lines 441, 443)
+# ---------------------------------------------------------------------------
+
+
+def test_guard_api_call_checks_embedding_kill_switch_for_embedding_op(
+    budget_service, mock_redis, test_user
+):
+    """For OPENAI + EMBEDDING, check_kill_switch("embedding_api") is called."""
+    kill_switch_calls = []
+
+    def _mock_kill_switch(api_type: str) -> None:
+        kill_switch_calls.append(api_type)
+        # Allow all
+
+    budget_service.check_kill_switch = _mock_kill_switch
+    budget_service.get_config = MagicMock(
+        side_effect=lambda key, default=None: {
+            "request_max_cost_usd": 100.0,
+            "user_daily_budget_usd": 50.0,
+            "app_monthly_budget_usd": 10000.0,
+            "max_concurrent_ai_requests": 20,
+        }.get(key, default)
+    )
+
+    with budget_service.guard_api_call(
+        user_id=test_user.user_id,
+        endpoint="/embed",
+        api_provider=APIProvider.OPENAI.value,
+        api_operation=APIOperation.EMBEDDING.value,
+        model="text-embedding-ada-002",
+    ):
+        pass
+
+    assert "embedding_api" in kill_switch_calls
+
+
+def test_guard_api_call_checks_llm_kill_switch_for_chat_op(budget_service, mock_redis, test_user):
+    """For OPENAI + CHAT_COMPLETION, check_kill_switch("llm_api") is called."""
+    kill_switch_calls = []
+
+    def _mock_kill_switch(api_type: str) -> None:
+        kill_switch_calls.append(api_type)
+
+    budget_service.check_kill_switch = _mock_kill_switch
+    budget_service.get_config = MagicMock(
+        side_effect=lambda key, default=None: {
+            "request_max_cost_usd": 100.0,
+            "user_daily_budget_usd": 50.0,
+            "app_monthly_budget_usd": 10000.0,
+            "max_concurrent_ai_requests": 20,
+        }.get(key, default)
+    )
+
+    with budget_service.guard_api_call(
+        user_id=test_user.user_id,
+        endpoint="/chat",
+        api_provider=APIProvider.OPENAI.value,
+        api_operation=APIOperation.CHAT_COMPLETION.value,
+        model="gpt-4",
+        prompt_text="Tell me something",
+    ):
+        pass
+
+    assert "llm_api" in kill_switch_calls
+
+
+# ---------------------------------------------------------------------------
+# guard_api_call — exception logging path (lines 510-526)
+# ---------------------------------------------------------------------------
+
+
+def test_guard_api_call_logs_failed_usage_when_exception_raised(
+    budget_service, mock_redis, test_user
+):
+    """When an exception is raised inside the context, FAILED usage is logged."""
+    budget_service.get_config = MagicMock(
+        side_effect=lambda key, default=None: {
+            "request_max_cost_usd": 100.0,
+            "user_daily_budget_usd": 50.0,
+            "app_monthly_budget_usd": 10000.0,
+            "ai_api_enabled": True,
+            "max_concurrent_ai_requests": 20,
+        }.get(key, default)
+    )
+
+    logged_statuses = []
+    original_log = budget_service.log_api_usage
+
+    def _capturing_log(*args, **kwargs):
+        logged_statuses.append(kwargs.get("status"))
+        return original_log(*args, **kwargs)
+
+    budget_service.log_api_usage = _capturing_log
+
+    with pytest.raises(ValueError):
+        with budget_service.guard_api_call(
+            user_id=test_user.user_id,
+            endpoint="/test",
+            api_provider=APIProvider.OPENAI.value,
+            api_operation=APIOperation.CHAT_COMPLETION.value,
+            model="gpt-4",
+        ):
+            raise ValueError("inner error")
+
+    from models.api_usage import UsageStatus
+
+    assert UsageStatus.FAILED.value in logged_statuses
+
+
+def test_guard_api_call_logs_success_usage_on_clean_exit(budget_service, mock_redis, test_user):
+    """When context exits cleanly, SUCCESS usage is logged."""
+    budget_service.get_config = MagicMock(
+        side_effect=lambda key, default=None: {
+            "request_max_cost_usd": 100.0,
+            "user_daily_budget_usd": 50.0,
+            "app_monthly_budget_usd": 10000.0,
+            "ai_api_enabled": True,
+            "max_concurrent_ai_requests": 20,
+        }.get(key, default)
+    )
+
+    logged_statuses = []
+    original_log = budget_service.log_api_usage
+
+    def _capturing_log(*args, **kwargs):
+        logged_statuses.append(kwargs.get("status"))
+        return original_log(*args, **kwargs)
+
+    budget_service.log_api_usage = _capturing_log
+
+    with budget_service.guard_api_call(
+        user_id=test_user.user_id,
+        endpoint="/test",
+        api_provider=APIProvider.OPENAI.value,
+        api_operation=APIOperation.CHAT_COMPLETION.value,
+        model="gpt-4",
+        prompt_text="hello",
+    ):
+        pass  # clean exit
+
+    from models.api_usage import UsageStatus
+
+    assert UsageStatus.SUCCESS.value in logged_statuses

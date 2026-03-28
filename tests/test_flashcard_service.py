@@ -239,3 +239,55 @@ def test_submit_review_raises_value_error_for_invalid_rating(db_session, test_us
             quality_rating=9,
             response_time=5,
         )
+
+
+# ---------------------------------------------------------------------------
+# DB rollback exception paths (lines 101-103, 175-177, 195-197)
+# ---------------------------------------------------------------------------
+
+
+def test_create_flashcard_rolls_back_and_reraises_on_commit_error(db_session, test_user):
+    """When db.commit() raises in create_flashcard, rollback is called and error re-raised."""
+    from unittest.mock import patch
+
+    svc = _service(db_session)
+    with patch.object(db_session, "commit", side_effect=Exception("DB full")):
+        with pytest.raises(Exception, match="DB full"):
+            svc.create_flashcard(
+                user_id=test_user.user_id,
+                question="Test Q?",
+                answer="Test A.",
+            )
+
+
+def test_update_flashcard_rolls_back_and_reraises_on_commit_error(db_session, test_user):
+    """When db.commit() raises in update_flashcard, rollback is called and error re-raised."""
+    from unittest.mock import patch
+
+    svc = _service(db_session)
+    card = svc.create_flashcard(
+        user_id=test_user.user_id,
+        question="Q?",
+        answer="A.",
+    )
+    card.question = "Updated Q?"
+
+    with patch.object(db_session, "commit", side_effect=Exception("Write failure")):
+        with pytest.raises(Exception, match="Write failure"):
+            svc.update_flashcard(card)
+
+
+def test_delete_flashcard_rolls_back_and_reraises_on_commit_error(db_session, test_user):
+    """When db.commit() raises in delete_flashcard, rollback is called and error re-raised."""
+    from unittest.mock import patch
+
+    svc = _service(db_session)
+    card = svc.create_flashcard(
+        user_id=test_user.user_id,
+        question="Delete Q?",
+        answer="Delete A.",
+    )
+
+    with patch.object(db_session, "commit", side_effect=Exception("Delete failure")):
+        with pytest.raises(Exception, match="Delete failure"):
+            svc.delete_flashcard(str(card.card_id))

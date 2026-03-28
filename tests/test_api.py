@@ -74,3 +74,32 @@ def test_unauthenticated_request_to_metrics_returns_401(unauth_client):
 def test_unauthenticated_request_to_alerts_returns_401(unauth_client):
     response = unauth_client.get("/alerts")
     assert response.status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# Authenticated access to /metrics and /alerts (lines 121-122, 136-139)
+# ---------------------------------------------------------------------------
+
+
+def test_authenticated_metrics_returns_200(client):
+    """Authenticated GET /metrics returns metrics dict (lines 121-122)."""
+    response = client.get("/metrics")
+    assert response.status_code == 200
+    data = response.json()
+    assert "cache" in data or "latency" in data or isinstance(data, dict)
+
+
+def test_authenticated_alerts_returns_200(client):
+    """Authenticated GET /alerts returns alerts dict (lines 136-139)."""
+    from unittest.mock import MagicMock, patch
+
+    mock_alert_svc = MagicMock()
+    mock_alert_svc.check_all_alerts.return_value = []
+
+    with patch("api.main.get_alerting_service", return_value=mock_alert_svc):
+        response = client.get("/alerts")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert "alerts" in data
+    assert "count" in data

@@ -112,3 +112,28 @@ def test_patch_preferences_creates_row_if_not_exists(client):
     )
     assert response.status_code == 200
     assert response.json()["daily_documents_goal"] == 5
+
+
+# ---------------------------------------------------------------------------
+# Error paths — 500 responses (lines 64-71, 113-120)
+# ---------------------------------------------------------------------------
+
+
+def test_get_preferences_returns_500_when_db_raises(client):
+    from unittest.mock import patch
+
+    with patch("api.preferences._get_or_create_preferences", side_effect=RuntimeError("DB down")):
+        response = client.get("/user/preferences")
+
+    assert response.status_code == 500
+    assert "Failed to retrieve preferences" in response.json()["detail"]
+
+
+def test_patch_preferences_returns_500_when_db_raises(client):
+    from unittest.mock import patch
+
+    with patch("api.preferences._get_or_create_preferences", side_effect=RuntimeError("DB down")):
+        response = client.patch("/user/preferences", json={"daily_flashcards_goal": 30})
+
+    assert response.status_code == 500
+    assert "Failed to update preferences" in response.json()["detail"]

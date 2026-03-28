@@ -68,8 +68,10 @@ for _mod in ["svix", "svix.webhooks"]:
 if "posthog" not in sys.modules:
     _install_stub("posthog")
 
-# Sentry (minimal real stub so import doesn't fail; sentry_sdk is installed)
-# — already available via requirements, nothing to stub.
+# Sentry — patch init to a no-op so tests never send events to production Sentry
+import sentry_sdk as _sentry_sdk
+
+_sentry_sdk.init = lambda *a, **kw: None
 
 # Stripe
 if "stripe" not in sys.modules:

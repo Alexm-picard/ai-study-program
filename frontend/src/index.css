@@ -555,3 +555,356 @@ input[type="range"] {
   align-items: center;
   gap: 0.5rem;
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   LANDING PAGE — marketing styles (always dark-on-dark-bg)
+───────────────────────────────────────────────────────────────────────────── */
+
+.landing-root {
+  background-color: #09090b; /* zinc-950 */
+  color: #fafafa;
+  min-height: 100vh;
+}
+
+/* Radial gradient glows behind the hero */
+.landing-gradient-glow {
+  position: absolute;
+  top: -120px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 900px;
+  height: 700px;
+  background: radial-gradient(ellipse at center, rgba(109, 40, 217, 0.18) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.landing-gradient-glow-secondary {
+  position: absolute;
+  top: 120px;
+  left: 50%;
+  transform: translateX(-60%);
+  width: 600px;
+  height: 500px;
+  background: radial-gradient(ellipse at center, rgba(139, 92, 246, 0.10) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.landing-hero {
+  position: relative;
+  overflow: hidden;
+}
+
+/* Badge pill above the headline */
+.landing-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.3125rem 0.875rem;
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  background-color: rgba(109, 40, 217, 0.08);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #c4b5fd; /* violet-300 */
+  letter-spacing: 0.01em;
+  margin-bottom: 1.75rem;
+}
+
+/* Hero headline */
+.landing-headline {
+  font-size: clamp(2.75rem, 7vw, 5rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  color: #ffffff;
+  margin-bottom: 1.5rem;
+}
+
+.landing-headline-accent {
+  background: linear-gradient(135deg, #a78bfa 0%, #7c3aed 50%, #6d28d9 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Hero subheadline */
+.landing-subheadline {
+  font-size: clamp(1rem, 2vw, 1.1875rem);
+  font-weight: 400;
+  line-height: 1.7;
+  color: #a1a1aa; /* zinc-400 */
+  max-width: 46rem;
+  margin: 0 auto 2.5rem;
+}
+
+/* Trust note below CTAs */
+.landing-trust-note {
+  font-size: 0.8125rem;
+  color: #52525b; /* zinc-600 */
+  margin-top: 1rem;
+}
+
+/* Primary button for landing page (always dark context) */
+.landing-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5625rem 1.25rem;
+  background-color: #7c3aed; /* violet-700 */
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: 0.625rem;
+  border: 1px solid rgba(139, 92, 246, 0.4);
+  cursor: pointer;
+  text-decoration: none;
+  transition: opacity 120ms ease, transform 120ms ease, box-shadow 120ms ease;
+  box-shadow: 0 4px 14px rgba(109, 40, 217, 0.35);
+  white-space: nowrap;
+}
+
+.landing-btn-primary:hover {
+  opacity: 0.92;
+  box-shadow: 0 6px 20px rgba(109, 40, 217, 0.45);
+}
+
+.landing-btn-primary:active {
+  transform: scale(0.975);
+}
+
+/* Ghost button for landing page */
+.landing-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5625rem 1.25rem;
+  background-color: rgba(255, 255, 255, 0.04);
+  color: #e4e4e7;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: 0.625rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+  white-space: nowrap;
+}
+
+.landing-btn-ghost:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.landing-btn-ghost:active {
+  transform: scale(0.975);
+}
+
+/* Large button size modifier */
+.landing-btn-lg {
+  padding: 0.75rem 1.5rem;
+  font-size: 0.9375rem;
+}
+
+/* Social proof strip */
+.landing-social-strip {
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  background-color: rgba(255, 255, 255, 0.02);
+  padding: 2.5rem 0;
+}
+
+/* Section layout */
+.landing-section {
+  padding: 6rem 0;
+}
+
+.landing-section-alt {
+  background-color: rgba(255, 255, 255, 0.02);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* Section eyebrow */
+.landing-eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #a78bfa; /* violet-400 */
+  margin-bottom: 0.625rem;
+}
+
+.landing-section-title {
+  font-size: clamp(1.625rem, 3.5vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+  line-height: 1.2;
+  margin-bottom: 1rem;
+}
+
+.landing-section-sub {
+  font-size: 1rem;
+  line-height: 1.7;
+  color: #71717a; /* zinc-500 */
+  max-width: 38rem;
+  margin: 0 auto;
+}
+
+/* Feature card */
+.landing-card {
+  background-color: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 1rem;
+  padding: 1.75rem;
+  transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+
+.landing-card:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-color: rgba(139, 92, 246, 0.25);
+  transform: translateY(-2px);
+}
+
+.landing-card-icon {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1.125rem;
+  flex-shrink: 0;
+}
+
+.landing-icon-violet {
+  background-color: rgba(109, 40, 217, 0.15);
+  color: #a78bfa;
+}
+
+.landing-icon-teal {
+  background-color: rgba(13, 148, 136, 0.15);
+  color: #2dd4bf;
+}
+
+.landing-icon-amber {
+  background-color: rgba(217, 119, 6, 0.15);
+  color: #fbbf24;
+}
+
+.landing-icon-rose {
+  background-color: rgba(225, 29, 72, 0.15);
+  color: #fb7185;
+}
+
+.landing-card-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 0.5rem;
+  letter-spacing: -0.01em;
+}
+
+.landing-card-desc {
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: #71717a;
+}
+
+/* How it works step */
+.landing-step {
+  display: flex;
+  gap: 1.25rem;
+  align-items: flex-start;
+}
+
+.landing-step-number {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(109, 40, 217, 0.2), rgba(139, 92, 246, 0.15));
+  border: 1px solid rgba(139, 92, 246, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+
+.landing-step-number span {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #a78bfa;
+}
+
+.landing-step-content {
+  flex: 1;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.landing-step:last-child .landing-step-content {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.landing-step-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 0.4rem;
+  letter-spacing: -0.01em;
+}
+
+.landing-step-desc {
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: #71717a;
+}
+
+/* Final CTA card */
+.landing-cta-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  background: linear-gradient(135deg, rgba(109, 40, 217, 0.08) 0%, rgba(139, 92, 246, 0.04) 100%);
+  border-radius: 1.5rem;
+  padding: 5rem 2rem;
+}
+
+.landing-cta-glow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 600px;
+  height: 400px;
+  background: radial-gradient(ellipse at center, rgba(109, 40, 217, 0.12) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.landing-cta-title {
+  font-size: clamp(1.75rem, 3.5vw, 2.75rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: #ffffff;
+  margin-bottom: 1rem;
+  line-height: 1.1;
+}
+
+.landing-cta-sub {
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  color: #71717a;
+  max-width: 32rem;
+  margin: 0 auto 2rem;
+}
+
+/* Footer */
+.landing-footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  padding: 2rem 0;
+  background-color: #09090b;
+}

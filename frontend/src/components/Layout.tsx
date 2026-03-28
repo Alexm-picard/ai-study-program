@@ -10,7 +10,7 @@ interface LayoutProps {
 }
 
 const navItems = [
-  { icon: 'grid_view',    label: 'Dashboard', to: '/' },
+  { icon: 'grid_view',    label: 'Dashboard', to: '/dashboard' },
   { icon: 'folder_open',  label: 'Library',   to: '/documents' },
   { icon: 'quiz',         label: 'Flashcards',to: '/flashcards' },
   { icon: 'chat_bubble',  label: 'Study',     to: '/study' },
@@ -271,7 +271,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   }, []);
 
   const isActive = (to: string) => {
-    if (to === '/') return location.pathname === '/';
+    if (to === '/dashboard') return location.pathname === '/dashboard';
     return location.pathname.startsWith(to);
   };
 
@@ -303,7 +303,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         {/* Brand */}
         <div className="h-14 flex items-center px-5 border-b border-outline-variant flex-shrink-0">
           <Link
-            to="/"
+            to="/dashboard"
             className="flex items-center gap-2.5"
             onClick={() => setSidebarOpen(false)}
           >

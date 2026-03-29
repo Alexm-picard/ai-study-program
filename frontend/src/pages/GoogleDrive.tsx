@@ -48,6 +48,55 @@ const SORT_OPTIONS: { key: SortKey; icon: string; label: string }[] = [
   { key: 'date', icon: 'schedule',      label: 'Recent' },
 ];
 
+// ── Thumbnail area ────────────────────────────────────────────────────────
+
+function ThumbnailArea({
+  file,
+  meta,
+  imported,
+}: {
+  file: DriveFile;
+  meta: { icon: string; bg: string; text: string; label: string };
+  imported: boolean;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const showIcon = !file.thumbnailLink || imgFailed;
+
+  return (
+    <div className={`${showIcon ? meta.bg : 'bg-surface-container'} flex items-center justify-center h-32 flex-shrink-0 relative overflow-hidden`}>
+      {file.thumbnailLink && !imgFailed && (
+        <img
+          src={file.thumbnailLink.replace(/=s\d+$/, '=s400')}
+          alt={file.name}
+          className="w-full h-full object-cover"
+          onError={() => setImgFailed(true)}
+        />
+      )}
+      {showIcon && (
+        <span
+          className={`material-symbols-outlined text-5xl ${meta.text}`}
+          style={{ fontVariationSettings: "'FILL' 1" }}
+        >
+          {meta.icon}
+        </span>
+      )}
+
+      {/* File type badge */}
+      <span className={`absolute bottom-2 left-2 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded ${meta.bg} ${meta.text}`}>
+        {meta.label}
+      </span>
+
+      {/* Imported badge */}
+      {imported && (
+        <span className="absolute top-2 right-2 chip-success text-[10px] font-bold uppercase tracking-tight px-2 py-0.5 rounded-full flex items-center gap-1">
+          <span className="material-symbols-outlined text-[11px]">check_circle</span>
+          Imported
+        </span>
+      )}
+    </div>
+  );
+}
+
 // ── Drive file card ───────────────────────────────────────────────────────
 
 function DriveCard({
@@ -65,26 +114,8 @@ function DriveCard({
 
   return (
     <div className="group relative bg-surface-container-low rounded-2xl border border-outline-variant hover:border-outline hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col">
-      {/* Thumbnail area — icon only (no signed URL available for Drive files) */}
-      <div className={`${meta.bg} flex items-center justify-center h-32 flex-shrink-0 relative overflow-hidden`}>
-        <span className={`material-symbols-outlined text-5xl ${meta.text}`}
-          style={{ fontVariationSettings: "'FILL' 1" }}>
-          {meta.icon}
-        </span>
-
-        {/* File type badge */}
-        <span className={`absolute bottom-2 left-2 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded ${meta.bg} ${meta.text}`}>
-          {meta.label}
-        </span>
-
-        {/* Imported badge */}
-        {imported && (
-          <span className="absolute top-2 right-2 chip-success text-[10px] font-bold uppercase tracking-tight px-2 py-0.5 rounded-full flex items-center gap-1">
-            <span className="material-symbols-outlined text-[11px]">check_circle</span>
-            Imported
-          </span>
-        )}
-      </div>
+      {/* Thumbnail area */}
+      <ThumbnailArea file={file} meta={meta} imported={imported} />
 
       {/* Info */}
       <div className="p-3.5 flex flex-col gap-1.5 flex-1">

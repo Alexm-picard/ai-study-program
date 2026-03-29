@@ -65,6 +65,7 @@ export interface DriveFile {
   mimeType: string;
   size: number;
   modifiedTime: string;
+  thumbnailLink?: string;
 }
 
 export interface DriveFileList {

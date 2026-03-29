@@ -110,6 +110,7 @@ class DriveFile(BaseModel):
     mime_type: str
     size: int
     modified_time: str
+    thumbnail_link: Optional[str] = None
 
 
 class DriveFileListResponse(BaseModel):
@@ -429,7 +430,7 @@ async def list_drive_files(
                 q=f"'{folder_id}' in parents and trashed=false",
                 pageSize=page_size,
                 pageToken=page_token,
-                fields="nextPageToken, files(id, name, mimeType, size, modifiedTime)",
+                fields="nextPageToken, files(id, name, mimeType, size, modifiedTime, thumbnailLink)",
             )
             .execute()
         )
@@ -441,6 +442,7 @@ async def list_drive_files(
                     mime_type=f["mimeType"],
                     size=int(f.get("size", 0)),
                     modified_time=f["modifiedTime"],
+                    thumbnail_link=f.get("thumbnailLink"),
                 )
                 for f in results.get("files", [])
             ],

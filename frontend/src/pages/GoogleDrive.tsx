@@ -296,13 +296,38 @@ export const GoogleDrive = () => {
             <span className="material-symbols-outlined text-on-surface-variant text-3xl">add_to_drive</span>
           </div>
           <h2 className="text-xl font-bold text-on-surface mb-2">Connect Google Drive</h2>
-          <p className="text-sm text-on-surface-variant mb-8 max-w-sm mx-auto leading-relaxed">
-            Import study materials directly from your Google Drive. PDFs, documents, and more.
+          <p className="text-sm text-on-surface-variant mb-5 max-w-sm mx-auto leading-relaxed">
+            Import study materials directly from your Google Drive. PDFs, documents, presentations, and more.
           </p>
+          <div className="text-left bg-surface-container rounded-xl px-4 py-3 mb-6 max-w-sm mx-auto space-y-2">
+            <p className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">Permissions requested</p>
+            <div className="flex items-start gap-2">
+              <span className="material-symbols-outlined text-[15px] text-primary mt-0.5 flex-shrink-0">check_circle</span>
+              <p className="text-xs text-on-surface-variant leading-relaxed">
+                <strong className="text-on-surface">Read-only access</strong> to view and import files you choose. We never modify or delete your Drive files.
+              </p>
+            </div>
+            <div className="flex items-start gap-2">
+              <span className="material-symbols-outlined text-[15px] text-primary mt-0.5 flex-shrink-0">check_circle</span>
+              <p className="text-xs text-on-surface-variant leading-relaxed">
+                <strong className="text-on-surface">File metadata</strong> (names, types, sizes) to display your Drive files in the browser.
+              </p>
+            </div>
+            <div className="flex items-start gap-2">
+              <span className="material-symbols-outlined text-[15px] text-error mt-0.5 flex-shrink-0">cancel</span>
+              <p className="text-xs text-on-surface-variant leading-relaxed">
+                No access to Gmail, Contacts, Calendar, or any other Google services.
+              </p>
+            </div>
+          </div>
           <button onClick={handleConnect} className="btn btn-primary btn-lg inline-flex">
             <span className="material-symbols-outlined text-[17px]">add_to_drive</span>
             Connect Google Drive
           </button>
+          <p className="text-xs text-on-surface-variant/60 mt-4 max-w-xs mx-auto">
+            You can disconnect at any time from Settings. By connecting, you agree to our{' '}
+            <a href="/privacy" className="underline hover:text-on-surface-variant transition-colors">Privacy Policy</a>.
+          </p>
         </div>
 
       ) : (

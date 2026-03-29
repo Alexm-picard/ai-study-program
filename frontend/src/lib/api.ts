@@ -160,6 +160,11 @@ class ApiClient {
     return response.data;
   }
 
+  async disconnectDrive(): Promise<{ disconnected: boolean }> {
+    const response = await this.client.delete('/integrations/google-drive/disconnect');
+    return response.data;
+  }
+
   async getDriveThumbnail(driveFileId: string): Promise<{ thumbnailLink: string | null }> {
     const response = await this.client.get(`/integrations/google-drive/files/${driveFileId}/thumbnail`);
     return response.data;

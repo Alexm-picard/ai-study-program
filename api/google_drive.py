@@ -624,6 +624,44 @@ async def drive_connection_status(
     return {"connected": credentials is not None}
 
 
+@router.delete("/disconnect")
+async def disconnect_drive(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Revoke Google Drive access and delete stored OAuth tokens."""
+    import httpx
+
+    token = (
+        db.query(OAuthToken)
+        .filter(OAuthToken.user_id == current_user.user_id, OAuthToken.provider == "google_drive")
+        .first()
+    )
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Google Drive is not connected.",
+        )
+
+    # Best-effort: revoke with Google so the token is invalidated server-side too
+    try:
+        access_token = encryption_service.decrypt(token.encrypted_access_token)
+        await asyncio.to_thread(
+            lambda: httpx.post(
+                "https://oauth2.googleapis.com/revoke",
+                params={"token": access_token},
+                timeout=5,
+            )
+        )
+    except Exception as exc:
+        logger.warning("Could not revoke Google token (proceeding with local delete): %s", exc)
+
+    db.delete(token)
+    db.commit()
+    logger.info("Google Drive disconnected for user_id=%s", current_user.user_id)
+    return {"disconnected": True}
+
+
 @router.get("/files/{drive_file_id}/thumbnail")
 async def get_drive_thumbnail(
     drive_file_id: str,

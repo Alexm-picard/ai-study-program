@@ -79,6 +79,9 @@ export const Settings = () => {
   const [flashcardsGoal, setFlashcardsGoal] = useState(20);
   const [minutesGoal, setMinutesGoal] = useState(30);
 
+  const [driveConnected, setDriveConnected] = useState<boolean | null>(null);
+  const [disconnecting, setDisconnecting] = useState(false);
+
   const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
@@ -91,6 +94,25 @@ export const Settings = () => {
       .catch(() => setError('Failed to load preferences.'))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    api.checkDriveConnected()
+      .then(({ connected }) => setDriveConnected(connected))
+      .catch(() => setDriveConnected(false));
+  }, []);
+
+  const handleDisconnectDrive = async () => {
+    if (!confirm('Disconnect Google Drive? This will delete your stored access tokens.')) return;
+    setDisconnecting(true);
+    try {
+      await api.disconnectDrive();
+      setDriveConnected(false);
+    } catch {
+      setError('Failed to disconnect Google Drive.');
+    } finally {
+      setDisconnecting(false);
+    }
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -280,6 +302,45 @@ export const Settings = () => {
               </div>
             </div>
           )}
+        </SettingsSection>
+
+        {/* Integrations */}
+        <SettingsSection title="Integrations" description="Manage connected third-party services.">
+          <div className="flex items-center justify-between py-1">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-surface-container-high flex items-center justify-center">
+                <span
+                  className="material-symbols-outlined text-on-surface-variant text-[17px]"
+                  style={{ fontVariationSettings: "'FILL' 1" }}
+                >
+                  add_to_drive
+                </span>
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-on-surface">Google Drive</p>
+                <p className="text-xs text-on-surface-variant">
+                  {driveConnected === null
+                    ? 'Checking…'
+                    : driveConnected
+                    ? 'Connected — read-only access'
+                    : 'Not connected'}
+                </p>
+              </div>
+            </div>
+            {driveConnected ? (
+              <button
+                onClick={handleDisconnectDrive}
+                disabled={disconnecting}
+                className="btn btn-secondary btn-sm text-error hover:bg-error/5 border-error/20"
+              >
+                {disconnecting ? 'Disconnecting…' : 'Disconnect'}
+              </button>
+            ) : (
+              <a href="/drive" className="btn btn-secondary btn-sm">
+                Connect
+              </a>
+            )}
+          </div>
         </SettingsSection>
 
         {/* About */}

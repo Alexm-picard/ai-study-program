@@ -356,6 +356,12 @@ export const Landing = () => {
             &copy; {new Date().getFullYear()} StudyForesight. All rights reserved.
           </p>
           <div className="flex items-center gap-5">
+            <Link to="/privacy" className="text-sm text-zinc-500 hover:text-zinc-300 transition-colors">
+              Privacy
+            </Link>
+            <Link to="/terms" className="text-sm text-zinc-500 hover:text-zinc-300 transition-colors">
+              Terms
+            </Link>
             <Link to="/login" className="text-sm text-zinc-500 hover:text-zinc-300 transition-colors">
               Sign in
             </Link>

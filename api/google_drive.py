@@ -1,12 +1,26 @@
 """Google Drive integration endpoints."""
 
 import asyncio
+import base64
+import hashlib
 import logging
+import os
 import re
+import secrets
 from datetime import datetime, timedelta
 from typing import List, Optional
 from uuid import UUID, uuid4
-import secrets
+
+# Google returns extra scopes (openid, profile, email) even when not requested.
+# Without this, requests-oauthlib raises a ScopeChanged warning as an error.
+os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
+
+
+def _s256_challenge(verifier: str) -> str:
+    """Compute the S256 PKCE code_challenge from a verifier."""
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+
 
 # Matches valid Google Drive file/folder IDs (alphanumeric, hyphen, underscore)
 _DRIVE_ID_RE = re.compile(r"^[a-zA-Z0-9_\-]{1,200}$")
@@ -122,6 +136,60 @@ SCOPES = [
     "https://www.googleapis.com/auth/drive.metadata.readonly",
 ]
 
+# Maps Google Workspace MIME types to (export_mime_type, new_extension).
+# Files with these types must be exported (not downloaded directly).
+_GOOGLE_EXPORT_MAP: dict[str, tuple[str, str]] = {
+    "application/vnd.google-apps.document": (
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "docx",
+    ),
+    "application/vnd.google-apps.presentation": ("application/pdf", "pdf"),
+    "application/vnd.google-apps.spreadsheet": ("text/plain", "txt"),
+}
+
+# Maps non-standard MIME types Drive may return to the canonical ones our
+# validate_file_type function recognises.
+_MIME_NORMALISE: dict[str, str] = {
+    "audio/mp3": "audio/mpeg",
+    "audio/x-mp3": "audio/mpeg",
+    "audio/x-wav": "audio/wav",
+    "image/jpg": "image/jpeg",
+}
+
+
+def _resolve_drive_file(file_name: str, mime_type: str) -> tuple[str, str, str | None]:
+    """
+    Return (resolved_filename, resolved_mime_type, export_mime_type_or_None).
+
+    For Google Workspace files the caller must use the Drive export API instead
+    of get_media(); export_mime_type is non-None in that case.
+    For regular files export_mime_type is None (use get_media as normal).
+    """
+    if mime_type in _GOOGLE_EXPORT_MAP:
+        export_mime, ext = _GOOGLE_EXPORT_MAP[mime_type]
+        # Strip any existing extension and replace with export extension
+        base = file_name.rsplit(".", 1)[0] if "." in file_name else file_name
+        return f"{base}.{ext}", export_mime, export_mime
+
+    # Normalise known MIME aliases
+    resolved_mime = _MIME_NORMALISE.get(mime_type, mime_type)
+
+    # Ensure filename has an extension consistent with the MIME type when the
+    # Drive file was stored without one (rare but possible).
+    _MIME_TO_EXT = {
+        "application/pdf": "pdf",
+        "image/png": "png",
+        "image/jpeg": "jpg",
+        "audio/mpeg": "mp3",
+        "audio/wav": "wav",
+        "text/plain": "txt",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+    }
+    if "." not in file_name and resolved_mime in _MIME_TO_EXT:
+        file_name = f"{file_name}.{_MIME_TO_EXT[resolved_mime]}"
+
+    return file_name, resolved_mime, None
+
 
 def get_oauth_flow() -> Flow:
     return Flow.from_client_config(
@@ -227,28 +295,39 @@ async def initiate_oauth(
     flow = get_oauth_flow()
     state = secrets.token_urlsafe(32)
 
-    # Store in Redis with TTL (survives pod restarts; in-memory dict did not)
+    # Generate a PKCE code verifier. We do this explicitly because Google
+    # Cloud Console may enforce PKCE on the client, which means the token
+    # exchange will fail with "Missing code verifier" if we don't send one.
+    # oauthlib auto-computes the code_challenge (S256) from the verifier when
+    # we pass code_verifier= to authorization_url().
+    code_verifier = secrets.token_urlsafe(43)
+
+    # Store state + verifier in Redis with TTL before building the URL
     _save_oauth_state(state, str(current_user.user_id))
+    try:
+        r = _get_redis()
+        r.setex(f"oauth_verifier:{state}", _STATE_TTL_SECONDS, code_verifier)
+        logger.info(
+            "OAuth flow started: state=%s user_id=%s verifier_stored=True",
+            state[:8] + "...",
+            current_user.user_id,
+        )
+    except Exception as exc:
+        logger.warning("Could not save code verifier to Redis: %s", exc)
+        logger.info(
+            "OAuth flow started: state=%s user_id=%s verifier_stored=False",
+            state[:8] + "...",
+            current_user.user_id,
+        )
 
     authorization_url, _ = flow.authorization_url(
         access_type="offline",
         include_granted_scopes="true",
         state=state,
         prompt="consent",
+        code_challenge=_s256_challenge(code_verifier),
+        code_challenge_method="S256",
     )
-
-    # Persist PKCE code verifier so the callback can use the same value.
-    # google-auth-oauthlib stores it on flow._code_verifier after calling
-    # authorization_url(); the callback creates a fresh Flow instance and
-    # therefore has a different (wrong) verifier without this step.
-    code_verifier = getattr(flow, "_code_verifier", None)
-    if code_verifier:
-        try:
-            r = _get_redis()
-            r.setex(f"oauth_verifier:{state}", _STATE_TTL_SECONDS, code_verifier)
-            logger.debug("Stored PKCE code verifier for state=%s", state)
-        except Exception as exc:
-            logger.warning("Could not save code verifier to Redis: %s", exc)
 
     return OAuthUrlResponse(authorization_url=authorization_url, state=state)
 
@@ -422,6 +501,16 @@ async def import_file_from_drive(
         file_size = int(file_metadata.get("size", 0))
         mime_type = file_metadata["mimeType"]
 
+        # Resolve Google Workspace types → export format and normalise MIME aliases
+        file_name, mime_type, export_mime_type = _resolve_drive_file(file_name, mime_type)
+        logger.info(
+            "Drive import: original_name=%s resolved_name=%s resolved_mime=%s export=%s",
+            file_metadata["name"],
+            file_name,
+            mime_type,
+            export_mime_type,
+        )
+
         if current_user.storage_used + file_size > current_user.storage_limit:
             return ImportFileResponse(
                 success=False,
@@ -442,7 +531,13 @@ async def import_file_from_drive(
 
         # Download from Drive (sync Google API client — run in thread to avoid blocking event loop)
         def _download() -> bytes:
-            req_obj = service.files().get_media(fileId=request.drive_file_id)
+            if export_mime_type:
+                # Google Workspace file — must export to a supported format
+                req_obj = service.files().export_media(
+                    fileId=request.drive_file_id, mimeType=export_mime_type
+                )
+            else:
+                req_obj = service.files().get_media(fileId=request.drive_file_id)
             buf = io.BytesIO()
             downloader = MediaIoBaseDownload(buf, req_obj)
             done = False
@@ -542,8 +637,18 @@ async def google_oauth_redirect(
         settings.allowed_origins[0] if settings.allowed_origins else "http://localhost:5173"
     )
 
+    logger.info(
+        "OAuth callback received: state=%s code_present=%s",
+        state[:8] + "..." if state else None,
+        bool(code),
+    )
+
     user_id_str = _pop_oauth_state(state)
+    logger.info("OAuth state lookup: user_id_str=%s", user_id_str)
     if not user_id_str:
+        logger.error(
+            "OAuth state not found in Redis — state may have expired or already been consumed"
+        )
         return RedirectResponse(
             url=f"{frontend_url}/drive?error=invalid_state",
             status_code=302,
@@ -556,19 +661,26 @@ async def google_oauth_redirect(
     try:
         r = _get_redis()
         code_verifier = r.getdel(f"oauth_verifier:{state}")
-        if code_verifier:
-            logger.debug("Retrieved PKCE code verifier for state=%s", state)
-        else:
-            logger.debug("No PKCE code verifier found for state=%s (non-PKCE flow)", state)
+        logger.info("PKCE code_verifier present: %s", bool(code_verifier))
     except Exception as exc:
         logger.warning("Could not retrieve code verifier from Redis: %s", exc)
 
+    logger.info(
+        "Attempting token exchange: redirect_uri=%s client_id=%s",
+        settings.google_redirect_uri,
+        settings.google_client_id[:10] + "..." if settings.google_client_id else None,
+    )
     try:
         flow = get_oauth_flow()
         await asyncio.to_thread(lambda: flow.fetch_token(code=code, code_verifier=code_verifier))
         credentials = flow.credentials
+        logger.info(
+            "Token exchange succeeded: token_present=%s refresh_token_present=%s",
+            bool(credentials.token),
+            bool(credentials.refresh_token),
+        )
     except Exception as exc:
-        logger.warning("OAuth token exchange failed: %s", exc)
+        logger.error("OAuth token exchange failed: %s", exc, exc_info=True)
         return RedirectResponse(
             url=f"{frontend_url}/drive?error=token_exchange_failed",
             status_code=302,

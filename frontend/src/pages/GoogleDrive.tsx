@@ -1,39 +1,180 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { api } from '../lib/api';
 import type { DriveFile } from '../types';
 import { Layout } from '../components/Layout';
 
-function getFileIcon(mimeType: string): string {
-  if (mimeType.includes('pdf')) return 'picture_as_pdf';
-  if (mimeType.includes('image')) return 'image';
-  if (mimeType.includes('audio')) return 'audio_file';
-  if (mimeType.includes('text') || mimeType.includes('document')) return 'article';
-  return 'attach_file';
+// ── Helpers ───────────────────────────────────────────────────────────────
+
+const FILE_META: Record<string, { icon: string; bg: string; text: string; label: string }> = {
+  pdf:  { icon: 'picture_as_pdf', bg: 'bg-error-container',     text: 'text-error',                  label: 'PDF'  },
+  docx: { icon: 'description',    bg: 'bg-primary-container',   text: 'text-on-primary-container',   label: 'DOCX' },
+  doc:  { icon: 'description',    bg: 'bg-primary-container',   text: 'text-on-primary-container',   label: 'DOC'  },
+  png:  { icon: 'image',          bg: 'bg-tertiary-container',  text: 'text-on-tertiary-container',  label: 'PNG'  },
+  jpg:  { icon: 'image',          bg: 'bg-tertiary-container',  text: 'text-on-tertiary-container',  label: 'JPG'  },
+  jpeg: { icon: 'image',          bg: 'bg-tertiary-container',  text: 'text-on-tertiary-container',  label: 'JPG'  },
+  mp3:  { icon: 'audio_file',     bg: 'bg-secondary-container', text: 'text-on-secondary-container', label: 'MP3'  },
+  wav:  { icon: 'audio_file',     bg: 'bg-secondary-container', text: 'text-on-secondary-container', label: 'WAV'  },
+  txt:  { icon: 'article',        bg: 'bg-surface-container',   text: 'text-on-surface-variant',     label: 'TXT'  },
+};
+
+function getFileMeta(name: string, mimeType: string) {
+  const ext = name.includes('.') ? name.split('.').pop()!.toLowerCase() : '';
+  if (FILE_META[ext]) return { ...FILE_META[ext] };
+  if (mimeType.includes('pdf'))        return FILE_META['pdf'];
+  if (mimeType.includes('image'))      return FILE_META['png'];
+  if (mimeType.includes('audio'))      return FILE_META['mp3'];
+  if (mimeType.includes('document') || mimeType.includes('word')) return FILE_META['docx'];
+  if (mimeType.includes('text'))       return FILE_META['txt'];
+  // Google Workspace types
+  if (mimeType.includes('google-apps.document'))     return { ...FILE_META['docx'], label: 'Doc' };
+  if (mimeType.includes('google-apps.presentation')) return { ...FILE_META['pdf'],  label: 'Slides' };
+  if (mimeType.includes('google-apps.spreadsheet'))  return { ...FILE_META['txt'],  label: 'Sheet' };
+  return { icon: 'attach_file', bg: 'bg-surface-container', text: 'text-on-surface-variant', label: ext.toUpperCase() || 'FILE' };
 }
 
 function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 B';
+  if (bytes === 0) return '—';
   const k = 1024;
   const sizes = ['B', 'KB', 'MB', 'GB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
+  return Math.round((bytes / Math.pow(k, i)) * 10) / 10 + ' ' + sizes[i];
 }
 
+type SortKey = 'name' | 'size' | 'date';
+
+const SORT_OPTIONS: { key: SortKey; icon: string; label: string }[] = [
+  { key: 'name', icon: 'sort_by_alpha', label: 'Name' },
+  { key: 'size', icon: 'data_usage',    label: 'Size' },
+  { key: 'date', icon: 'schedule',      label: 'Recent' },
+];
+
+// ── Drive file card ───────────────────────────────────────────────────────
+
+function DriveCard({
+  file,
+  importing,
+  imported,
+  onImport,
+}: {
+  file: DriveFile;
+  importing: boolean;
+  imported: boolean;
+  onImport: (id: string, name: string) => void;
+}) {
+  const meta = getFileMeta(file.name, file.mimeType);
+
+  return (
+    <div className="group relative bg-surface-container-low rounded-2xl border border-outline-variant hover:border-outline hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col">
+      {/* Thumbnail area — icon only (no signed URL available for Drive files) */}
+      <div className={`${meta.bg} flex items-center justify-center h-32 flex-shrink-0 relative overflow-hidden`}>
+        <span className={`material-symbols-outlined text-5xl ${meta.text}`}
+          style={{ fontVariationSettings: "'FILL' 1" }}>
+          {meta.icon}
+        </span>
+
+        {/* File type badge */}
+        <span className={`absolute bottom-2 left-2 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded ${meta.bg} ${meta.text}`}>
+          {meta.label}
+        </span>
+
+        {/* Imported badge */}
+        {imported && (
+          <span className="absolute top-2 right-2 chip-success text-[10px] font-bold uppercase tracking-tight px-2 py-0.5 rounded-full flex items-center gap-1">
+            <span className="material-symbols-outlined text-[11px]">check_circle</span>
+            Imported
+          </span>
+        )}
+      </div>
+
+      {/* Info */}
+      <div className="p-3.5 flex flex-col gap-1.5 flex-1">
+        <p className="text-sm font-semibold text-on-surface truncate leading-snug" title={file.name}>
+          {file.name}
+        </p>
+        <div className="flex items-center justify-between mt-auto pt-1">
+          <span className="text-xs text-on-surface-variant">{formatBytes(file.size)}</span>
+          <span className="text-xs text-on-surface-variant">
+            {new Date(file.modifiedTime).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+          </span>
+        </div>
+      </div>
+
+      {/* Import button — appears on hover */}
+      {!imported && (
+        <div className="absolute inset-0 bg-surface/60 backdrop-blur-[2px] rounded-2xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+          <button
+            onClick={() => onImport(file.fileId, file.name)}
+            disabled={importing}
+            className="btn btn-primary btn-sm shadow-lg"
+          >
+            {importing ? (
+              <>
+                <span className="material-symbols-outlined text-[14px] animate-spin">progress_activity</span>
+                Importing…
+              </>
+            ) : (
+              <>
+                <span className="material-symbols-outlined text-[14px]">download</span>
+                Import
+              </>
+            )}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Page ──────────────────────────────────────────────────────────────────
+
 export const GoogleDrive = () => {
-  const [files, setFiles] = useState<DriveFile[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [importing, setImporting] = useState<Set<string>>(new Set());
-  const [connected, setConnected] = useState(false);
+  const [files, setFiles]           = useState<DriveFile[]>([]);
+  const [loading, setLoading]       = useState(true);
+  const [error, setError]           = useState('');
+  const [importSuccess, setImportSuccess] = useState<string | null>(null);
+  const [importing, setImporting]   = useState<Set<string>>(new Set());
+  const [imported, setImported]     = useState<Set<string>>(new Set());
+  const [connected, setConnected]   = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortKey, setSortKey]       = useState<SortKey>('name');
+  const didInit = useRef(false);
+
+  const loadFiles = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const response = await api.listGoogleDriveFiles();
+      setFiles(response.files);
+      setConnected(true);
+    } catch (err: unknown) {
+      const e = err as { response?: { status?: number; data?: { detail?: string } } };
+      if (e.response?.status === 401) {
+        setConnected(false);
+      } else {
+        setError(e.response?.data?.detail || 'Failed to load files');
+        setConnected(false);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
+    if (didInit.current) return;
+    didInit.current = true;
     const params = new URLSearchParams(window.location.search);
-    const code = params.get('code');
-    if (code) {
-      loadFiles();
+    if (params.get('connected') === '1') {
       window.history.replaceState({}, '', '/drive');
     }
-  }, []);
+    const err = params.get('error');
+    if (err) {
+      window.history.replaceState({}, '', '/drive');
+      setError(`Google sign-in failed: ${err.replace(/_/g, ' ')}`);
+      setLoading(false);
+      return;
+    }
+    loadFiles();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleConnect = async () => {
     try {
@@ -49,141 +190,175 @@ export const GoogleDrive = () => {
     }
   };
 
-  const loadFiles = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const response = await api.listGoogleDriveFiles();
-      setFiles(response.files);
-      setConnected(true);
-    } catch (err: unknown) {
-      const e = err as { response?: { data?: { detail?: string } } };
-      setError(e.response?.data?.detail || 'Failed to load files');
-      setConnected(false);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleImport = async (fileId: string) => {
+  const handleImport = async (fileId: string, fileName: string) => {
     setImporting(prev => new Set([...prev, fileId]));
     setError('');
+    setImportSuccess(null);
     try {
-      await api.importGoogleDriveFile(fileId);
-      alert('File import started! Check the Documents page for status.');
+      const result = await api.importGoogleDriveFile(fileId);
+      if (result.success) {
+        setImported(prev => new Set([...prev, fileId]));
+        setImportSuccess(`"${fileName}" added to your library and queued for processing.`);
+      } else {
+        setError(result.message || 'Import failed');
+      }
     } catch (err: unknown) {
       const e = err as { response?: { data?: { detail?: string } } };
       setError(e.response?.data?.detail || 'Import failed');
     } finally {
-      setImporting(prev => {
-        const next = new Set(prev);
-        next.delete(fileId);
-        return next;
-      });
+      setImporting(prev => { const n = new Set(prev); n.delete(fileId); return n; });
     }
   };
 
+  const filtered = files.filter(f =>
+    !searchQuery || f.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const sorted = [...filtered].sort((a, b) => {
+    if (sortKey === 'size') return b.size - a.size;
+    if (sortKey === 'date') return new Date(b.modifiedTime).getTime() - new Date(a.modifiedTime).getTime();
+    return a.name.localeCompare(b.name);
+  });
+
   return (
     <Layout>
-      <div className="max-w-3xl mx-auto">
-
-        {/* Header */}
-        <div className="mb-8 flex items-center justify-between gap-4 flex-wrap">
-          <div>
-            <p className="page-eyebrow">Integrations</p>
-            <h1 className="page-title">Google Drive</h1>
-          </div>
-          {connected && (
-            <button
-              onClick={loadFiles}
-              disabled={loading}
-              className="btn btn-secondary btn-md"
-            >
-              <span className="material-symbols-outlined text-[17px]">refresh</span>
-              {loading ? 'Refreshing…' : 'Refresh'}
-            </button>
+      {/* Header */}
+      <div className="mb-8 flex items-center justify-between gap-4 flex-wrap">
+        <div>
+          <p className="page-eyebrow">Integrations</p>
+          <h1 className="page-title">Google Drive</h1>
+        </div>
+        <div className="flex items-center gap-2 text-sm text-on-surface-variant">
+          {connected && !loading && (
+            <span>{files.length} file{files.length !== 1 ? 's' : ''}</span>
           )}
         </div>
-
-        {/* Error */}
-        {error && (
-          <div className="mb-5 flex items-center gap-2.5 text-sm text-error bg-error-container/20 border border-error/15 rounded-xl px-4 py-3">
-            <span className="material-symbols-outlined text-[17px] flex-shrink-0">error</span>
-            {error}
-          </div>
-        )}
-
-        {/* Not connected */}
-        {!connected ? (
-          <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-12 text-center">
-            <div className="w-16 h-16 rounded-2xl bg-surface-container-high flex items-center justify-center mx-auto mb-5">
-              <span className="material-symbols-outlined text-on-surface-variant text-3xl">cloud_queue</span>
-            </div>
-            <h2 className="text-xl font-bold text-on-surface mb-2">Connect Google Drive</h2>
-            <p className="text-sm text-on-surface-variant mb-8 max-w-sm mx-auto leading-relaxed">
-              Import study materials directly from your Google Drive. PDFs, documents, and more.
-            </p>
-            <button
-              onClick={handleConnect}
-              className="btn btn-primary btn-lg inline-flex"
-            >
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12.545,10.239v3.821h5.445c-0.712,2.315-2.647,3.972-5.445,3.972c-3.332,0-6.033-2.701-6.033-6.032s2.701-6.032,6.033-6.032c1.498,0,2.866,0.549,3.921,1.453l2.814-2.814C17.503,2.988,15.139,2,12.545,2C7.021,2,2.543,6.477,2.543,12s4.478,10,10.002,10c8.396,0,10.249-7.85,9.426-11.748L12.545,10.239z"/>
-              </svg>
-              Connect Google Drive
-            </button>
-          </div>
-        ) : loading ? (
-          <div className="flex flex-col items-center justify-center py-20">
-            <div className="spinner w-8 h-8 mb-4" />
-            <p className="text-sm text-on-surface-variant">Loading files…</p>
-          </div>
-        ) : files.length === 0 ? (
-          <div className="text-center py-16">
-            <span className="material-symbols-outlined text-4xl text-on-surface-variant/30 block mb-3">folder_open</span>
-            <p className="text-sm text-on-surface-variant">No files found in your Google Drive.</p>
-          </div>
-        ) : (
-          <div className="bg-surface-container-low border border-outline-variant rounded-2xl overflow-hidden">
-            <div className="divide-y divide-outline-variant">
-              {files.map((file) => {
-                const icon = getFileIcon(file.mimeType);
-                const isImporting = importing.has(file.fileId);
-                return (
-                  <div key={file.fileId} className="flex items-center gap-4 px-5 py-4 hover:bg-surface-container transition-colors">
-                    <div className="w-9 h-9 rounded-xl bg-surface-container-high flex items-center justify-center flex-shrink-0">
-                      <span className="material-symbols-outlined text-on-surface-variant text-[18px]">{icon}</span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-on-surface truncate">{file.name}</p>
-                      <p className="text-xs text-on-surface-variant mt-0.5">
-                        {formatBytes(file.size)} &middot; {new Date(file.modifiedTime).toLocaleDateString()}
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => handleImport(file.fileId)}
-                      disabled={isImporting}
-                      className="btn btn-primary btn-sm flex-shrink-0"
-                    >
-                      {isImporting ? (
-                        <>
-                          <span className="material-symbols-outlined text-[14px] animate-spin">progress_activity</span>
-                          Importing…
-                        </>
-                      ) : (
-                        <>
-                          <span className="material-symbols-outlined text-[14px]">download</span>
-                          Import
-                        </>
-                      )}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
       </div>
+
+      {/* Error */}
+      {error && (
+        <div className="mb-5 flex items-center gap-2.5 text-sm text-error bg-error-container/20 border border-error/15 rounded-xl px-4 py-3">
+          <span className="material-symbols-outlined text-[17px] flex-shrink-0">error</span>
+          {error}
+        </div>
+      )}
+
+      {/* Success */}
+      {importSuccess && (
+        <div className="mb-5 flex items-center gap-2.5 text-sm text-tertiary bg-tertiary-container/20 border border-tertiary/15 rounded-xl px-4 py-3">
+          <span className="material-symbols-outlined text-[17px] flex-shrink-0">check_circle</span>
+          {importSuccess}
+        </div>
+      )}
+
+      {/* Loading spinner (initial) */}
+      {loading ? (
+        <div className="flex flex-col items-center justify-center py-24">
+          <div className="spinner w-8 h-8 mb-4" />
+          <p className="text-sm text-on-surface-variant">Loading Drive…</p>
+        </div>
+
+      ) : !connected ? (
+        /* Not connected */
+        <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-12 text-center">
+          <div className="w-16 h-16 rounded-2xl bg-surface-container-high flex items-center justify-center mx-auto mb-5">
+            <span className="material-symbols-outlined text-on-surface-variant text-3xl">add_to_drive</span>
+          </div>
+          <h2 className="text-xl font-bold text-on-surface mb-2">Connect Google Drive</h2>
+          <p className="text-sm text-on-surface-variant mb-8 max-w-sm mx-auto leading-relaxed">
+            Import study materials directly from your Google Drive. PDFs, documents, and more.
+          </p>
+          <button onClick={handleConnect} className="btn btn-primary btn-lg inline-flex">
+            <span className="material-symbols-outlined text-[17px]">add_to_drive</span>
+            Connect Google Drive
+          </button>
+        </div>
+
+      ) : (
+        <>
+          {/* Toolbar */}
+          <div className="flex items-center justify-between mb-5 gap-3">
+            <div className="flex items-center gap-2">
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="flex items-center gap-1.5 text-xs font-semibold text-primary bg-primary/10 px-3 py-1.5 rounded-full"
+                >
+                  <span className="material-symbols-outlined text-[13px]">filter_alt</span>
+                  &ldquo;{searchQuery}&rdquo;
+                  <span className="material-symbols-outlined text-[13px]">close</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              {/* Search */}
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                  <span className="material-symbols-outlined text-[15px] text-on-surface-variant">search</span>
+                </span>
+                <input
+                  type="search"
+                  placeholder="Filter files…"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  className="pl-9 pr-3 py-2 h-8 bg-surface-container-low border border-outline-variant rounded-lg text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/10 transition-[border-color,box-shadow] w-44"
+                />
+              </div>
+
+              {/* Sort */}
+              <div className="flex items-center gap-0.5 bg-surface-container-low border border-outline-variant rounded-lg p-1">
+                {SORT_OPTIONS.map(({ key, icon, label }) => (
+                  <button
+                    key={key}
+                    onClick={() => setSortKey(key)}
+                    title={label}
+                    className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-all ${
+                      sortKey === key
+                        ? 'bg-surface text-primary shadow-sm'
+                        : 'text-on-surface-variant hover:text-on-surface'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[15px]">{icon}</span>
+                    <span className="hidden sm:inline">{label}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Refresh */}
+              <button
+                onClick={loadFiles}
+                className="btn btn-secondary btn-sm"
+                title="Refresh"
+              >
+                <span className="material-symbols-outlined text-[15px]">refresh</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Empty state */}
+          {sorted.length === 0 ? (
+            <div className="text-center py-20">
+              <span className="material-symbols-outlined text-4xl text-on-surface-variant/30 block mb-3">folder_open</span>
+              <p className="text-sm text-on-surface-variant">
+                {searchQuery ? 'No files match your search.' : 'No files found in your Google Drive.'}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+              {sorted.map(file => (
+                <DriveCard
+                  key={file.fileId}
+                  file={file}
+                  importing={importing.has(file.fileId)}
+                  imported={imported.has(file.fileId)}
+                  onImport={handleImport}
+                />
+              ))}
+            </div>
+          )}
+        </>
+      )}
     </Layout>
   );
 };

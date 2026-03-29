@@ -8,6 +8,7 @@ import type {
   ReviewRequest,
   ReviewResponse,
   DriveFileList,
+  ImportFileResponse,
   ChatSession,
   ChatSessionDetail,
   ChatMessage,
@@ -150,7 +151,7 @@ class ApiClient {
     return response.data;
   }
 
-  async importGoogleDriveFile(fileId: string): Promise<UploadResponse> {
+  async importGoogleDriveFile(fileId: string): Promise<ImportFileResponse> {
     const response = await this.client.post('/integrations/google-drive/import', { drive_file_id: fileId });
     return response.data;
   }

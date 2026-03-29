@@ -72,6 +72,12 @@ export interface DriveFileList {
   nextPageToken?: string;
 }
 
+export interface ImportFileResponse {
+  success: boolean;
+  documentId?: string;
+  message: string;
+}
+
 // Chat types
 export interface ChatSession {
   sessionId: string;

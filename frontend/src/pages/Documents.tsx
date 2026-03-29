@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import type { Document } from '../types';
 import { Layout } from '../components/Layout';
@@ -217,6 +217,7 @@ const SORT_OPTIONS: { key: SortKey; icon: string; label: string }[] = [
 
 export const Documents = () => {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -225,7 +226,10 @@ export const Documents = () => {
   const [dragActive, setDragActive] = useState(false);
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '');
   const [sortKey, setSortKey] = useState<SortKey>('date');
+  const [browseOpen, setBrowseOpen] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const browseMenuRef = useRef<HTMLDivElement>(null);
 
   const loadDocuments = useCallback(async (search?: string) => {
     try {
@@ -282,6 +286,28 @@ export const Documents = () => {
   };
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files?.[0]) handleFileUpload(e.target.files[0]);
+  };
+
+  // Close browse dropdown on outside click
+  useEffect(() => {
+    if (!browseOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (browseMenuRef.current && !browseMenuRef.current.contains(e.target as Node)) {
+        setBrowseOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [browseOpen]);
+
+  const handleFromDevice = () => {
+    setBrowseOpen(false);
+    fileInputRef.current?.click();
+  };
+
+  const handleFromDrive = () => {
+    setBrowseOpen(false);
+    navigate('/drive');
   };
 
   const handleDelete = async (documentId: string) => {
@@ -347,7 +373,18 @@ export const Documents = () => {
             : 'border-outline-variant bg-surface-container-low hover:border-primary/40 hover:bg-surface-container'
         }`}
       >
-        <label htmlFor="file-upload" className="flex items-center gap-4 px-6 py-5 cursor-pointer">
+        {/* Hidden file input — always mounted so programmatic .click() works */}
+        <input
+          ref={fileInputRef}
+          id="file-upload"
+          name="file-upload"
+          type="file"
+          className="hidden"
+          onChange={handleFileInput}
+          accept=".pdf,.png,.jpg,.jpeg,.mp3,.wav,.txt,.docx"
+          disabled={uploading}
+        />
+        <div className="flex items-center gap-4 px-6 py-5">
           <div className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors ${dragActive ? 'bg-primary text-on-primary' : 'bg-primary/10 text-primary'}`}>
             {uploading ? (
               <span className="material-symbols-outlined text-[22px] animate-spin">progress_activity</span>
@@ -364,20 +401,40 @@ export const Documents = () => {
             </p>
           </div>
           {!uploading && (
-            <span className="text-xs font-semibold text-primary bg-primary/10 px-3 py-1.5 rounded-lg flex-shrink-0">
-              Browse
-            </span>
+            <div className="relative flex-shrink-0" ref={browseMenuRef}>
+              <button
+                type="button"
+                onClick={() => setBrowseOpen(v => !v)}
+                className="flex items-center gap-1 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/15 px-3 py-1.5 rounded-lg transition-colors"
+              >
+                Browse
+                <span className="material-symbols-outlined text-[14px]">
+                  {browseOpen ? 'expand_less' : 'expand_more'}
+                </span>
+              </button>
+              {browseOpen && (
+                <div className="absolute right-0 top-full mt-1.5 w-44 bg-surface border border-outline-variant rounded-xl shadow-lg overflow-hidden z-20">
+                  <button
+                    type="button"
+                    onClick={handleFromDevice}
+                    className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm text-on-surface hover:bg-surface-container transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[17px] text-on-surface-variant">computer</span>
+                    From device
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleFromDrive}
+                    className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm text-on-surface hover:bg-surface-container transition-colors border-t border-outline-variant"
+                  >
+                    <span className="material-symbols-outlined text-[17px] text-on-surface-variant">add_to_drive</span>
+                    Google Drive
+                  </button>
+                </div>
+              )}
+            </div>
           )}
-          <input
-            id="file-upload"
-            name="file-upload"
-            type="file"
-            className="hidden"
-            onChange={handleFileInput}
-            accept=".pdf,.png,.jpg,.jpeg,.mp3,.wav,.txt,.docx"
-            disabled={uploading}
-          />
-        </label>
+        </div>
       </div>
 
       {/* Error */}

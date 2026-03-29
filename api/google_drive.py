@@ -576,7 +576,6 @@ async def import_file_from_drive(
             processing_status=ProcessingStatus.PENDING,
             chunking_strategy=_choose_chunking_strategy(file_type),
             created_at=datetime.utcnow(),
-            drive_file_id=request.drive_file_id,
         )
         db.add(document)
         current_user.storage_used += file_size
@@ -611,59 +610,6 @@ async def import_file_from_drive(
             success=False,
             document_id=None,
             message="Failed to import from Google Drive. Please try again.",
-        )
-
-
-@router.get("/status")
-async def drive_connection_status(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> dict:
-    """Return whether the current user has Google Drive connected."""
-    credentials = get_stored_credentials(current_user.user_id, db)
-    return {"connected": credentials is not None}
-
-
-@router.get("/files/{drive_file_id}/thumbnail")
-async def get_drive_thumbnail(
-    drive_file_id: str,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> dict:
-    """Return the thumbnail link for a Drive file."""
-    if not _DRIVE_ID_RE.match(drive_file_id):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid Drive file ID format",
-        )
-
-    credentials = get_stored_credentials(current_user.user_id, db)
-    if not credentials:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Google Drive not connected.",
-        )
-    credentials = await refresh_credentials_if_needed(credentials, current_user.user_id, db)
-
-    try:
-        service = build("drive", "v3", credentials=credentials)
-        file_meta = await asyncio.to_thread(
-            lambda: service.files().get(fileId=drive_file_id, fields="thumbnailLink").execute()
-        )
-        thumbnail_link = file_meta.get("thumbnailLink")
-        if thumbnail_link:
-            # Upscale to a reasonable card size
-            thumbnail_link = thumbnail_link.replace("=s220", "=s400")
-            if "=s" not in thumbnail_link:
-                thumbnail_link += "=s400"
-        return {"thumbnail_link": thumbnail_link}
-    except HTTPException:
-        raise
-    except Exception as exc:
-        logger.exception("Failed to fetch Drive thumbnail for file_id=%s: %s", drive_file_id, exc)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to fetch thumbnail",
         )
 
 

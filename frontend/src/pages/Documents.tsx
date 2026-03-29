@@ -68,13 +68,11 @@ async function renderPdfThumbnail(url: string): Promise<string | null> {
 function FileCard({
   doc,
   retrying,
-  driveConnected,
   onDelete,
   onRetry,
 }: {
   doc: Document;
   retrying: string | null;
-  driveConnected: boolean;
   onDelete: (id: string) => void;
   onRetry: (id: string) => void;
 }) {
@@ -86,11 +84,7 @@ function FileCard({
   const meta = FILE_META[doc.fileType] ?? FILE_META['TXT'];
   const status = STATUS_META[doc.processingStatus] ?? STATUS_META['PENDING'];
   const isProcessing = doc.processingStatus === 'PROCESSING' || doc.processingStatus === 'PENDING';
-
-  // Drive-imported docs use Drive thumbnail when connected; others use native preview
-  const useDrivePreview = driveConnected && !!doc.driveFileId;
-  const canNativePreview = !useDrivePreview &&
-    doc.processingStatus === 'COMPLETED' &&
+  const canPreview = doc.processingStatus === 'COMPLETED' &&
     (doc.fileType === 'IMAGE' || doc.fileType === 'PDF');
 
   // Close menu on outside click
@@ -102,32 +96,9 @@ function FileCard({
     return () => document.removeEventListener('mousedown', onClick);
   }, []);
 
-  // Lazy-load Drive thumbnail
+  // Lazy-load preview when card scrolls into view
   useEffect(() => {
-    if (!useDrivePreview) return;
-    const observer = new IntersectionObserver(
-      async ([entry]) => {
-        if (!entry.isIntersecting) return;
-        observer.disconnect();
-        setPreviewLoading(true);
-        try {
-          const { thumbnailLink } = await api.getDriveThumbnail(doc.driveFileId!);
-          if (thumbnailLink) setPreviewUrl(thumbnailLink);
-        } catch {
-          // fall through — icon fallback remains
-        } finally {
-          setPreviewLoading(false);
-        }
-      },
-      { rootMargin: '150px' },
-    );
-    if (cardRef.current) observer.observe(cardRef.current);
-    return () => observer.disconnect();
-  }, [doc.driveFileId, useDrivePreview]);
-
-  // Lazy-load native preview (signed URL / PDF render) when Drive not in use
-  useEffect(() => {
-    if (!canNativePreview) return;
+    if (!canPreview) return;
     const observer = new IntersectionObserver(
       async ([entry]) => {
         if (!entry.isIntersecting) return;
@@ -151,7 +122,7 @@ function FileCard({
     );
     if (cardRef.current) observer.observe(cardRef.current);
     return () => observer.disconnect();
-  }, [doc.documentId, canNativePreview, doc.fileType]);
+  }, [doc.documentId, canPreview, doc.fileType]);
 
   return (
     <div
@@ -256,7 +227,6 @@ export const Documents = () => {
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '');
   const [sortKey, setSortKey] = useState<SortKey>('date');
   const [browseOpen, setBrowseOpen] = useState(false);
-  const [driveConnected, setDriveConnected] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const browseMenuRef = useRef<HTMLDivElement>(null);
@@ -272,13 +242,6 @@ export const Documents = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
-
-  // Check Drive connection once on mount (best-effort — don't block the page)
-  useEffect(() => {
-    api.checkDriveConnected()
-      .then(({ connected }) => setDriveConnected(connected))
-      .catch(() => {/* not connected or network error — stay false */});
   }, []);
 
   useEffect(() => {
@@ -564,7 +527,6 @@ export const Documents = () => {
               key={doc.documentId}
               doc={doc}
               retrying={retrying}
-              driveConnected={driveConnected}
               onDelete={handleDelete}
               onRetry={handleRetry}
             />

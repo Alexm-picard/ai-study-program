@@ -9,7 +9,6 @@ export interface Document {
   createdAt: string;
   processedAt?: string;
   errorMessage?: string;
-  driveFileId?: string;
 }
 
 export interface UploadResponse {

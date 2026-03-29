@@ -146,16 +146,6 @@ class ApiClient {
     return response.data;
   }
 
-  async checkDriveConnected(): Promise<{ connected: boolean }> {
-    const response = await this.client.get('/integrations/google-drive/status');
-    return response.data;
-  }
-
-  async getDriveThumbnail(driveFileId: string): Promise<{ thumbnailLink: string | null }> {
-    const response = await this.client.get(`/integrations/google-drive/files/${driveFileId}/thumbnail`);
-    return response.data;
-  }
-
   async listGoogleDriveFiles(folderId?: string): Promise<DriveFileList> {
     const response = await this.client.get('/integrations/google-drive/files', { params: { folder_id: folderId } });
     return response.data;

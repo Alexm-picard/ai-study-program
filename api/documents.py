@@ -85,7 +85,6 @@ class DocumentStatusResponse(BaseModel):
     created_at: datetime
     processed_at: Optional[datetime]
     error_message: Optional[str]
-    drive_file_id: Optional[str] = None
 
     class Config:
         from_attributes = True

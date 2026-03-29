@@ -100,6 +100,15 @@ class ApiClient {
     return response.data;
   }
 
+  async getDocumentPreview(documentId: string): Promise<{
+    status: string;
+    previewType: string | null;
+    preview: { type: string; content: unknown } | null;
+  }> {
+    const response = await this.client.get(`/documents/${documentId}/preview`);
+    return response.data;
+  }
+
   async getDocumentChunks(documentId: string): Promise<{
     documentId: string;
     documentTitle: string;

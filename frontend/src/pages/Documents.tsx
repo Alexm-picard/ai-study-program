@@ -80,6 +80,7 @@ function FileCard({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [docxHtml, setDocxHtml] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -92,6 +93,9 @@ function FileCard({
   const canNativePreview = !useDrivePreview &&
     doc.processingStatus === 'COMPLETED' &&
     (doc.fileType === 'IMAGE' || doc.fileType === 'PDF');
+  const canDocxPreview = !useDrivePreview &&
+    doc.processingStatus === 'COMPLETED' &&
+    doc.fileType === 'DOCX';
 
   // Close menu on outside click
   useEffect(() => {
@@ -124,6 +128,31 @@ function FileCard({
     if (cardRef.current) observer.observe(cardRef.current);
     return () => observer.disconnect();
   }, [doc.driveFileId, useDrivePreview]);
+
+  // Lazy-load DOCX HTML preview
+  useEffect(() => {
+    if (!canDocxPreview) return;
+    const observer = new IntersectionObserver(
+      async ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        setPreviewLoading(true);
+        try {
+          const data = await api.getDocumentPreview(doc.documentId);
+          if (data.status === 'completed' && data.previewType === 'html' && data.preview) {
+            setDocxHtml(data.preview.content as string);
+          }
+        } catch {
+          // best-effort; icon fallback remains
+        } finally {
+          setPreviewLoading(false);
+        }
+      },
+      { rootMargin: '150px' },
+    );
+    if (cardRef.current) observer.observe(cardRef.current);
+    return () => observer.disconnect();
+  }, [doc.documentId, canDocxPreview]);
 
   // Lazy-load native preview (signed URL / PDF render) when Drive not in use
   useEffect(() => {
@@ -159,9 +188,15 @@ function FileCard({
       className="group relative bg-surface-container-low rounded-2xl border border-outline-variant hover:border-outline hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col"
     >
       {/* Thumbnail */}
-      <div className={`${previewUrl ? 'bg-surface-container' : meta.bg} flex items-center justify-center h-32 flex-shrink-0 relative overflow-hidden`}>
+      <div className={`${previewUrl || docxHtml ? 'bg-surface' : meta.bg} flex items-center justify-center h-32 flex-shrink-0 relative overflow-hidden`}>
         {previewUrl ? (
           <img src={previewUrl} alt={doc.title} className="w-full h-full object-cover" />
+        ) : docxHtml ? (
+          <div
+            className="w-full h-full overflow-hidden px-2 pt-2 text-[6px] leading-[1.3] text-on-surface select-none pointer-events-none origin-top-left"
+            style={{ transform: 'scale(1)', maxHeight: '100%' }}
+            dangerouslySetInnerHTML={{ __html: docxHtml }}
+          />
         ) : previewLoading ? (
           <div className="w-full h-full skeleton" />
         ) : (
@@ -177,7 +212,7 @@ function FileCard({
         </span>
 
         {/* File type badge */}
-        <span className={`absolute bottom-2 left-2 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded backdrop-blur-sm ${previewUrl ? 'bg-surface/80 text-on-surface border border-outline-variant/40' : `${meta.bg} ${meta.text}`}`}>
+        <span className={`absolute bottom-2 left-2 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded backdrop-blur-sm ${previewUrl || docxHtml ? 'bg-surface/80 text-on-surface border border-outline-variant/40' : `${meta.bg} ${meta.text}`}`}>
           {meta.label}
         </span>
       </div>

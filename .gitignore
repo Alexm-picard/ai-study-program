@@ -21,6 +21,12 @@ wheels/
 .installed.cfg
 *.egg
 
+# Node
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
 # Virtual Environment
 venv/
 env/
@@ -70,3 +76,5 @@ poetry.lock
 # Claude Code local config
 .claude/
 .claude-octopus/
+frontend/.agents/
+frontend/skills-lock.json

@@ -574,7 +574,7 @@ async def import_file_from_drive(
             s3_uri=storage_uri,
             file_size=file_size,
             processing_status=ProcessingStatus.PENDING,
-            chunking_strategy=_choose_chunking_strategy(file_type),
+            chunking_strategy=_choose_chunking_strategy(file_type, str(current_user.clerk_user_id)),
             created_at=datetime.utcnow(),
             drive_file_id=request.drive_file_id,
         )

@@ -120,6 +120,7 @@ async def query_study_materials(
         rag_response = await rag_engine.query(
             question=sanitized_question,
             user_id=current_user.user_id,
+            db=db,
             tutoring_mode=request.tutoring_mode or TutoringMode.SOCRATIC_QUESTIONING,
             document_id=str(request.document_id) if request.document_id else None,
         )
@@ -202,7 +203,7 @@ async def stream_query(
     async def event_generator() -> AsyncIterator[str]:
         rag_engine = get_rag_engine()
 
-        # Retrieve context first (non-streaming Pinecone + cache path)
+        # Retrieve context first (non-streaming pgvector + cache path)
         try:
             query_embedding = rag_engine.embedding_generator.generate_single_embedding(sanitized)
         except Exception as exc:
@@ -210,13 +211,10 @@ async def stream_query(
             yield f"data: {json.dumps({'error': 'An error occurred generating the response'})}\n\n"
             return
 
-        pinecone_filter = {"user_id": {"$eq": str(current_user.user_id)}}
-        if document_id:
-            pinecone_filter["document_id"] = {"$eq": str(document_id)}
-
-        search_results = rag_engine._pinecone_search(
+        search_results = rag_engine._pgvector_search(
             query_embedding,
             str(current_user.user_id),
+            db,
             document_id=str(document_id) if document_id else None,
         )
         reranked = rag_engine._rerank_chunks_mmr(search_results)
@@ -660,6 +658,7 @@ async def send_chat_message(
         rag_response = await rag_engine.query(
             question=sanitized_content,
             user_id=current_user.user_id,
+            db=db,
             tutoring_mode=tutoring_mode,
             document_id=str(session.document_id) if session.document_id else None,
             conversation_history=conversation_history,
@@ -732,6 +731,115 @@ async def send_chat_message(
         follow_up_questions=assistant_msg.follow_up_questions,
         confidence=assistant_msg.confidence,
         created_at=assistant_msg.created_at,
+    )
+
+
+class WeakTopicResponse(BaseModel):
+    document_id: str
+    document_title: str
+    card_count: int
+    avg_easiness_factor: float
+    sample_questions: List[str]
+
+
+class GapReportResponse(BaseModel):
+    user_id: str
+    weak_topics: List[WeakTopicResponse]
+    total_cards_analyzed: int
+    struggling_card_count: int
+
+
+@router.get("/gaps", response_model=GapReportResponse)
+async def get_gap_report(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> GapReportResponse:
+    """Return a gap report identifying knowledge areas where the user is struggling.
+
+    Analyses SM-2 easiness factors across reviewed flashcards and groups weak
+    areas by source document so students know where to focus revision.
+    """
+    from services.gap_detection import detect_gaps
+
+    report = detect_gaps(user_id=current_user.user_id, db=db)
+    return GapReportResponse(
+        user_id=report.user_id,
+        weak_topics=[
+            WeakTopicResponse(
+                document_id=t.document_id,
+                document_title=t.document_title,
+                card_count=t.card_count,
+                avg_easiness_factor=t.avg_easiness_factor,
+                sample_questions=t.sample_questions,
+            )
+            for t in report.weak_topics
+        ],
+        total_cards_analyzed=report.total_cards_analyzed,
+        struggling_card_count=report.struggling_card_count,
+    )
+
+
+class ExperimentVariantStats(BaseModel):
+    variant: str
+    document_count: int
+    chunk_count: int
+    avg_token_count: float
+
+
+class ExperimentResultsResponse(BaseModel):
+    experiment: str
+    variants: List[ExperimentVariantStats]
+
+
+@router.get("/experiments/results", response_model=ExperimentResultsResponse)
+async def get_experiment_results(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ExperimentResultsResponse:
+    """Return per-strategy chunk metrics for the current user.
+
+    Aggregates document and chunk counts plus average token count per
+    chunking strategy so callers can compare experiment variants.
+    """
+    from sqlalchemy import func
+
+    from models.chunk import Chunk
+    from models.document import ChunkingStrategy, Document
+    from services.ab_testing import CHUNKING_EXPERIMENT
+
+    strategy_to_variant = {
+        ChunkingStrategy.FIXED_SIZE: "fixed_size",
+        ChunkingStrategy.SLIDING_WINDOW: "sliding_window",
+        ChunkingStrategy.SEMANTIC_PARAGRAPH: "semantic_paragraph",
+    }
+
+    variants_stats = []
+    for strategy, variant in strategy_to_variant.items():
+        row = (
+            db.query(
+                func.count(func.distinct(Document.document_id)).label("doc_count"),
+                func.count(Chunk.chunk_id).label("chunk_count"),
+                func.coalesce(func.avg(Chunk.token_count), 0.0).label("avg_tokens"),
+            )
+            .join(Chunk, Chunk.document_id == Document.document_id)
+            .filter(
+                Document.user_id == current_user.user_id,
+                Document.chunking_strategy == strategy,
+            )
+            .one()
+        )
+        variants_stats.append(
+            ExperimentVariantStats(
+                variant=variant,
+                document_count=row.doc_count or 0,
+                chunk_count=row.chunk_count or 0,
+                avg_token_count=round(float(row.avg_tokens or 0), 2),
+            )
+        )
+
+    return ExperimentResultsResponse(
+        experiment=CHUNKING_EXPERIMENT,
+        variants=variants_stats,
     )
 
 

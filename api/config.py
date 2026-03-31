@@ -78,6 +78,16 @@ class Settings(BaseSettings):
     github_token: str = ""
     github_repo: str = ""  # e.g. "username/repo-name"
 
+    # AWS (DynamoDB scheduler + SQS queue — free tier)
+    aws_region: str = "us-east-1"
+    aws_access_key_id: str = ""
+    aws_secret_access_key: str = ""
+    dynamodb_table_name: str = "flashcard_due_schedule"
+    dynamodb_region: str = "us-east-1"
+    sqs_queue_url: str = ""
+    # "sqs" | "qstash" | "background"
+    queue_backend: str = "background"
+
     # Google OAuth
     google_client_id: str = ""
     google_client_secret: str = ""

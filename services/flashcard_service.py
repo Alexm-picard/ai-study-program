@@ -261,6 +261,21 @@ class FlashcardService:
                 f"Submitted review for card {card_id}: "
                 f"quality={quality_rating}, new_interval={card.interval} days"
             )
+
+            # Schedule a TTL-based review reminder in DynamoDB (non-fatal)
+            try:
+                from services.dynamodb_scheduler import get_dynamodb_scheduler
+
+                scheduler = get_dynamodb_scheduler()
+                scheduler.schedule_card(
+                    user_id=str(card.user_id),
+                    card_id=str(card.card_id),
+                    due_at=card.next_review_time,
+                    question_preview=card.question[:100] if card.question else "",
+                )
+            except Exception as _ddb_exc:
+                logger.debug("DynamoDB scheduling skipped: %s", _ddb_exc)
+
             return card
         except Exception:
             db.rollback()

@@ -114,6 +114,54 @@ contact support.</p>
         logger.error("Failed to send document processed email to %s: %s", user_email, exc)
 
 
+def send_review_reminder_email(
+    user_email: str,
+    due_card_count: int,
+    card_question: str = "",
+) -> None:
+    """Send a spaced-repetition review reminder when cards become due.
+
+    Triggered by the DynamoDB TTL-based notifier when a scheduled card's
+    due timestamp fires.
+
+    Args:
+        user_email: Recipient email address.
+        due_card_count: Number of cards currently due for review.
+        card_question: Optional preview of one due card's question.
+    """
+    if not settings.resend_api_key:
+        logger.warning(
+            "RESEND_API_KEY is not configured; skipping review reminder email to %s",
+            user_email,
+        )
+        return
+
+    preview = (
+        f"<p>Here's one question waiting for you:</p>" f"<blockquote>{card_question}</blockquote>"
+        if card_question
+        else ""
+    )
+
+    try:
+        resend.Emails.send(
+            {
+                "from": settings.resend_from_email,
+                "to": user_email,
+                "subject": f"You have {due_card_count} flashcard(s) ready for review",
+                "html": f"""
+<h2>Time to review!</h2>
+<p>You have <strong>{due_card_count}</strong> flashcard(s) due for review today.
+Keeping up with spaced repetition is the most effective way to retain what you've learned.</p>
+{preview}
+<p><a href="https://studyforesight.app/flashcards">Start reviewing now →</a></p>
+""",
+            }
+        )
+        logger.info("Review reminder email sent to %s (%d cards due)", user_email, due_card_count)
+    except Exception as exc:
+        logger.error("Failed to send review reminder email to %s: %s", user_email, exc)
+
+
 def send_subscription_confirmation_email(user_email: str, subscription_tier: str) -> None:
     """Send a confirmation email when a user's subscription changes.
 

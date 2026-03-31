@@ -1,7 +1,7 @@
 """
 Unit tests for services/rag_engine.py — RAGQueryEngine.
 
-External dependencies (Pinecone, embedding generator, LLM service, semantic
+External dependencies (pgvector, embedding generator, LLM service, semantic
 cache) are all mocked so the pure Python logic (MMR reranking, prompt
 construction, confidence calculation, cache serialization) is exercised
 without hitting real services.
@@ -60,37 +60,44 @@ def engine():
     mock_llm.extract_follow_up_questions.return_value = ["Follow-up 1?"]
     mock_llm.generate_flashcards = AsyncMock(return_value=[{"question": "Q?", "answer": "A."}])
 
-    mock_pinecone = MagicMock()
-    mock_pinecone.query.return_value = {"matches": []}
-
     with (
         patch("services.rag_engine.get_embedding_generator", return_value=mock_embedding_gen),
         patch("services.rag_engine.get_semantic_cache_manager", return_value=mock_cache),
         patch("services.rag_engine.get_llm_service", return_value=mock_llm),
-        patch("services.rag_engine.get_pinecone_index", return_value=mock_pinecone),
     ):
         e = RAGQueryEngine()
         e.embedding_generator = mock_embedding_gen
         e.cache_manager = mock_cache
         e.llm_service = mock_llm
-        e.pinecone_index = mock_pinecone
 
     yield e
 
     rag_mod._rag_engine_instance = original
 
 
-def _make_pinecone_match(chunk_id, score, content="chunk content", doc_id="doc-1"):
+def _make_pgvector_result(chunk_id, similarity, content="chunk content", doc_id=None):
+    """Build a mock VectorSearchResult-like dict for testing."""
+    import uuid
+
+    result = MagicMock()
+    result.chunk_id = uuid.uuid4()
+    result.document_id = uuid.uuid4()
+    result.content = content
+    result.chunk_index = 0
+    result.similarity = similarity
+    result.chunk_metadata = {}
+    return result
+
+
+def _make_search_dict(chunk_id, similarity, content="chunk content", doc_id="doc-1"):
+    """Build a search result dict as returned by _pgvector_search."""
     return {
-        "id": chunk_id,
-        "score": score,
-        "metadata": {
-            "user_id": "user-1",
-            "document_id": doc_id,
-            "chunk_id": chunk_id,
-            "content": content,
-            "chunk_index": 0,
-        },
+        "chunk_id": chunk_id,
+        "document_id": doc_id,
+        "content": content,
+        "chunk_index": 0,
+        "similarity": similarity,
+        "metadata": {},
     }
 
 
@@ -101,14 +108,16 @@ def _make_pinecone_match(chunk_id, score, content="chunk content", doc_id="doc-1
 
 @pytest.mark.asyncio
 async def test_query_raises_when_question_is_empty(engine):
+    mock_db = MagicMock()
     with pytest.raises(ValueError, match="non-empty"):
-        await engine.query("", user_id="user-1")
+        await engine.query("", user_id="user-stub", db=mock_db)
 
 
 @pytest.mark.asyncio
 async def test_query_raises_when_question_exceeds_1000_chars(engine):
+    mock_db = MagicMock()
     with pytest.raises(ValueError, match="1000"):
-        await engine.query("x" * 1001, user_id="user-1")
+        await engine.query("x" * 1001, user_id="user-stub", db=mock_db)
 
 
 # ---------------------------------------------------------------------------
@@ -136,7 +145,8 @@ async def test_query_returns_cached_response_on_exact_match(engine):
     mock_hit = CacheHit(response=cached_data, similarity=1.0)
     engine.cache_manager.check_exact_match_cache.return_value = mock_hit
 
-    response = await engine.query("What is Python?", user_id="user-1")
+    mock_db = MagicMock()
+    response = await engine.query("What is Python?", user_id="user-1-stub", db=mock_db)
 
     assert response.answer == "Cached answer"
     assert response.cached is True
@@ -151,10 +161,6 @@ async def test_query_returns_cached_response_on_exact_match(engine):
 async def test_query_returns_semantic_cache_response(engine):
     """
     Semantic cache hit path: exact match misses, semantic match succeeds.
-
-    Because services.semantic_cache is stubbed in conftest (CacheHit = MagicMock),
-    we make the exact_match return a non-CacheHit sentinel and semantic check
-    returns a proper CacheHit so the engine follows the right branch.
     """
     from services.rag_engine import CacheHit
 
@@ -166,32 +172,32 @@ async def test_query_returns_semantic_cache_response(engine):
         "confidence": 0.85,
     }
 
-    # Make exact match return a CacheMiss (a plain object with is_hit=False
-    # that is NOT an instance of CacheHit/MagicMock)
     class _CacheMiss:
         is_hit = False
 
     engine.cache_manager.check_exact_match_cache.return_value = _CacheMiss()
-
-    # Semantic cache returns a real CacheHit
     engine.cache_manager.check_cache.return_value = CacheHit(response=cached_data, similarity=0.97)
 
-    response = await engine.query("What is Python?", user_id="user-1")
+    mock_db = MagicMock()
+    response = await engine.query("What is Python?", user_id="user-1-stub", db=mock_db)
 
     assert response.answer == "Semantic cached answer"
     assert response.cached is True
 
 
 # ---------------------------------------------------------------------------
-# query — no results from Pinecone
+# query — no results from pgvector
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
-async def test_query_returns_no_info_response_when_pinecone_empty(engine):
-    engine.pinecone_index.query.return_value = {"matches": []}
+async def test_query_returns_no_info_response_when_pgvector_empty(engine):
+    import uuid
 
-    response = await engine.query("What is Python?", user_id="user-1")
+    mock_db = MagicMock()
+    valid_user_id = str(uuid.uuid4())
+    with patch("services.rag_engine.vector_search", return_value=[]):
+        response = await engine.query("What is Python?", user_id=valid_user_id, db=mock_db)
 
     assert "don't have enough information" in response.answer
     assert response.confidence == 0.0
@@ -199,21 +205,23 @@ async def test_query_returns_no_info_response_when_pinecone_empty(engine):
 
 
 # ---------------------------------------------------------------------------
-# query — full pipeline with Pinecone results
+# query — full pipeline with pgvector results
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
-async def test_query_runs_full_pipeline_when_pinecone_has_results(engine):
-    engine.pinecone_index.query.return_value = {
-        "matches": [
-            _make_pinecone_match("chunk-1", 0.9, "Python is a language"),
-            _make_pinecone_match("chunk-2", 0.8, "FastAPI is a web framework"),
-        ]
-    }
-    engine.llm_service.generate_response = AsyncMock(return_value="Full answer")
+async def test_query_runs_full_pipeline_when_pgvector_has_results(engine):
+    import uuid
 
-    response = await engine.query("What is Python?", user_id="user-1")
+    result1 = _make_pgvector_result("chunk-1", 0.9, "Python is a language")
+    result2 = _make_pgvector_result("chunk-2", 0.8, "FastAPI is a web framework")
+
+    engine.llm_service.generate_response = AsyncMock(return_value="Full answer")
+    mock_db = MagicMock()
+    valid_user_id = str(uuid.uuid4())
+
+    with patch("services.rag_engine.vector_search", return_value=[result1, result2]):
+        response = await engine.query("What is Python?", user_id=valid_user_id, db=mock_db)
 
     assert response.answer == "Full answer"
     assert len(response.source_chunks) >= 1
@@ -222,20 +230,31 @@ async def test_query_runs_full_pipeline_when_pinecone_has_results(engine):
 
 @pytest.mark.asyncio
 async def test_query_caches_response_after_llm_call(engine):
-    engine.pinecone_index.query.return_value = {"matches": [_make_pinecone_match("chunk-1", 0.9)]}
-    engine.llm_service.generate_response = AsyncMock(return_value="Answer")
+    import uuid
 
-    await engine.query("What is Python?", user_id="user-1")
+    result1 = _make_pgvector_result("chunk-1", 0.9)
+    engine.llm_service.generate_response = AsyncMock(return_value="Answer")
+    mock_db = MagicMock()
+    valid_user_id = str(uuid.uuid4())
+
+    with patch("services.rag_engine.vector_search", return_value=[result1]):
+        await engine.query("What is Python?", user_id=valid_user_id, db=mock_db)
 
     assert engine.cache_manager.store_cache.called
 
 
 @pytest.mark.asyncio
 async def test_query_skips_cache_when_conversation_history_provided(engine):
-    engine.pinecone_index.query.return_value = {"matches": []}
-    history = [{"role": "user", "content": "prev"}, {"role": "assistant", "content": "ans"}]
+    import uuid
 
-    await engine.query("Follow-up?", user_id="user-1", conversation_history=history)
+    mock_db = MagicMock()
+    history = [{"role": "user", "content": "prev"}, {"role": "assistant", "content": "ans"}]
+    valid_user_id = str(uuid.uuid4())
+
+    with patch("services.rag_engine.vector_search", return_value=[]):
+        await engine.query(
+            "Follow-up?", user_id=valid_user_id, db=mock_db, conversation_history=history
+        )
 
     # Cache should NOT have been checked
     engine.cache_manager.check_exact_match_cache.assert_not_called()
@@ -243,41 +262,46 @@ async def test_query_skips_cache_when_conversation_history_provided(engine):
 
 
 # ---------------------------------------------------------------------------
-# _pinecone_search
+# _pgvector_search
 # ---------------------------------------------------------------------------
 
 
-def test_pinecone_search_filters_by_user_id(engine):
-    engine.pinecone_index.query.return_value = {"matches": []}
-    engine._pinecone_search([0.1] * 1024, "user-42")
-    call_kwargs = engine.pinecone_index.query.call_args[1]
-    assert call_kwargs["filter"]["user_id"]["$eq"] == "user-42"
+def test_pgvector_search_calls_vector_search_with_user_id(engine):
+    import uuid
+
+    user_uuid = uuid.uuid4()
+    mock_db = MagicMock()
+    with patch("services.rag_engine.vector_search", return_value=[]) as mock_vs:
+        engine._pgvector_search([0.1] * 1024, str(user_uuid), mock_db)
+    mock_vs.assert_called_once()
+    call_kwargs = mock_vs.call_args[1]
+    assert call_kwargs["user_id"] == user_uuid
 
 
-def test_pinecone_search_adds_document_filter_when_provided(engine):
-    engine.pinecone_index.query.return_value = {"matches": []}
-    engine._pinecone_search([0.1] * 1024, "user-42", document_id="doc-123")
-    call_kwargs = engine.pinecone_index.query.call_args[1]
-    assert "document_id" in call_kwargs["filter"]
-    assert call_kwargs["filter"]["document_id"]["$eq"] == "doc-123"
+def test_pgvector_search_adds_document_id_filter_when_provided(engine):
+    import uuid
+
+    user_uuid = uuid.uuid4()
+    doc_uuid = uuid.uuid4()
+    mock_db = MagicMock()
+    with patch("services.rag_engine.vector_search", return_value=[]) as mock_vs:
+        engine._pgvector_search([0.1] * 1024, str(user_uuid), mock_db, document_id=str(doc_uuid))
+    call_kwargs = mock_vs.call_args[1]
+    assert call_kwargs["document_id"] == doc_uuid
 
 
-def test_pinecone_search_excludes_low_score_matches(engine):
-    engine.similarity_threshold = 0.8
-    engine.pinecone_index.query.return_value = {
-        "matches": [
-            _make_pinecone_match("high", 0.9),
-            _make_pinecone_match("low", 0.5),
-        ]
-    }
-    results = engine._pinecone_search([0.1] * 1024, "user-1")
-    assert len(results) == 1
-    assert results[0]["chunk_id"] == "high"
+def test_pgvector_search_returns_empty_on_invalid_user_id(engine):
+    mock_db = MagicMock()
+    results = engine._pgvector_search([0.1] * 1024, "not-a-uuid", mock_db)
+    assert results == []
 
 
-def test_pinecone_search_returns_empty_when_no_matches(engine):
-    engine.pinecone_index.query.return_value = {"matches": []}
-    results = engine._pinecone_search([0.1] * 1024, "user-1")
+def test_pgvector_search_returns_empty_when_no_matches(engine):
+    import uuid
+
+    mock_db = MagicMock()
+    with patch("services.rag_engine.vector_search", return_value=[]):
+        results = engine._pgvector_search([0.1] * 1024, str(uuid.uuid4()), mock_db)
     assert results == []
 
 
@@ -422,9 +446,8 @@ def test_construct_prompt_handles_empty_chunks(engine):
 
 
 def test_construct_prompt_else_branch_for_unknown_mode(engine):
-    """The else branch (lines 414-418) is reached when mode is not a recognised enum member."""
+    """The else branch is reached when mode is not a recognised enum member."""
 
-    # Bypass Enum validation by passing a plain string object that compares unequal to all members
     class _FakeMode(str):
         pass
 

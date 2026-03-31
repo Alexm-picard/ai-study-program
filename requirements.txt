@@ -26,10 +26,8 @@ supabase>=2.3.4
 clerk-backend-api>=2.0.0
 svix>=1.21.0
 
-# Pinecone Vector DB
-# FIX: pinecone-client was renamed to pinecone; the old package name raises
-# an Exception on import telling users to switch.
-pinecone>=3.0.3
+# pgvector — native Postgres vector similarity search (replaces Pinecone)
+pgvector>=0.3.0
 
 # Upstash QStash (Queue)
 qstash>=2.0.0
@@ -67,6 +65,13 @@ python-magic>=0.4.27
 
 # Security - Input sanitization
 bleach>=6.1.0
+
+# LangChain — RAG orchestration and provider abstraction
+langchain>=0.3.0
+langchain-core>=0.3.0
+
+# AWS SDK — DynamoDB scheduler + SQS queue (free tier)
+boto3>=1.34.0
 
 # Testing utilities
 fakeredis>=2.0.0

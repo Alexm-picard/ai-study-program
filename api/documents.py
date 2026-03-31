@@ -33,9 +33,53 @@ from models.user import User, SubscriptionTier
 from services.analytics import track_document_uploaded
 from services.audit_log import get_audit_logger, AuditEventType
 from services.storage_client import get_storage_client, StorageUploadError
-from services.qstash_client import get_qstash_client
 from services.semantic_cache import get_semantic_cache_manager
 from workers.document_processor import process_document_message
+
+
+def _publish_to_queue_backend(message: dict, document_id: str) -> None:
+    """Publish a document processing message to the configured secondary queue.
+
+    Dispatches based on ``settings.queue_backend``:
+    - ``sqs``        → AWS SQS (production; free tier)
+    - ``qstash``     → Upstash QStash (legacy production path)
+    - ``background`` → no-op (BackgroundTasks above is sufficient for dev)
+
+    All failures are swallowed — BackgroundTasks is the primary path.
+    """
+    backend = getattr(settings, "queue_backend", "background")
+
+    if backend == "sqs":
+        try:
+            from services.sqs_client import get_sqs_client
+
+            client = get_sqs_client()
+            message_id = client.publish_document_processing(message)
+            if message_id:
+                logger.info(
+                    "Document enqueued via SQS: message_id=%s document_id=%s",
+                    message_id,
+                    document_id,
+                )
+        except Exception as exc:
+            logger.warning("SQS publish skipped (non-fatal): %s", exc)
+
+    elif backend == "qstash":
+        try:
+            from services.qstash_client import get_qstash_client
+
+            destination_url = f"{settings.supabase_url}/functions/v1/process-document"
+            qstash_client = get_qstash_client()
+            message_id = qstash_client.publish_document_processing(message, destination_url)
+            logger.info(
+                "Document enqueued via QStash: message_id=%s document_id=%s",
+                message_id,
+                document_id,
+            )
+        except Exception as exc:
+            logger.warning("QStash publish skipped (non-fatal): %s", exc)
+
+    # backend == "background" → no-op; BackgroundTasks handles it
 
 
 def _process_document_background(message: dict) -> None:
@@ -124,20 +168,33 @@ ALLOWED_CONTENT_TYPES = {
 }
 
 
-def _choose_chunking_strategy(file_type: FileType) -> ChunkingStrategy:
-    """
-    Select the optimal chunking strategy for the given file type.
+def _choose_chunking_strategy(
+    file_type: FileType, user_id: Optional[str] = None
+) -> ChunkingStrategy:
+    """Select chunking strategy for the given file type.
 
-    - TEXT / DOCX: use SEMANTIC_PARAGRAPH — these formats have clean paragraph
-      boundaries that produce semantically coherent chunks, which improves
-      retrieval quality significantly over raw token-counting.
-    - PDF / everything else: fall back to FIXED_SIZE — PDFs extracted with
-      pypdf often lack reliable newline structure (especially lecture slides),
-      so paragraph-splitting produces erratic chunk sizes.
+    PDF/IMAGE/AUDIO always use FIXED_SIZE (paragraph boundaries are unreliable).
+    TEXT/DOCX participate in the A/B chunking experiment when a user_id is
+    supplied; otherwise fall back to SEMANTIC_PARAGRAPH.
     """
-    if file_type in (FileType.TEXT, FileType.DOCX):
+    if file_type not in (FileType.TEXT, FileType.DOCX):
+        return ChunkingStrategy.FIXED_SIZE
+
+    if user_id is None:
         return ChunkingStrategy.SEMANTIC_PARAGRAPH
-    return ChunkingStrategy.FIXED_SIZE
+
+    from services.ab_testing import get_experiment_manager, CHUNKING_EXPERIMENT
+
+    manager = get_experiment_manager()
+    variant = manager.assign_variant(user_id, CHUNKING_EXPERIMENT)
+    manager.track_assignment(user_id, CHUNKING_EXPERIMENT, variant)
+
+    strategy_map = {
+        "fixed_size": ChunkingStrategy.FIXED_SIZE,
+        "sliding_window": ChunkingStrategy.SLIDING_WINDOW,
+        "semantic_paragraph": ChunkingStrategy.SEMANTIC_PARAGRAPH,
+    }
+    return strategy_map.get(variant, ChunkingStrategy.SEMANTIC_PARAGRAPH)
 
 
 def get_file_size_limit(tier: SubscriptionTier) -> int:
@@ -294,7 +351,7 @@ async def upload_document(
         file_size=file_size,
         file_hash=file_hash,
         processing_status=ProcessingStatus.PENDING,
-        chunking_strategy=_choose_chunking_strategy(file_type),
+        chunking_strategy=_choose_chunking_strategy(file_type, str(current_user.clerk_user_id)),
         created_at=datetime.utcnow(),
     )
 
@@ -337,18 +394,11 @@ async def upload_document(
         document.document_id,
     )
 
-    # Also attempt QStash for distributed/production environments (non-fatal if it fails)
-    destination_url = f"{settings.supabase_url}/functions/v1/process-document"
+    # Secondary queue backend (non-fatal; BackgroundTasks above is the primary path)
     try:
-        qstash_client = get_qstash_client()
-        message_id = qstash_client.publish_document_processing(message_body, destination_url)
-        logger.info(
-            "Document also enqueued via QStash: message_id=%s document_id=%s",
-            message_id,
-            document.document_id,
-        )
+        _publish_to_queue_backend(message_body, str(document.document_id))
     except Exception as exc:
-        logger.warning("QStash publish skipped (non-fatal): %s", exc)
+        logger.warning("Secondary queue publish failed (non-fatal): %s", exc)
 
     # Estimate processing time based on file size
     # Rough estimate: 30-120 seconds depending on file size

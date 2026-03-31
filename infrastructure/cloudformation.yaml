@@ -1,0 +1,250 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  StudyForesight — AWS Free Tier infrastructure.
+  DynamoDB TTL-based spaced repetition scheduler + SQS document processing queue.
+  All resources are scoped to perpetual or 12-month free tier limits.
+
+# ---------------------------------------------------------------------------
+# Parameters
+# ---------------------------------------------------------------------------
+Parameters:
+  Environment:
+    Type: String
+    Default: production
+    AllowedValues: [production, staging, development]
+    Description: Deployment environment
+
+  DatabaseUrl:
+    Type: String
+    NoEcho: true
+    Description: Supabase Postgres connection string (stored in Lambda env)
+
+  ResendApiKey:
+    Type: String
+    NoEcho: true
+    Description: Resend API key for transactional email
+
+  ResendFromEmail:
+    Type: String
+    Default: noreply@studyforesight.app
+    Description: Sender address for review reminder emails
+
+# ---------------------------------------------------------------------------
+# Resources
+# ---------------------------------------------------------------------------
+Resources:
+
+  # -------------------------------------------------------------------------
+  # DynamoDB — flashcard_due_schedule
+  # Free tier: 25 GB storage, 25 RCU, 25 WCU (perpetual, never expires)
+  # -------------------------------------------------------------------------
+  FlashcardDueScheduleTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: flashcard_due_schedule
+      BillingMode: PROVISIONED
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5   # well within free tier
+        WriteCapacityUnits: 5
+      AttributeDefinitions:
+        - AttributeName: user_id
+          AttributeType: S
+        - AttributeName: card_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: user_id
+          KeyType: HASH
+        - AttributeName: card_id
+          KeyType: RANGE
+      # TTL — DynamoDB auto-deletes items when due_at (Unix epoch) is past
+      TimeToLiveSpecification:
+        AttributeName: due_at
+        Enabled: true
+      # DynamoDB Streams — captures TTL deletions (REMOVE events) so the
+      # Lambda notifier can send review reminder emails
+      StreamSpecification:
+        StreamViewType: OLD_IMAGE  # only need the deleted item's data
+      Tags:
+        - Key: Project
+          Value: StudyForesight
+        - Key: Environment
+          Value: !Ref Environment
+
+  # -------------------------------------------------------------------------
+  # SQS — document processing queue
+  # Free tier: 1 million requests/month (perpetual, never expires)
+  # -------------------------------------------------------------------------
+  DocumentProcessingQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: studyforesight-document-processing
+      VisibilityTimeout: 300   # 5 min — matches Lambda max timeout
+      MessageRetentionPeriod: 86400  # 1 day
+      ReceiveMessageWaitTimeSeconds: 20  # long-polling to reduce API calls
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt DocumentProcessingDLQ.Arn
+        maxReceiveCount: 3   # retry 3× before DLQ
+      Tags:
+        - Key: Project
+          Value: StudyForesight
+        - Key: Environment
+          Value: !Ref Environment
+
+  DocumentProcessingDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: studyforesight-document-processing-dlq
+      MessageRetentionPeriod: 1209600  # 14 days — give time to inspect failures
+      Tags:
+        - Key: Project
+          Value: StudyForesight
+        - Key: Environment
+          Value: !Ref Environment
+
+  # -------------------------------------------------------------------------
+  # IAM Role — Lambda execution role
+  # -------------------------------------------------------------------------
+  LambdaExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: StudyForesightLambdaRole
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: DynamoDBStreamAccess
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetRecords
+                  - dynamodb:GetShardIterator
+                  - dynamodb:DescribeStream
+                  - dynamodb:ListStreams
+                Resource: !GetAtt FlashcardDueScheduleTable.StreamArn
+        - PolicyName: SQSConsumerAccess
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:GetQueueAttributes
+                  - sqs:ChangeMessageVisibility
+                Resource: !GetAtt DocumentProcessingQueue.Arn
+
+  # -------------------------------------------------------------------------
+  # Lambda — due-card notifier (triggered by DynamoDB Streams TTL)
+  # Free tier: 1 million invocations/month + 400,000 GB-seconds (perpetual)
+  # -------------------------------------------------------------------------
+  DueCardNotifierFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: studyforesight-due-card-notifier
+      Runtime: python3.11
+      Handler: workers.due_card_notifier.handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          DATABASE_URL: !Ref DatabaseUrl
+          RESEND_API_KEY: !Ref ResendApiKey
+          RESEND_FROM_EMAIL: !Ref ResendFromEmail
+      Code:
+        # Placeholder — replace with S3 bucket/key or container image URI
+        ZipFile: |
+          def handler(event, context):
+              return {"statusCode": 200}
+      Tags:
+        - Key: Project
+          Value: StudyForesight
+        - Key: Environment
+          Value: !Ref Environment
+
+  DueCardNotifierEventSourceMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt FlashcardDueScheduleTable.StreamArn
+      FunctionName: !GetAtt DueCardNotifierFunction.Arn
+      StartingPosition: LATEST
+      BatchSize: 10
+      FilterCriteria:
+        Filters:
+          - Pattern: '{"eventName": ["REMOVE"]}'
+
+  # -------------------------------------------------------------------------
+  # Lambda — document processor (triggered by SQS)
+  # -------------------------------------------------------------------------
+  DocumentProcessorFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: studyforesight-document-processor
+      Runtime: python3.11
+      Handler: workers.lambda_handler.handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 300   # 5 min — matches SQS visibility timeout
+      MemorySize: 512
+      Environment:
+        Variables:
+          DATABASE_URL: !Ref DatabaseUrl
+      Code:
+        ZipFile: |
+          def handler(event, context):
+              return {"statusCode": 200}
+      Tags:
+        - Key: Project
+          Value: StudyForesight
+        - Key: Environment
+          Value: !Ref Environment
+
+  DocumentProcessorEventSourceMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt DocumentProcessingQueue.Arn
+      FunctionName: !GetAtt DocumentProcessorFunction.Arn
+      BatchSize: 1   # process one document at a time to avoid Lambda timeouts
+      FunctionResponseTypes:
+        - ReportBatchItemFailures  # partial batch failure support
+
+# ---------------------------------------------------------------------------
+# Outputs
+# ---------------------------------------------------------------------------
+Outputs:
+  DynamoDBTableName:
+    Description: DynamoDB flashcard due-schedule table name
+    Value: !Ref FlashcardDueScheduleTable
+    Export:
+      Name: !Sub "${AWS::StackName}-DynamoDBTableName"
+
+  DynamoDBStreamArn:
+    Description: DynamoDB Stream ARN for the due-schedule table
+    Value: !GetAtt FlashcardDueScheduleTable.StreamArn
+    Export:
+      Name: !Sub "${AWS::StackName}-DynamoDBStreamArn"
+
+  SQSQueueUrl:
+    Description: SQS document processing queue URL
+    Value: !Ref DocumentProcessingQueue
+    Export:
+      Name: !Sub "${AWS::StackName}-SQSQueueUrl"
+
+  SQSQueueArn:
+    Description: SQS document processing queue ARN
+    Value: !GetAtt DocumentProcessingQueue.Arn
+    Export:
+      Name: !Sub "${AWS::StackName}-SQSQueueArn"
+
+  DLQUrl:
+    Description: Dead-letter queue URL for failed document processing jobs
+    Value: !Ref DocumentProcessingDLQ
+    Export:
+      Name: !Sub "${AWS::StackName}-DLQUrl"

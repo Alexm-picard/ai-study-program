@@ -19,7 +19,6 @@ from workers.chunking import TextChunker
 from workers.embeddings import EmbeddingGenerator, EmbeddingGenerationError
 from services.monitoring import get_metrics_collector
 from services.email_service import send_document_processed_email
-from services.pinecone_client import get_pinecone_index
 import logging
 
 logger = logging.getLogger(__name__)
@@ -256,66 +255,34 @@ class DocumentProcessor:
 
     def _store_chunks(self, embedded_chunks: list, document_id: UUID, user_id: UUID) -> None:
         """
-        Store chunks in Postgres and upsert their vectors into Pinecone.
+        Store chunks and their embeddings in Postgres (pgvector).
 
-        The Chunk model has no embedding column — vectors live in Pinecone.
-        We pre-generate each chunk_id so the same UUID can be used for both.
+        Each chunk's embedding is stored directly on the Chunk row, enabling
+        pgvector similarity search without a separate vector database.
 
         Args:
             embedded_chunks: List of EmbeddedChunk objects
             document_id: UUID of the document
             user_id: UUID of the user
         """
-        chunk_ids = []
-        vectors = []
-
         for embedded_chunk in embedded_chunks:
-            chunk_id = uuid4()
-            chunk_ids.append(chunk_id)
-
             chunk = Chunk(
-                chunk_id=chunk_id,
+                chunk_id=uuid4(),
                 document_id=document_id,
                 user_id=user_id,
                 content=embedded_chunk.content,
+                embedding=embedded_chunk.embedding,
                 chunk_index=embedded_chunk.chunk_index,
                 token_count=embedded_chunk.token_count,
                 chunk_metadata=embedded_chunk.metadata,
             )
             self.db.add(chunk)
 
-            # Pinecone enforces a 40 KB metadata limit per vector.  The full
-            # chunk text is stored authoritatively in Postgres (Chunk.content).
-            # We keep a truncated snippet here for quick context display, but
-            # any display code that needs the full text should join to Postgres.
-            content_snippet = embedded_chunk.content[:1000]
-
-            vectors.append(
-                {
-                    "id": str(chunk_id),
-                    "values": embedded_chunk.embedding,
-                    "metadata": {
-                        "user_id": str(user_id),
-                        "document_id": str(document_id),
-                        "chunk_id": str(chunk_id),
-                        "content": content_snippet,
-                        "chunk_index": embedded_chunk.chunk_index,
-                    },
-                }
-            )
-
-        # Persist chunks to Postgres
         self.db.commit()
 
-        # Upsert vectors to Pinecone (batched)
-        index = get_pinecone_index()
-        batch_size = 100
-        for i in range(0, len(vectors), batch_size):
-            index.upsert(vectors=vectors[i : i + batch_size])
-
         logger.info(
-            "Stored %d chunks in DB and upserted to Pinecone (document_id=%s)",
-            len(vectors),
+            "Stored %d chunks with embeddings in Postgres (document_id=%s)",
+            len(embedded_chunks),
             document_id,
         )
 

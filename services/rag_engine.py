@@ -11,16 +11,20 @@ Changes from previous version:
 - `construct_prompt` returns a (system_prompt, user_prompt) tuple so the LLM
   receives them as separate roles.
 - Optional `document_id` filter for per-document Q&A.
+- Vector search migrated from Pinecone to pgvector (Supabase Postgres).
 """
 
 from typing import List, Dict, Any, Optional
 from dataclasses import dataclass
 from enum import Enum
+from uuid import UUID
+
+from sqlalchemy.orm import Session
 
 from workers.embeddings import get_embedding_generator
 from services.semantic_cache import get_semantic_cache_manager, CacheHit
-from services.pinecone_client import get_pinecone_index
 from services.llm_service import get_llm_service
+from services.vector_search import vector_search
 
 
 class TutoringMode(str, Enum):
@@ -59,7 +63,7 @@ class RAGResponse:
 class RAGQueryEngine:
     """
     Async RAG query engine with semantic caching, MMR reranking, and multiple
-    tutoring modes.  Uses Pinecone for vector storage and retrieval.
+    tutoring modes.  Uses pgvector (Supabase Postgres) for vector storage and retrieval.
     """
 
     def __init__(
@@ -72,7 +76,6 @@ class RAGQueryEngine:
         self.embedding_generator = get_embedding_generator()
         self.cache_manager = get_semantic_cache_manager(ttl=cache_ttl)
         self.llm_service = get_llm_service()
-        self.pinecone_index = get_pinecone_index()
         self.similarity_threshold = similarity_threshold
         self.top_k = top_k
         self.rerank_top_k = rerank_top_k
@@ -81,6 +84,7 @@ class RAGQueryEngine:
         self,
         question: str,
         user_id: str,
+        db: Session,
         tutoring_mode: TutoringMode = TutoringMode.SOCRATIC_QUESTIONING,
         cache_threshold: float = 0.95,
         document_id: Optional[str] = None,
@@ -91,7 +95,8 @@ class RAGQueryEngine:
 
         Args:
             question: User's question (max 1000 chars).
-            user_id: User ID — used as Pinecone metadata filter for data isolation.
+            user_id: User ID — used as pgvector filter for data isolation.
+            db: Database session for pgvector search.
             tutoring_mode: Controls response style.
             cache_threshold: Cosine similarity threshold for semantic cache hit.
             document_id: Optional — restrict retrieval to a single document.
@@ -133,9 +138,9 @@ class RAGQueryEngine:
             if isinstance(sem, CacheHit):
                 return self._build_response_from_cache(sem.response)
 
-        # Step 4: Pinecone vector search
-        search_results = self._pinecone_search(
-            query_embedding, user_id_str, document_id=document_id
+        # Step 4: pgvector similarity search
+        search_results = self._pgvector_search(
+            query_embedding, user_id_str, db, document_id=document_id
         )
 
         # Step 5: No relevant chunks
@@ -174,8 +179,25 @@ class RAGQueryEngine:
             for c in reranked
         ]
 
-        # Step 9 & 10: Build prompt and generate response (async)
-        system_prompt, user_prompt = self.construct_prompt(question, source_chunks, tutoring_mode)
+        # Step 9: Compute adaptive difficulty hint (non-fatal)
+        diff_hint = ""
+        try:
+            from services.adaptive_difficulty import (
+                compute_difficulty_level,
+                difficulty_hint as _hint,
+            )
+            from uuid import UUID as _UUID
+
+            uid_obj = _UUID(user_id_str) if isinstance(user_id_str, str) else user_id_str
+            level = compute_difficulty_level(uid_obj, db)
+            diff_hint = _hint(level)
+        except Exception:
+            pass
+
+        # Step 10: Build prompt and generate response (async)
+        system_prompt, user_prompt = self.construct_prompt(
+            question, source_chunks, tutoring_mode, difficulty_hint=diff_hint
+        )
         llm_answer = await self.llm_service.generate_response(
             user_prompt,
             system_prompt=system_prompt,
@@ -208,46 +230,45 @@ class RAGQueryEngine:
     # Private helpers
     # ------------------------------------------------------------------
 
-    def _pinecone_search(
+    def _pgvector_search(
         self,
         query_embedding: List[float],
         user_id: str,
+        db: Session,
         document_id: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
         """
-        Query Pinecone with user_id metadata filter (and optional document_id).
+        Query pgvector with user_id filter (and optional document_id).
 
         The document_id filter enables per-document Q&A so users can ask
         questions scoped to a single document rather than their entire library.
         """
-        pinecone_filter: Dict[str, Any] = {"user_id": {"$eq": user_id}}
-        if document_id:
-            pinecone_filter["document_id"] = {"$eq": str(document_id)}
+        try:
+            uid = UUID(user_id) if isinstance(user_id, str) else user_id
+            doc_id = UUID(document_id) if document_id else None
+        except (ValueError, AttributeError):
+            return []
 
-        response = self.pinecone_index.query(
-            vector=query_embedding,
+        results = vector_search(
+            query_embedding=query_embedding,
+            user_id=uid,
+            db=db,
             top_k=self.top_k,
-            filter=pinecone_filter,
-            include_metadata=True,
+            similarity_threshold=self.similarity_threshold,
+            document_id=doc_id,
         )
 
-        results = []
-        for match in response.get("matches", []):
-            score = float(match.get("score", 0.0))
-            if score < self.similarity_threshold:
-                continue
-            meta = match.get("metadata", {})
-            results.append(
-                {
-                    "chunk_id": match["id"],
-                    "document_id": meta.get("document_id", ""),
-                    "content": meta.get("content", ""),
-                    "chunk_index": int(meta.get("chunk_index", 0)),
-                    "similarity": score,
-                    "metadata": meta,
-                }
-            )
-        return results
+        return [
+            {
+                "chunk_id": str(r.chunk_id),
+                "document_id": str(r.document_id),
+                "content": r.content,
+                "chunk_index": r.chunk_index,
+                "similarity": r.similarity,
+                "metadata": r.chunk_metadata or {},
+            }
+            for r in results
+        ]
 
     def _rerank_chunks_mmr(
         self,
@@ -257,16 +278,13 @@ class RAGQueryEngine:
         """
         Maximal Marginal Relevance (MMR) reranking.
 
-        Balances relevance (Pinecone cosine score) against diversity
+        Balances relevance (cosine similarity score) against diversity
         (dissimilarity to already-selected chunks, measured by Jaccard token
         overlap on chunk content).  This prevents returning 5 chunks that all
         say the same thing and improves LLM answer quality.
 
         λ=0.7 weights towards relevance.  Tune λ towards 0.5 for more diverse
         but potentially less focused results.
-
-        No external dependencies — only the content snippets stored in Pinecone
-        metadata are needed.
         """
         if not chunks:
             return []
@@ -284,7 +302,7 @@ class RAGQueryEngine:
 
         while remaining and len(selected) < self.rerank_top_k:
             if not selected:
-                # First pick: highest Pinecone relevance score
+                # First pick: highest relevance score
                 best = max(remaining, key=lambda i: chunks[i]["similarity"])
             else:
                 best_score = float("-inf")
@@ -354,6 +372,7 @@ class RAGQueryEngine:
         question: str,
         chunks: List[ChunkReference],
         mode: TutoringMode,
+        difficulty_hint: str = "",
     ) -> tuple[str, str]:
         """
         Return (system_prompt, user_prompt) for the given tutoring mode.
@@ -361,26 +380,41 @@ class RAGQueryEngine:
         Separating system instructions from user content prevents prompt
         injection from user-controlled text bleeding into the system role
         and lets LLaMA 3.1's instruction-following work correctly.
+
+        Args:
+            question: Student's question.
+            chunks: Retrieved source chunks for context.
+            mode: Tutoring mode controls response style.
+            difficulty_hint: Optional one-sentence complexity instruction
+                             produced by ``adaptive_difficulty.difficulty_hint()``.
         """
         context = "".join(f"Source {i + 1}:\n{chunk.content}\n\n" for i, chunk in enumerate(chunks))
+        diff_suffix = f"\n{difficulty_hint}" if difficulty_hint else ""
 
         if mode == TutoringMode.SOCRATIC_QUESTIONING:
             system_prompt = (
                 "You are a Socratic tutor. Guide the student to discover the answer "
                 "through thoughtful questions — do not state the answer directly. "
                 "Use only the provided context. Do not introduce external information."
+                + diff_suffix
             )
             user_prompt = (
                 f"Context from student's notes:\n{context}\n"
                 f"Student's question: {question}\n\n"
-                "Respond with 2-3 guiding questions that help the student reason to the answer."
+                "Respond with:\n"
+                "**Leading Questions:**\n"
+                "1. <question that nudges the student toward the answer>\n"
+                "2. <follow-up question to deepen reasoning>\n\n"
+                "**Hints (if needed):**\n"
+                "- <subtle hint drawn from the context>\n\n"
+                "Do not reveal the answer directly."
             )
 
         elif mode == TutoringMode.DIRECT_EXPLANATION:
             system_prompt = (
                 "You are a helpful tutor. Provide clear, accurate explanations based strictly "
                 "on the student's notes. If the context is insufficient, say so — "
-                "never fabricate facts."
+                "never fabricate facts." + diff_suffix
             )
             user_prompt = (
                 f"Context from student's notes:\n{context}\n"
@@ -390,13 +424,18 @@ class RAGQueryEngine:
 
         elif mode == TutoringMode.ACTIVE_RECALL:
             system_prompt = (
-                "You are a tutor focused on active recall. First prompt the student to "
-                "retrieve information from memory, then give hints drawn from the context."
+                "You are a tutor focused on active recall. Challenge the student to retrieve "
+                "information from memory before providing any explanation. Start with a recall "
+                "prompt, then offer targeted hints drawn strictly from the context." + diff_suffix
             )
             user_prompt = (
                 f"Context from student's notes:\n{context}\n"
                 f"Student's question: {question}\n\n"
-                "Ask the student what they remember, then provide hints from the context."
+                "Structure your response as:\n"
+                "**Recall Challenge:** <Ask the student to state what they remember about the topic>\n\n"
+                "**Hint 1:** <First hint from context — partial information only>\n"
+                "**Hint 2:** <Second hint if needed>\n\n"
+                "**Explanation:** <Full answer once the student has had a chance to recall>"
             )
 
         elif mode == TutoringMode.FLASHCARD_GENERATION:
@@ -413,7 +452,7 @@ class RAGQueryEngine:
         else:
             system_prompt = (
                 "You are a helpful tutor. Provide clear, accurate explanations "
-                "based on the provided context."
+                "based on the provided context." + diff_suffix
             )
             user_prompt = (
                 f"Context:\n{context}\n" f"Question: {question}\n\n" "Provide a clear explanation."

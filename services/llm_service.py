@@ -188,6 +188,45 @@ class LLMService:
             }
         ]
 
+    async def generate_quiz_questions(
+        self,
+        context: str,
+        count: int = 3,
+    ) -> List[Dict]:
+        """Generate quiz questions from a context passage for Active Recall mode.
+
+        Produces a mix of multiple-choice and short-answer questions.  Returns
+        a list of dicts with keys ``question``, ``type``, ``options`` (list,
+        multiple-choice only), and ``answer``.  Falls back to an empty list on
+        any parse failure so callers are not interrupted.
+
+        Args:
+            context: Source text to generate questions from (capped at 2000 chars).
+            count: Number of questions to generate (default 3).
+
+        Returns:
+            List of question dicts, possibly empty on LLM/parse failure.
+        """
+        system_prompt = (
+            "You are a quiz generator. Given a context passage, produce quiz questions "
+            "to test the student's recall. Format each question as:\n\n"
+            "TYPE: multiple_choice OR short_answer\n"
+            "Q: <question text>\n"
+            "OPTIONS: <A> ... | <B> ... | <C> ... | <D> ...  (for multiple_choice only)\n"
+            "ANSWER: <correct answer>\n---"
+        )
+        user_prompt = (
+            f"Generate {count} quiz questions from the following context. "
+            f"Use a mix of multiple-choice and short-answer formats.\n\n"
+            f"Context:\n{context[:2000]}"
+        )
+
+        try:
+            raw = await self.generate_response(user_prompt, system_prompt)
+            return self._parse_quiz_questions(raw)
+        except Exception:
+            return []
+
     async def generate_title(self, first_message: str) -> str:
         """
         Generate a 3-6 word session title summarising the user's first message.
@@ -259,6 +298,41 @@ class LLMService:
         if "result" in result and isinstance(result["result"], str):
             return result["result"]
         raise Exception(f"Unexpected Cloudflare AI response format: {result}")
+
+    @staticmethod
+    def _parse_quiz_questions(text: str) -> List[Dict]:
+        """Parse TYPE/Q/OPTIONS/ANSWER blocks from raw LLM output."""
+        questions = []
+        blocks = re.split(r"\n---+\n?", text)
+        for block in blocks:
+            block = block.strip()
+            if not block:
+                continue
+
+            q_type_match = re.search(
+                r"TYPE:\s*(multiple_choice|short_answer)", block, re.IGNORECASE
+            )
+            q_match = re.search(r"Q:\s*(.+?)(?=\nOPTIONS:|\nANSWER:|$)", block, re.DOTALL)
+            answer_match = re.search(r"ANSWER:\s*(.+?)(?=\n|$)", block)
+
+            if not q_match or not answer_match:
+                continue
+
+            q_type = q_type_match.group(1).lower() if q_type_match else "short_answer"
+            question_text = q_match.group(1).strip()
+            answer = answer_match.group(1).strip()
+
+            entry: Dict = {"question": question_text, "type": q_type, "answer": answer}
+
+            if q_type == "multiple_choice":
+                options_match = re.search(r"OPTIONS:\s*(.+?)(?=\nANSWER:|$)", block, re.DOTALL)
+                if options_match:
+                    raw_opts = options_match.group(1)
+                    options = [o.strip() for o in re.split(r"\|", raw_opts) if o.strip()]
+                    entry["options"] = options
+
+            questions.append(entry)
+        return questions
 
     @staticmethod
     def _parse_flashcards(text: str) -> List[Dict[str, str]]:

@@ -44,10 +44,23 @@ for _mod in [
     if _mod not in sys.modules:
         _install_stub(_mod)
 
-# Pinecone
-for _mod in ["pinecone", "pinecone.exceptions"]:
-    if _mod not in sys.modules:
-        _install_stub(_mod)
+# pgvector — stub the SQLAlchemy extension so models import cleanly without Postgres
+if "pgvector" not in sys.modules:
+    _pgvector_stub = _install_stub("pgvector")
+
+if "pgvector.sqlalchemy" not in sys.modules:
+    from sqlalchemy import Text as _Text
+
+    _pgvector_sqlalchemy_stub = ModuleType("pgvector.sqlalchemy")
+
+    class _VectorType(_Text):
+        """Stub pgvector Vector type that maps to TEXT in SQLite."""
+
+        def __init__(self, dim=None):
+            super().__init__()
+
+    _pgvector_sqlalchemy_stub.Vector = _VectorType
+    sys.modules["pgvector.sqlalchemy"] = _pgvector_sqlalchemy_stub
 
 # Supabase / storage
 for _mod in ["supabase", "supabase.client"]:
@@ -123,12 +136,12 @@ _sem_cache_mod.CacheHit = MagicMock
 _sem_cache_mod.CacheMiss = MagicMock
 sys.modules["services.semantic_cache"] = _sem_cache_mod
 
-# pinecone_client
-_pinecone_client_mod = ModuleType("services.pinecone_client")
-_mock_pinecone_index = MagicMock()
-_mock_pinecone_index.query.return_value = {"matches": []}
-_pinecone_client_mod.get_pinecone_index = lambda: _mock_pinecone_index
-sys.modules["services.pinecone_client"] = _pinecone_client_mod
+# vector_search — stub so tests don't need a real Postgres + pgvector
+_vector_search_mod = ModuleType("services.vector_search")
+_vector_search_mod.vector_search = MagicMock(return_value=[])
+_vector_search_mod.VectorSearchResult = MagicMock
+_vector_search_mod.create_hnsw_index = MagicMock()
+sys.modules["services.vector_search"] = _vector_search_mod
 
 # storage_client
 _storage_client_mod = ModuleType("services.storage_client")

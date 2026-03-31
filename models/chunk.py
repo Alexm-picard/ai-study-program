@@ -1,8 +1,9 @@
-"""Chunk model (embedding column removed — vectors stored in Pinecone)."""
+"""Chunk model with pgvector embedding column for similarity search."""
 
 from datetime import datetime
 from uuid import uuid4
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import Column, Integer, DateTime, ForeignKey, Text, JSON
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
@@ -11,7 +12,7 @@ from models.database import Base
 
 
 class Chunk(Base):
-    """Chunk model for document segments. Embeddings are stored in Pinecone."""
+    """Chunk model for document segments. Embeddings are stored in the embedding column (pgvector)."""
 
     __tablename__ = "chunks"
 
@@ -21,7 +22,7 @@ class Chunk(Base):
     )
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.user_id"), nullable=False, index=True)
     content = Column(Text, nullable=False)
-    # embedding column removed — vectors are now stored in Pinecone
+    embedding = Column(Vector(1024), nullable=True)
     chunk_index = Column(Integer, nullable=False)
     token_count = Column(Integer, nullable=False, default=0)
     chunk_metadata = Column(

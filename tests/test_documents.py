@@ -644,17 +644,13 @@ def test_upload_logs_cache_invalidation_when_entries_cleared(client):
 
 
 # ---------------------------------------------------------------------------
-# Upload — QStash exception path (lines 349-350)
+# Upload — queue backend exception path (non-fatal)
 # ---------------------------------------------------------------------------
 
 
-def test_upload_succeeds_even_when_qstash_raises(client):
-    """QStash publish error is non-fatal; upload still returns 202 (lines 349-350)."""
-    with patch("api.documents.get_qstash_client") as mock_qstash_factory:
-        mock_qstash = MagicMock()
-        mock_qstash.publish_document_processing.side_effect = RuntimeError("QStash down")
-        mock_qstash_factory.return_value = mock_qstash
-
+def test_upload_succeeds_even_when_queue_backend_raises(client):
+    """Queue backend publish error is non-fatal; upload still returns 202."""
+    with patch("api.documents._publish_to_queue_backend", side_effect=RuntimeError("queue down")):
         response = client.post(
             "/documents/upload",
             files={"file": ("essay.txt", b"Essay content here", "text/plain")},

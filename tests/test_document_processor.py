@@ -225,24 +225,15 @@ class TestProcessDocumentNotFound:
 
 
 class TestProcessDocumentSuccess:
-    def _run_with_pinecone_patched(self, mod, proc, msg):
-        """Run process_document with pinecone and email patched."""
-        pinecone_mod = sys.modules.get("services.pinecone_client")
-        if pinecone_mod is None:
-            pinecone_mod = MagicMock()
-            sys.modules["services.pinecone_client"] = pinecone_mod
-        mock_index = MagicMock()
-        pinecone_mod.get_pinecone_index = lambda: mock_index
-        with (
-            patch.object(mod, "get_pinecone_index", lambda: mock_index),
-            patch.object(mod, "send_document_processed_email"),
-        ):
+    def _run_with_email_patched(self, mod, proc, msg):
+        """Run process_document with email patched."""
+        with patch.object(mod, "send_document_processed_email"):
             return proc.process_document(msg)
 
     def test_returns_success_result(self, processor, mod):
         proc, db, doc, components = processor
         msg = _make_message(document_id=doc.document_id, user_id=doc.user_id)
-        result = self._run_with_pinecone_patched(mod, proc, msg)
+        result = self._run_with_email_patched(mod, proc, msg)
         assert result["success"] is True
         assert "successfully" in result["message"]
 
@@ -251,7 +242,7 @@ class TestProcessDocumentSuccess:
 
         proc, db, doc, components = processor
         msg = _make_message(document_id=doc.document_id, user_id=doc.user_id)
-        self._run_with_pinecone_patched(mod, proc, msg)
+        self._run_with_email_patched(mod, proc, msg)
         assert doc.processing_status == ProcessingStatus.COMPLETED
 
     def test_returns_total_chunks_count(self, processor, mod):
@@ -264,19 +255,19 @@ class TestProcessDocumentSuccess:
             _make_chunk_data(f"chunk {i}", i) for i in range(3)
         ]
         msg = _make_message(document_id=doc.document_id, user_id=doc.user_id)
-        result = self._run_with_pinecone_patched(mod, proc, msg)
+        result = self._run_with_email_patched(mod, proc, msg)
         assert result["total_chunks"] == 3
 
     def test_commits_db_after_processing(self, processor, mod):
         proc, db, doc, components = processor
         msg = _make_message(document_id=doc.document_id, user_id=doc.user_id)
-        self._run_with_pinecone_patched(mod, proc, msg)
+        self._run_with_email_patched(mod, proc, msg)
         db.commit.assert_called()
 
     def test_marks_idempotency_completed(self, processor, mod):
         proc, db, doc, components = processor
         msg = _make_message(document_id=doc.document_id, user_id=doc.user_id)
-        self._run_with_pinecone_patched(mod, proc, msg)
+        self._run_with_email_patched(mod, proc, msg)
         # The idempotency store's mark_processing_id should be called with COMPLETED
         components["idempotency"].mark_processing_id.assert_called()
 
@@ -287,12 +278,8 @@ class TestProcessDocumentSuccess:
 
 
 class TestProcessDocumentFailure:
-    def _patch_pinecone_and_email(self, mod):
-        mock_index = MagicMock()
-        return (
-            patch.object(mod, "get_pinecone_index", lambda: mock_index),
-            patch.object(mod, "send_document_processed_email"),
-        )
+    def _patch_email(self, mod):
+        return (patch.object(mod, "send_document_processed_email"),)
 
     def test_returns_failure_result_on_text_extraction_error(self, processor, mod):
         from workers.text_extraction import TextExtractionError
@@ -301,8 +288,8 @@ class TestProcessDocumentFailure:
         components["text_extractor"].extract_text.side_effect = TextExtractionError("PDF corrupt")
         msg = _make_message(document_id=doc.document_id, user_id=doc.user_id)
 
-        pinecone_p, email_p = self._patch_pinecone_and_email(mod)
-        with pinecone_p, email_p:
+        (email_p,) = self._patch_email(mod)
+        with email_p:
             result = proc.process_document(msg)
 
         assert result["success"] is False
@@ -316,8 +303,8 @@ class TestProcessDocumentFailure:
         components["text_extractor"].extract_text.side_effect = TextExtractionError("always fails")
         msg = _make_message(document_id=doc.document_id, user_id=doc.user_id)
 
-        pinecone_p, email_p = self._patch_pinecone_and_email(mod)
-        with pinecone_p, email_p:
+        (email_p,) = self._patch_email(mod)
+        with email_p:
             result = proc.process_document(msg)
 
         assert result["success"] is False
@@ -332,8 +319,8 @@ class TestProcessDocumentFailure:
         components["text_extractor"].extract_text.side_effect = TextExtractionError("temporary")
         msg = _make_message(document_id=doc.document_id, user_id=doc.user_id)
 
-        pinecone_p, email_p = self._patch_pinecone_and_email(mod)
-        with pinecone_p, email_p:
+        (email_p,) = self._patch_email(mod)
+        with email_p:
             result = proc.process_document(msg)
 
         assert result["can_retry"] is True
@@ -343,8 +330,8 @@ class TestProcessDocumentFailure:
         components["text_extractor"].extract_text.side_effect = RuntimeError("unexpected crash")
         msg = _make_message(document_id=doc.document_id, user_id=doc.user_id)
 
-        pinecone_p, email_p = self._patch_pinecone_and_email(mod)
-        with pinecone_p, email_p:
+        (email_p,) = self._patch_email(mod)
+        with email_p:
             with pytest.raises(RuntimeError, match="unexpected crash"):
                 proc.process_document(msg)
 
@@ -353,8 +340,8 @@ class TestProcessDocumentFailure:
         components["text_chunker"].chunk_text.return_value = []  # Empty chunks
         msg = _make_message(document_id=doc.document_id, user_id=doc.user_id)
 
-        pinecone_p, email_p = self._patch_pinecone_and_email(mod)
-        with pinecone_p, email_p:
+        (email_p,) = self._patch_email(mod)
+        with email_p:
             result = proc.process_document(msg)
 
         assert result["success"] is False

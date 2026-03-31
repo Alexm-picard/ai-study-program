@@ -111,3 +111,28 @@ def track_subscription_changed(
             "previous_tier": previous_tier,
         },
     )
+
+
+def track_experiment_assigned(user_id: str, experiment: str, variant: str) -> None:
+    """Track an A/B experiment variant assignment."""
+    _capture(
+        distinct_id=user_id,
+        event="experiment_assigned",
+        properties={"experiment": experiment, "variant": variant},
+    )
+
+
+def track_experiment_outcome(
+    user_id: str, experiment: str, variant: str, metric: str, value: Any
+) -> None:
+    """Track an A/B experiment outcome metric."""
+    _capture(
+        distinct_id=user_id,
+        event="experiment_outcome",
+        properties={
+            "experiment": experiment,
+            "variant": variant,
+            "metric": metric,
+            "value": value,
+        },
+    )

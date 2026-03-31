@@ -564,7 +564,7 @@ def test_stream_query_returns_event_stream_response(client):
     mock_engine = MagicMock()
     mock_engine.embedding_generator = MagicMock()
     mock_engine.embedding_generator.generate_single_embedding = MagicMock(return_value=[0.1] * 1024)
-    mock_engine._pinecone_search = MagicMock(return_value=[])
+    mock_engine._pgvector_search = MagicMock(return_value=[])
     mock_engine._rerank_chunks_mmr = MagicMock(return_value=[])
     mock_engine._calculate_confidence = MagicMock(return_value=0.75)
     mock_engine.construct_prompt = MagicMock(return_value=("sys", "user prompt"))
@@ -605,7 +605,7 @@ def test_stream_query_includes_document_id_filter_when_provided(client):
     mock_engine = MagicMock()
     mock_engine.embedding_generator = MagicMock()
     mock_engine.embedding_generator.generate_single_embedding = MagicMock(return_value=[0.1] * 1024)
-    mock_engine._pinecone_search = MagicMock(return_value=[])
+    mock_engine._pgvector_search = MagicMock(return_value=[])
     mock_engine._rerank_chunks_mmr = MagicMock(return_value=[])
     mock_engine._calculate_confidence = MagicMock(return_value=0.75)
     mock_engine.construct_prompt = MagicMock(return_value=("sys", "user"))
@@ -623,8 +623,8 @@ def test_stream_query_includes_document_id_filter_when_provided(client):
         response = client.get(f"/study/query/stream?question=test+question&document_id={doc_id}")
 
     assert response.status_code == 200
-    # Verify _pinecone_search was called
-    mock_engine._pinecone_search.assert_called_once()
+    # Verify _pgvector_search was called
+    mock_engine._pgvector_search.assert_called_once()
 
 
 def test_stream_query_sends_error_event_when_embedding_fails(client):
@@ -647,7 +647,7 @@ def test_stream_query_sends_error_event_when_streaming_raises(client):
     mock_engine = MagicMock()
     mock_engine.embedding_generator = MagicMock()
     mock_engine.embedding_generator.generate_single_embedding = MagicMock(return_value=[0.1] * 1024)
-    mock_engine._pinecone_search = MagicMock(return_value=[])
+    mock_engine._pgvector_search = MagicMock(return_value=[])
     mock_engine._rerank_chunks_mmr = MagicMock(return_value=[])
     mock_engine._calculate_confidence = MagicMock(return_value=0.5)
     mock_engine.construct_prompt = MagicMock(return_value=("sys", "user"))
@@ -671,7 +671,7 @@ def test_stream_query_sends_done_event_at_end(client):
     mock_engine = MagicMock()
     mock_engine.embedding_generator = MagicMock()
     mock_engine.embedding_generator.generate_single_embedding = MagicMock(return_value=[0.1] * 1024)
-    mock_engine._pinecone_search = MagicMock(return_value=[])
+    mock_engine._pgvector_search = MagicMock(return_value=[])
     mock_engine._rerank_chunks_mmr = MagicMock(return_value=[])
     mock_engine._calculate_confidence = MagicMock(return_value=0.88)
     mock_engine.construct_prompt = MagicMock(return_value=("sys", "user"))

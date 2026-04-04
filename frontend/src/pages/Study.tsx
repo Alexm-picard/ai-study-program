@@ -155,7 +155,17 @@ function MessageBubble({
   if (isUser) {
     return (
       <div className="flex justify-end mb-5">
-        <div className="max-w-[75%] bg-primary text-on-primary rounded-2xl rounded-tr-sm px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed shadow-sm">
+        <div
+          className="max-w-[75%] px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed sticky-wiggle"
+          style={{
+            backgroundColor: '#fef08a',
+            color: '#1c1410',
+            borderRadius: 2,
+            boxShadow: '2px 3px 8px rgba(0,0,0,0.15)',
+            transform: 'rotate(-0.5deg)',
+            fontFamily: "'Patrick Hand', cursive",
+          }}
+        >
           {message.content}
         </div>
       </div>
@@ -164,8 +174,19 @@ function MessageBubble({
 
   return (
     <div className="flex justify-start mb-5">
-      <div className="max-w-[82%] bg-surface-container-low rounded-2xl rounded-tl-sm px-4 py-3.5 text-sm shadow-sm border border-outline-variant/20">
-        <p className="text-on-surface whitespace-pre-wrap leading-relaxed">{message.content}</p>
+      <div
+        className="max-w-[82%] px-4 py-3.5 text-sm"
+        style={{
+          backgroundColor: '#fffef8',
+          border: '1px solid #e0d9c8',
+          borderRadius: 3,
+          backgroundImage: [
+            'repeating-linear-gradient(to bottom, transparent 0px, transparent 23px, rgba(147,197,253,0.3) 23px, rgba(147,197,253,0.3) 24px)',
+          ].join(', '),
+          boxShadow: '2px 3px 6px rgba(0,0,0,0.07)',
+        }}
+      >
+        <p className="whitespace-pre-wrap leading-relaxed" style={{ color: '#1c1410', fontFamily: "'Patrick Hand', cursive" }}>{message.content}</p>
 
         {message.confidence !== undefined && message.confidence > 0 && (
           <p className="mt-2 text-xs text-on-surface-variant/50">
@@ -375,29 +396,32 @@ export const Study = () => {
       <div className="flex h-[calc(100vh-7rem)] -mx-5 lg:-mx-8 -mb-12 overflow-hidden">
 
         {/* ── Sidebar ──────────────────────────────────────────────── */}
-        <div className="w-64 flex-shrink-0 bg-surface-container-low border-r border-outline-variant flex-col hidden md:flex">
+        <div className="w-64 flex-shrink-0 flex-col hidden md:flex" style={{ backgroundColor: '#f5f3e8', borderRight: '1px solid #d4cdb8' }}>
           {/* New chat + mode selector */}
-          <div className="p-4 border-b border-outline-variant space-y-3">
+          <div className="p-4 space-y-3" style={{ borderBottom: '1px solid #d4cdb8' }}>
             <button
               onClick={startNewSession}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-primary hover:opacity-90 text-on-primary text-sm font-semibold rounded-xl transition-all active:scale-[0.98]"
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 hover:opacity-90 text-sm font-semibold rounded-lg transition-all active:scale-[0.98] sticky-wiggle"
+              style={{ backgroundColor: '#fef08a', color: '#1c1410', boxShadow: '2px 3px 0 rgba(0,0,0,0.15)', fontFamily: "'Patrick Hand', cursive" }}
             >
               <span className="material-symbols-outlined text-[17px]">add</span>
               New Chat
             </button>
 
             {/* Mode selector */}
-            <div className="grid grid-cols-2 gap-1 p-1 bg-surface-container-high rounded-xl">
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-lg" style={{ backgroundColor: '#e5e0cc' }}>
               {(Object.entries(MODE_SHORT) as [TutoringMode, string][]).map(([val, label]) => (
                 <button
                   key={val}
                   onClick={() => setTutoringMode(val)}
                   title={TUTORING_MODE_LABELS[val]}
-                  className={`flex items-center gap-1.5 text-xs font-semibold py-2 px-2.5 rounded-lg transition-all ${
-                    tutoringMode === val
-                      ? 'bg-surface text-primary shadow-sm'
-                      : 'text-on-surface-variant hover:text-on-surface'
-                  }`}
+                  className="flex items-center gap-1.5 text-xs font-semibold py-2 px-2.5 rounded-md transition-all"
+                  style={{
+                    fontFamily: "'Patrick Hand', cursive",
+                    backgroundColor: tutoringMode === val ? '#faf9f0' : 'transparent',
+                    color: tutoringMode === val ? '#1a3a5c' : '#3d2c22',
+                    boxShadow: tutoringMode === val ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                  }}
                 >
                   <span className="material-symbols-outlined text-[14px]">{MODE_ICONS[val]}</span>
                   {label}
@@ -415,11 +439,12 @@ export const Study = () => {
               <div
                 key={session.sessionId}
                 onClick={() => loadSession(session.sessionId)}
-                className={`group flex items-start justify-between p-3 rounded-xl cursor-pointer transition-all ${
-                  currentSessionId === session.sessionId
-                    ? 'bg-primary/10 text-primary'
-                    : 'hover:bg-surface-container text-on-surface'
-                }`}
+                className="group flex items-start justify-between p-3 rounded-lg cursor-pointer transition-all"
+                style={{
+                  backgroundColor: currentSessionId === session.sessionId ? 'rgba(26,58,92,0.1)' : 'transparent',
+                  color: currentSessionId === session.sessionId ? '#1a3a5c' : '#1c1410',
+                  fontFamily: "'Patrick Hand', cursive",
+                }}
               >
                 <div className="flex-1 min-w-0 mr-1">
                   <p className="text-sm font-semibold truncate">{session.title || 'Untitled'}</p>
@@ -442,7 +467,7 @@ export const Study = () => {
         </div>
 
         {/* ── Main chat area ───────────────────────────────────────── */}
-        <div className="flex-1 flex flex-col min-w-0 bg-background">
+        <div className="flex-1 flex flex-col min-w-0" style={{ backgroundColor: '#faf9f0' }}>
 
           {/* Messages */}
           <div className="flex-1 min-h-0 overflow-y-auto px-5 lg:px-8 py-6">
@@ -511,9 +536,9 @@ export const Study = () => {
           </div>
 
           {/* Input bar */}
-          <div className="flex-shrink-0 border-t border-outline-variant/30 p-4 bg-background">
+          <div className="flex-shrink-0 p-4" style={{ borderTop: '1px solid rgba(147,197,253,0.4)', backgroundColor: '#faf9f0', backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0px, transparent 31px, rgba(147,197,253,0.3) 31px, rgba(147,197,253,0.3) 32px)' }}>
             <div className="max-w-4xl mx-auto">
-              <div className="flex items-end gap-3 bg-surface-container-low border border-outline-variant rounded-2xl p-3 focus-within:border-primary/40 focus-within:ring-1 focus-within:ring-primary/10 transition-all">
+              <div className="flex items-end gap-3 p-3 transition-all" style={{ backgroundColor: '#fffef8', border: '1px solid #d4cdb8', borderRadius: 3, boxShadow: '2px 3px 6px rgba(0,0,0,0.07)' }}>
                 <textarea
                   id="chat-message"
                   name="chat-message"
@@ -525,8 +550,8 @@ export const Study = () => {
                   disabled={loading}
                   rows={2}
                   maxLength={1000}
-                  className="flex-1 resize-none bg-transparent text-sm text-on-surface placeholder:text-on-surface-variant/40 focus:outline-none disabled:opacity-50 leading-relaxed"
-                  style={{ minHeight: '48px', maxHeight: '144px' }}
+                  className="flex-1 resize-none bg-transparent text-sm focus:outline-none disabled:opacity-50 leading-relaxed"
+                  style={{ color: '#1c1410', fontFamily: "'Patrick Hand', cursive", minHeight: '48px', maxHeight: '144px' }}
                 />
                 <div className="flex items-center gap-2 flex-shrink-0">
                   <span className={`text-xs pointer-events-none ${input.length >= 950 ? 'text-error' : 'text-on-surface-variant/40'}`}>

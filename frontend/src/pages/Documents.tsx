@@ -6,12 +6,26 @@ import { Layout } from '../components/Layout';
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
-const FILE_META: Record<string, { icon: string; bg: string; text: string; label: string }> = {
-  PDF:   { icon: 'picture_as_pdf', bg: 'bg-error-container',     text: 'text-error',                  label: 'PDF'  },
-  DOCX:  { icon: 'description',    bg: 'bg-primary-container',   text: 'text-on-primary-container',   label: 'DOCX' },
-  IMAGE: { icon: 'image',          bg: 'bg-tertiary-container',  text: 'text-on-tertiary-container',  label: 'IMG'  },
-  AUDIO: { icon: 'audio_file',     bg: 'bg-secondary-container', text: 'text-on-secondary-container', label: 'MP3'  },
-  TXT:   { icon: 'article',        bg: 'bg-surface-container',   text: 'text-on-surface-variant',     label: 'TXT'  },
+// Retro sticky-note colors for file type badges
+const FILE_META: Record<string, { icon: string; bg: string; text: string; label: string; retroBadgeBg: string; retroBadgeColor: string }> = {
+  PDF:   { icon: 'picture_as_pdf', bg: 'bg-error-container',     text: 'text-error',                  label: 'PDF',  retroBadgeBg: '#fda4af', retroBadgeColor: '#7f1d1d' },
+  DOCX:  { icon: 'description',    bg: 'bg-primary-container',   text: 'text-on-primary-container',   label: 'DOCX', retroBadgeBg: '#bae6fd', retroBadgeColor: '#1a3a5c' },
+  IMAGE: { icon: 'image',          bg: 'bg-tertiary-container',  text: 'text-on-tertiary-container',  label: 'IMG',  retroBadgeBg: '#bbf7d0', retroBadgeColor: '#14532d' },
+  AUDIO: { icon: 'audio_file',     bg: 'bg-secondary-container', text: 'text-on-secondary-container', label: 'MP3',  retroBadgeBg: '#ddd6fe', retroBadgeColor: '#4c1d95' },
+  TXT:   { icon: 'article',        bg: 'bg-surface-container',   text: 'text-on-surface-variant',     label: 'TXT',  retroBadgeBg: '#fef08a', retroBadgeColor: '#713f12' },
+};
+
+// Graph paper card style
+const graphCardStyle: React.CSSProperties = {
+  backgroundColor: '#f8f7ee',
+  backgroundImage: [
+    'linear-gradient(rgba(99,102,241,0.12) 1px, transparent 1px)',
+    'linear-gradient(to right, rgba(99,102,241,0.12) 1px, transparent 1px)',
+  ].join(', '),
+  backgroundSize: '24px 24px',
+  border: '1px solid #e0d9c8',
+  borderRadius: 3,
+  boxShadow: '2px 3px 8px rgba(0,0,0,0.08)',
 };
 
 const STATUS_META: Record<string, { chip: string; icon: string; label: string }> = {
@@ -185,7 +199,8 @@ function FileCard({
   return (
     <div
       ref={cardRef}
-      className="group relative bg-surface-container-low rounded-2xl border border-outline-variant hover:border-outline hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col"
+      className="group relative overflow-hidden flex flex-col transition-all duration-200 hover:shadow-md sticky-wiggle"
+      style={graphCardStyle}
     >
       {/* Thumbnail */}
       <div className={`${previewUrl || docxHtml ? 'bg-surface' : meta.bg} flex items-center justify-center h-32 flex-shrink-0 relative overflow-hidden`}>
@@ -212,7 +227,14 @@ function FileCard({
         </span>
 
         {/* File type badge */}
-        <span className={`absolute bottom-2 left-2 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded backdrop-blur-sm ${previewUrl || docxHtml ? 'bg-surface/80 text-on-surface border border-outline-variant/40' : `${meta.bg} ${meta.text}`}`}>
+        <span
+          className="absolute bottom-2 left-2 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded backdrop-blur-sm"
+          style={
+            previewUrl || docxHtml
+              ? { backgroundColor: 'rgba(250,249,240,0.85)', color: '#1c1410', border: '1px solid rgba(212,205,184,0.5)' }
+              : { backgroundColor: meta.retroBadgeBg, color: meta.retroBadgeColor, borderRadius: 2, boxShadow: '1px 1px 3px rgba(0,0,0,0.12)' }
+          }
+        >
           {meta.label}
         </span>
       </div>
@@ -243,7 +265,7 @@ function FileCard({
           <span className="material-symbols-outlined text-[18px]">more_vert</span>
         </button>
         {menuOpen && (
-          <div className="absolute top-8 left-0 bg-surface-container-low rounded-xl shadow-2xl border border-outline-variant py-1 w-36 z-20">
+          <div className="absolute top-8 left-0 rounded-xl shadow-2xl py-1 w-36 z-20" style={{ backgroundColor: '#f5f3e8', border: '1px solid #d4cdb8' }}>
             {(doc.processingStatus === 'FAILED' || doc.processingStatus === 'PENDING') && (
               <button
                 onClick={() => { onRetry(doc.documentId); setMenuOpen(false); }}
@@ -439,11 +461,13 @@ export const Documents = () => {
         onDragLeave={handleDrag}
         onDragOver={handleDrag}
         onDrop={handleDrop}
-        className={`mb-6 rounded-2xl border-2 border-dashed transition-all duration-150 ${
-          dragActive
-            ? 'border-primary bg-primary/5 scale-[1.005]'
-            : 'border-outline-variant bg-surface-container-low hover:border-primary/40 hover:bg-surface-container'
-        }`}
+        className="mb-6 border-2 border-dashed transition-all duration-150"
+        style={{
+          borderRadius: 3,
+          backgroundColor: dragActive ? 'rgba(26,58,92,0.05)' : '#f5f3e8',
+          borderColor: dragActive ? '#1a3a5c' : '#d4cdb8',
+          transform: dragActive ? 'scale(1.005)' : undefined,
+        }}
       >
         {/* Hidden file input — always mounted so programmatic .click() works */}
         <input
@@ -457,7 +481,7 @@ export const Documents = () => {
           disabled={uploading}
         />
         <div className="flex items-center gap-4 px-6 py-5">
-          <div className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors ${dragActive ? 'bg-primary text-on-primary' : 'bg-primary/10 text-primary'}`}>
+          <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors" style={{ backgroundColor: dragActive ? '#1a3a5c' : 'rgba(26,58,92,0.1)', color: dragActive ? '#ffffff' : '#1a3a5c' }}>
             {uploading ? (
               <span className="material-symbols-outlined text-[22px] animate-spin">progress_activity</span>
             ) : (
@@ -477,7 +501,8 @@ export const Documents = () => {
               <button
                 type="button"
                 onClick={() => setBrowseOpen(v => !v)}
-                className="flex items-center gap-1 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/15 px-3 py-1.5 rounded-lg transition-colors"
+                className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors sticky-wiggle"
+                style={{ backgroundColor: '#fef08a', color: '#1c1410', boxShadow: '2px 3px 0 rgba(0,0,0,0.12)', fontFamily: "'Patrick Hand', cursive" }}
               >
                 Browse
                 <span className="material-symbols-outlined text-[14px]">
@@ -485,7 +510,7 @@ export const Documents = () => {
                 </span>
               </button>
               {browseOpen && (
-                <div className="absolute right-0 top-full mt-1.5 w-44 bg-surface border border-outline-variant rounded-xl shadow-lg overflow-hidden z-20">
+                <div className="absolute right-0 top-full mt-1.5 w-44 rounded-xl shadow-lg overflow-hidden z-20" style={{ backgroundColor: '#f5f3e8', border: '1px solid #d4cdb8' }}>
                   <button
                     type="button"
                     onClick={handleFromDevice}
@@ -546,22 +571,25 @@ export const Documents = () => {
               placeholder="Filter files…"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="pl-9 pr-3 py-2 h-8 bg-surface-container-low border border-outline-variant rounded-lg text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/10 transition-[border-color,box-shadow] w-44"
+              className="pl-9 pr-3 py-2 h-8 rounded-lg text-sm focus:outline-none transition-all w-44"
+              style={{ backgroundColor: '#faf9f0', border: '1px solid #8a7f6e', color: '#1c1410', fontFamily: "'Patrick Hand', cursive" }}
             />
           </div>
 
           {/* Sort */}
-          <div className="flex items-center gap-0.5 bg-surface-container-low border border-outline-variant rounded-lg p-1">
+          <div className="flex items-center gap-0.5 rounded-lg p-1" style={{ backgroundColor: '#f5f3e8', border: '1px solid #d4cdb8' }}>
             {SORT_OPTIONS.map(({ key, icon, label }) => (
               <button
                 key={key}
                 onClick={() => setSortKey(key)}
                 title={label}
-                className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-all ${
-                  sortKey === key
-                    ? 'bg-surface text-primary shadow-sm'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                }`}
+                className="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-all"
+                style={{
+                  fontFamily: "'Patrick Hand', cursive",
+                  backgroundColor: sortKey === key ? '#faf9f0' : 'transparent',
+                  color: sortKey === key ? '#1a3a5c' : '#3d2c22',
+                  boxShadow: sortKey === key ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                }}
               >
                 <span className="material-symbols-outlined text-[15px]">{icon}</span>
                 <span className="hidden sm:inline">{label}</span>
@@ -575,15 +603,15 @@ export const Documents = () => {
       {loading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
           {[...Array(12)].map((_, i) => (
-            <div key={i} className="rounded-2xl skeleton h-48" />
+            <div key={i} className="skeleton h-48" style={{ borderRadius: 3 }} />
           ))}
         </div>
       ) : sorted.length === 0 ? (
         <div className="text-center py-24">
-          <div className="w-16 h-16 rounded-2xl bg-surface-container-high flex items-center justify-center mx-auto mb-4">
-            <span className="material-symbols-outlined text-3xl text-on-surface-variant">folder_open</span>
+          <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4" style={{ backgroundColor: '#e5e0cc' }}>
+            <span className="material-symbols-outlined text-3xl" style={{ color: '#8a7f6e' }}>folder_open</span>
           </div>
-          <p className="font-semibold text-on-surface-variant">
+          <p className="font-semibold retro-label">
             {searchQuery ? `No files match "${searchQuery}"` : 'No files yet'}
           </p>
           {!searchQuery && (

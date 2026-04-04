@@ -1,8 +1,22 @@
 import { useState, useEffect, useCallback } from 'react';
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import type { Flashcard } from '../types';
 import { Layout } from '../components/Layout';
+
+// ── Retro index card style ─────────────────────────────────────────────────
+
+const indexCardStyle: CSSProperties = {
+  backgroundColor: '#fffef8',
+  border: '1px solid #e0d9c8',
+  borderRadius: 3,
+  backgroundImage: [
+    'repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(147,197,253,0.35) 27px, rgba(147,197,253,0.35) 28px)',
+    'linear-gradient(to right, transparent 47px, rgba(239,68,68,0.25) 47px, rgba(239,68,68,0.25) 48px, transparent 48px)',
+  ].join(', '),
+  boxShadow: '2px 3px 8px rgba(0,0,0,0.1)',
+};
 
 // SM-2 quality → 4-button UX
 const REVIEW_OPTIONS = [
@@ -147,7 +161,7 @@ export const Flashcards = () => {
             <p className="page-eyebrow">Spaced Repetition</p>
             <h1 className="page-title">Flashcards</h1>
           </div>
-          <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-12 text-center">
+          <div className="p-12 text-center" style={indexCardStyle}>
             <div className="w-20 h-20 rounded-2xl bg-tertiary-container flex items-center justify-center mx-auto mb-5">
               <span
                 className="material-symbols-outlined text-tertiary text-4xl"
@@ -220,10 +234,10 @@ export const Flashcards = () => {
             </span>
             <span>{Math.round(progress)}% complete</span>
           </div>
-          <div className="w-full bg-surface-container-high rounded-full h-2 overflow-hidden">
+          <div className="w-full rounded-full h-2 overflow-hidden" style={{ backgroundColor: '#e5e0cc' }}>
             <div
-              className="bg-primary h-full rounded-full transition-all duration-500"
-              style={{ width: `${progress}%` }}
+              className="h-full rounded-full transition-all duration-500"
+              style={{ width: `${progress}%`, backgroundColor: '#1a3a5c' }}
             />
           </div>
         </div>
@@ -232,22 +246,22 @@ export const Flashcards = () => {
         <div className="flip-card mb-5" style={{ height: 300 }}>
           <div className={`flip-card-inner ${showAnswer ? 'flipped' : ''}`}>
             {/* Front — question */}
-            <div className="flip-card-front bg-surface-container-low border border-outline-variant rounded-2xl shadow-sm flex flex-col justify-center px-10 py-8">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-4">Question</p>
-              <p className="text-xl text-on-surface leading-relaxed">{currentCard.question}</p>
-              <p className="text-xs text-on-surface-variant/50 mt-auto pt-6 text-center">
+            <div className="flip-card-front flex flex-col justify-center px-10 py-8 sticky-peel" style={indexCardStyle}>
+              <p className="text-[10px] font-bold uppercase tracking-widest mb-4 retro-label">Question</p>
+              <p className="text-xl leading-relaxed retro-heading">{currentCard.question}</p>
+              <p className="text-xs mt-auto pt-6 text-center retro-label" style={{ opacity: 0.5 }}>
                 Press Space or Enter to reveal answer
               </p>
             </div>
 
             {/* Back — answer */}
-            <div className="flip-card-back bg-surface-container-low border border-primary/20 rounded-2xl shadow-sm flex flex-col justify-center px-10 py-8">
+            <div className="flip-card-back flex flex-col justify-center px-10 py-8" style={{ ...indexCardStyle, border: '1px solid rgba(26,58,92,0.3)' }}>
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-4">Question</p>
-                <p className="text-base text-on-surface-variant leading-relaxed mb-6">{currentCard.question}</p>
-                <div className="border-t border-outline-variant/30 pt-5">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-primary mb-3">Answer</p>
-                  <p className="text-xl text-on-surface leading-relaxed">{currentCard.answer}</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest mb-4 retro-label">Question</p>
+                <p className="text-base leading-relaxed mb-6 retro-label">{currentCard.question}</p>
+                <div className="pt-5" style={{ borderTop: '1px solid rgba(212,205,184,0.4)' }}>
+                  <p className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: '#1a3a5c', fontFamily: "'Patrick Hand', cursive" }}>Answer</p>
+                  <p className="text-xl leading-relaxed retro-heading">{currentCard.answer}</p>
                 </div>
               </div>
             </div>

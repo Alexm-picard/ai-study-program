@@ -1,6 +1,19 @@
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../contexts/AuthContext';
+import type React from 'react';
+
+const graphCardStyle: React.CSSProperties = {
+  backgroundColor: '#f8f7ee',
+  backgroundImage: [
+    'linear-gradient(rgba(99,102,241,0.12) 1px, transparent 1px)',
+    'linear-gradient(to right, rgba(99,102,241,0.12) 1px, transparent 1px)',
+  ].join(', '),
+  backgroundSize: '24px 24px',
+  border: '1px solid #e0d9c8',
+  borderRadius: 3,
+  boxShadow: '2px 3px 8px rgba(0,0,0,0.07)',
+};
 
 interface QuickLinkProps {
   to: string;
@@ -13,11 +26,11 @@ function QuickLink({ to, icon, title, description }: QuickLinkProps) {
   return (
     <Link
       to={to}
-      className="flex items-center justify-between px-5 py-4 hover:bg-surface-container transition-colors group"
+      className="flex items-center justify-between px-5 py-4 hover:bg-black/5 transition-colors group"
     >
       <div className="flex items-center gap-3.5">
-        <div className="w-9 h-9 rounded-xl bg-surface-container flex items-center justify-center group-hover:bg-primary/10 transition-colors flex-shrink-0">
-          <span className="material-symbols-outlined text-[17px] text-on-surface-variant group-hover:text-primary transition-colors">
+        <div className="w-9 h-9 rounded-xl flex items-center justify-center group-hover:bg-primary/10 transition-colors flex-shrink-0" style={{ backgroundColor: '#e5e0cc' }}>
+          <span className="material-symbols-outlined text-[17px] transition-colors" style={{ color: '#8a7f6e' }}>
             {icon}
           </span>
         </div>
@@ -58,9 +71,9 @@ export const Account = () => {
         </div>
 
         {/* Profile card */}
-        <section className="bg-surface-container-low border border-outline-variant rounded-2xl overflow-hidden mb-4">
+        <section className="overflow-hidden mb-4" style={graphCardStyle}>
           {/* Avatar + name */}
-          <div className="px-6 pt-6 pb-5 flex items-center gap-5 border-b border-outline-variant">
+          <div className="px-6 pt-6 pb-5 flex items-center gap-5" style={{ borderBottom: '1px solid #e0d9c8' }}>
             <div className="w-16 h-16 rounded-2xl overflow-hidden flex-shrink-0 ring-2 ring-outline-variant">
               {user?.imageUrl ? (
                 <img src={user.imageUrl} alt={fullName} className="w-full h-full object-cover" />
@@ -77,7 +90,7 @@ export const Account = () => {
           </div>
 
           {/* Stats row */}
-          <div className="grid grid-cols-3 divide-x divide-outline-variant">
+          <div className="grid grid-cols-3 divide-x" style={{ borderColor: '#e0d9c8' }}>
             <div className="px-5 py-4 text-center">
               <p className="text-[10px] uppercase tracking-widest text-on-surface-variant font-bold mb-1.5">Plan</p>
               <div className="flex items-center justify-center gap-1.5">
@@ -105,8 +118,8 @@ export const Account = () => {
         </section>
 
         {/* Quick links */}
-        <section className="bg-surface-container-low border border-outline-variant rounded-2xl overflow-hidden">
-          <div className="divide-y divide-outline-variant">
+        <section className="overflow-hidden" style={graphCardStyle}>
+          <div className="divide-y" style={{ borderColor: '#e0d9c8' }}>
             <QuickLink
               to="/settings"
               icon="settings"

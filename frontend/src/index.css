@@ -4,84 +4,84 @@
 
 /* ─────────────────────────────────────────────────────────────────────────────
    DESIGN SYSTEM — Light mode tokens
-   Aesthetic: Linear / Vercel tier — Inter Variable, zinc neutrals, violet accent
+   Aesthetic: Retro notebook / study journal — Kalam headings, Patrick Hand body
 ───────────────────────────────────────────────────────────────────────────── */
 
 @theme {
-  /* ── Accent (Violet) ──────────────────────────────────────────────────── */
-  --color-primary:                  #6d28d9;   /* violet-700 — interactive accent */
+  /* ── Accent (Navy — primary interactive) ─────────────────────────────── */
+  --color-primary:                  #1a3a5c;   /* navy — active states */
   --color-on-primary:               #ffffff;
-  --color-primary-container:        #ede9fe;   /* violet-100 — subtle bg tints */
-  --color-on-primary-container:     #4c1d95;   /* violet-900 */
-  --color-primary-fixed:            #ede9fe;
-  --color-primary-fixed-dim:        #ddd6fe;   /* violet-200 */
-  --color-on-primary-fixed:         #4c1d95;
-  --color-on-primary-fixed-variant: #5b21b6;   /* violet-800 */
-  --color-inverse-primary:          #a78bfa;   /* violet-400 */
-  --color-primary-glow:             rgba(109, 40, 217, 0.15); /* ambient violet glow */
+  --color-primary-container:        #bae6fd;   /* stickyBlue */
+  --color-on-primary-container:     #1a3a5c;
+  --color-primary-fixed:            #bae6fd;
+  --color-primary-fixed-dim:        #93c5fd;
+  --color-on-primary-fixed:         #1a3a5c;
+  --color-on-primary-fixed-variant: #1e3a5f;
+  --color-inverse-primary:          #93c5fd;
+  --color-primary-glow:             rgba(26, 58, 92, 0.12);
 
-  /* ── Secondary (muted zinc) ───────────────────────────────────────────── */
-  --color-secondary:                #52525b;   /* zinc-600 */
+  /* ── Secondary (muted warm brown) ────────────────────────────────────── */
+  --color-secondary:                #5a4a3a;
   --color-on-secondary:             #ffffff;
-  --color-secondary-container:      #f4f4f5;   /* zinc-100 */
-  --color-on-secondary-container:   #18181b;   /* zinc-900 */
-  --color-secondary-fixed:          #f4f4f5;
-  --color-secondary-fixed-dim:      #e4e4e7;   /* zinc-200 */
-  --color-on-secondary-fixed:       #18181b;
-  --color-on-secondary-fixed-variant: #3f3f46; /* zinc-700 */
+  --color-secondary-container:      #ede9d8;
+  --color-on-secondary-container:   #1c1410;
+  --color-secondary-fixed:          #ede9d8;
+  --color-secondary-fixed-dim:      #ddd7c0;
+  --color-on-secondary-fixed:       #1c1410;
+  --color-on-secondary-fixed-variant: #3d2c22;
 
   /* ── Tertiary (teal — for success/complementary accents) ─────────────── */
-  --color-tertiary:                 #0d9488;   /* teal-600 */
+  --color-tertiary:                 #0d9488;
   --color-on-tertiary:              #ffffff;
-  --color-tertiary-container:       #ccfbf1;   /* teal-100 */
-  --color-on-tertiary-container:    #134e4a;   /* teal-900 */
+  --color-tertiary-container:       #ccfbf1;
+  --color-on-tertiary-container:    #134e4a;
   --color-tertiary-fixed:           #ccfbf1;
-  --color-tertiary-fixed-dim:       #99f6e4;   /* teal-200 */
+  --color-tertiary-fixed-dim:       #99f6e4;
   --color-on-tertiary-fixed:        #134e4a;
-  --color-on-tertiary-fixed-variant:#0f766e;   /* teal-700 */
+  --color-on-tertiary-fixed-variant:#0f766e;
 
   /* ── Warning (Amber) ─────────────────────────────────────────────────── */
-  --color-warning:                  #d97706;   /* amber-600 — readable on light bg */
-  --color-warning-container:        #fef3c7;   /* amber-100 */
-  --color-on-warning-container:     #78350f;   /* amber-900 */
+  --color-warning:                  #d97706;
+  --color-warning-container:        #fef3c7;
+  --color-on-warning-container:     #78350f;
 
   /* ── Error ────────────────────────────────────────────────────────────── */
-  --color-error:                    #dc2626;   /* red-600 */
+  --color-error:                    #dc2626;
   --color-on-error:                 #ffffff;
-  --color-error-container:          #fee2e2;   /* red-100 */
-  --color-on-error-container:       #991b1b;   /* red-800 */
+  --color-error-container:          #fee2e2;
+  --color-on-error-container:       #991b1b;
 
-  /* ── Surface & Background ─────────────────────────────────────────────── */
-  --color-background:               #ffffff;
-  --color-on-background:            #09090b;   /* zinc-950 */
-  --color-surface:                  #ffffff;
-  --color-on-surface:               #09090b;
-  --color-surface-variant:          #f4f4f5;   /* zinc-100 */
-  --color-on-surface-variant:       #52525b;   /* zinc-600 */
-  --color-surface-tint:             #6d28d9;
-  --color-inverse-surface:          #18181b;   /* zinc-900 */
-  --color-inverse-on-surface:       #fafafa;   /* zinc-50 */
-  --color-surface-bright:           #ffffff;
-  --color-surface-dim:              #e4e4e7;   /* zinc-200 */
+  /* ── Surface & Background — cream notebook palette ───────────────────── */
+  --color-background:               #faf9f0;   /* cream */
+  --color-on-background:            #1c1410;   /* ink */
+  --color-surface:                  #faf9f0;   /* cream */
+  --color-on-surface:               #1c1410;   /* ink */
+  --color-surface-variant:          #f0ede0;
+  --color-on-surface-variant:       #3d2c22;   /* inkLight */
+  --color-surface-tint:             #1a3a5c;
+  --color-inverse-surface:          #1c1410;
+  --color-inverse-on-surface:       #faf9f0;
+  --color-surface-bright:           #faf9f0;
+  --color-surface-dim:              #ddd7c0;
 
-  /* Surface containers — subtle layering for cards, sidebars, modals */
-  --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low:    #fafafa;   /* zinc-50 */
-  --color-surface-container:        #f4f4f5;   /* zinc-100 */
-  --color-surface-container-high:   #e4e4e7;   /* zinc-200 */
-  --color-surface-container-highest:#d4d4d8;   /* zinc-300 */
+  /* Surface containers */
+  --color-surface-container-lowest: #faf9f0;
+  --color-surface-container-low:    #f5f3e8;
+  --color-surface-container:        #ede9d8;
+  --color-surface-container-high:   #e5e0cc;
+  --color-surface-container-highest:#ddd7c0;
 
   /* ── Outline / Border ────────────────────────────────────────────────── */
-  --color-outline:                  #71717a;   /* zinc-500 */
-  --color-outline-variant:          #e4e4e7;   /* zinc-200 */
+  --color-outline:                  #8a7f6e;
+  --color-outline-variant:          #d4cdb8;
 
-  /* ── Typography (all Inter) ──────────────────────────────────────────── */
-  --font-manrope:   "Inter", system-ui, sans-serif;
-  --font-newsreader:"Inter", system-ui, sans-serif;
-  --font-inter:     "Inter", system-ui, sans-serif;
-  --font-headline:  "Inter", system-ui, sans-serif;
-  --font-body:      "Inter", system-ui, sans-serif;
-  --font-label:     "Inter", system-ui, sans-serif;
+  /* ── Typography ──────────────────────────────────────────────────────── */
+  --font-manrope:   "Patrick Hand", "Inter", system-ui, sans-serif;
+  --font-newsreader:"Kalam", cursive;
+  --font-inter:     "Patrick Hand", "Inter", system-ui, sans-serif;
+  --font-headline:  "Kalam", cursive;
+  --font-body:      "Patrick Hand", "Inter", system-ui, sans-serif;
+  --font-label:     "Patrick Hand", "Inter", system-ui, sans-serif;
   --font-mono:      ui-monospace, "Cascadia Code", "Fira Mono", monospace;
 }
 
@@ -161,7 +161,7 @@ html {
 }
 
 body {
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: "Patrick Hand", "Inter", system-ui, sans-serif;
   font-optical-sizing: auto;
   background-color: var(--color-background);
   color: var(--color-on-surface);
@@ -244,6 +244,100 @@ input[type="range"] {
 .animate-fade-up > *:nth-child(3) { animation-delay: 80ms; }
 .animate-fade-up > *:nth-child(4) { animation-delay: 120ms; }
 .animate-fade-up > *:nth-child(5) { animation-delay: 160ms; }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   RETRO NOTEBOOK — global keyframes and utility classes
+───────────────────────────────────────────────────────────────────────────── */
+
+@keyframes wiggle {
+  0%   { transform: rotate(-1deg); }
+  25%  { transform: rotate(1.5deg); }
+  50%  { transform: rotate(-1deg); }
+  75%  { transform: rotate(1deg); }
+  100% { transform: rotate(-1deg); }
+}
+
+@keyframes peel {
+  0%   { transform: perspective(300px) rotateX(0deg) rotate(-1deg); }
+  100% { transform: perspective(300px) rotateX(-12deg) rotate(-1deg); box-shadow: 4px 10px 20px rgba(0,0,0,0.25); }
+}
+
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0px) rotate(-1deg); }
+  50%       { transform: translateY(-6px) rotate(-1deg); }
+}
+
+@keyframes chalk-draw {
+  from { opacity: 0; letter-spacing: 0.2em; }
+  to   { opacity: 1; letter-spacing: 0.05em; }
+}
+
+.sticky-wiggle:hover { animation: wiggle 0.4s ease-in-out; }
+.sticky-peel:hover   { animation: peel 0.3s ease-out forwards; }
+.card-float          { animation: float-slow 4s ease-in-out infinite; }
+
+/* Notebook lined paper background */
+.notebook-bg {
+  background-color: #faf9f0;
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 31px,
+      rgba(147,197,253,0.4) 31px,
+      rgba(147,197,253,0.4) 32px
+    ),
+    linear-gradient(
+      to right,
+      transparent 51px,
+      rgba(239,68,68,0.35) 51px,
+      rgba(239,68,68,0.35) 52px,
+      transparent 52px
+    );
+}
+
+/* Graph paper background (for cards) */
+.graph-bg {
+  background-color: #f8f7ee;
+  background-image:
+    linear-gradient(rgba(99,102,241,0.12) 1px, transparent 1px),
+    linear-gradient(to right, rgba(99,102,241,0.12) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Retro card — graph paper look */
+.retro-card {
+  background-color: #f8f7ee;
+  background-image:
+    linear-gradient(rgba(99,102,241,0.12) 1px, transparent 1px),
+    linear-gradient(to right, rgba(99,102,241,0.12) 1px, transparent 1px);
+  background-size: 24px 24px;
+  border: 1px solid #e0d9c8;
+  border-radius: 3px;
+  box-shadow: 2px 3px 8px rgba(0,0,0,0.08);
+}
+
+/* Sticky note */
+.sticky-note {
+  background-color: #fef08a;
+  border-radius: 2px;
+  box-shadow: 2px 3px 8px rgba(0,0,0,0.15);
+  transform: rotate(-1deg);
+  padding: 16px 18px;
+}
+
+/* Retro heading — Kalam font */
+.retro-heading {
+  font-family: 'Kalam', cursive;
+  font-weight: 700;
+  color: #1c1410;
+}
+
+/* Retro label — Patrick Hand font */
+.retro-label {
+  font-family: 'Patrick Hand', cursive;
+  color: #3d2c22;
+}
 
 /* ─────────────────────────────────────────────────────────────────────────────
    SKELETON LOADER ANIMATION
@@ -396,7 +490,7 @@ input[type="range"] {
   border-radius: 0.625rem;
   color: var(--color-on-surface);
   font-size: 0.875rem;
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: "Patrick Hand", "Inter", system-ui, sans-serif;
   outline: none;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
@@ -520,17 +614,18 @@ input[type="range"] {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: color-mix(in srgb, var(--color-primary) 60%, var(--color-on-surface-variant));
-  font-family: "Inter", system-ui, sans-serif;
+  color: #8a7f6e;
+  font-family: "Patrick Hand", "Inter", system-ui, sans-serif;
   margin-bottom: 0.375rem;
 }
 
 .page-title {
   font-size: 2rem;
   font-weight: 700;
-  color: var(--color-on-surface);
+  color: #1c1410;
   line-height: 1.15;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.01em;
+  font-family: "Kalam", cursive;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────

@@ -67,9 +67,9 @@ function NotificationPanel({ onClose }: { onClose: () => void }) {
   const hasItems = dueCards.length > 0 || processing.length > 0;
 
   return (
-    <div className="absolute right-0 top-11 w-80 bg-surface-container-low border border-outline-variant rounded-xl shadow-2xl z-50 overflow-hidden">
-      <div className="px-4 py-3 border-b border-outline-variant flex justify-between items-center">
-        <h3 className="text-sm font-semibold text-on-surface">Notifications</h3>
+    <div className="absolute right-0 top-11 w-80 rounded-xl shadow-2xl z-50 overflow-hidden" style={{ backgroundColor: '#f5f3e8', border: '1px solid #d4cdb8' }}>
+      <div className="px-4 py-3 flex justify-between items-center" style={{ borderBottom: '1px solid #d4cdb8' }}>
+        <h3 className="text-sm font-semibold retro-heading">Notifications</h3>
         {hasItems && (
           <span className="text-xs text-on-surface-variant">
             {dueCards.length + processing.length} pending
@@ -92,14 +92,14 @@ function NotificationPanel({ onClose }: { onClose: () => void }) {
           <p className="text-xs text-on-surface-variant mt-1">No pending reviews or documents.</p>
         </div>
       ) : (
-        <div className="divide-y divide-outline-variant max-h-72 overflow-y-auto">
+        <div className="divide-y max-h-72 overflow-y-auto" style={{ borderColor: '#d4cdb8' }}>
           {dueCards.length > 0 && (
             <button
               onClick={() => { navigate('/flashcards'); onClose(); }}
-              className="w-full flex items-start gap-3 p-4 hover:bg-surface-container transition-colors text-left"
+              className="w-full flex items-start gap-3 p-4 hover:bg-black/5 transition-colors text-left"
             >
-              <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0 mt-0.5">
-                <span className="material-symbols-outlined text-primary text-[16px]">quiz</span>
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5" style={{ backgroundColor: 'rgba(26,58,92,0.1)' }}>
+                <span className="material-symbols-outlined text-[16px]" style={{ color: '#1a3a5c' }}>quiz</span>
               </div>
               <div>
                 <p className="text-sm font-medium text-on-surface">
@@ -145,35 +145,37 @@ function StudyStatsPanel({ onClose }: { onClose: () => void }) {
   const streak = useMemo(() => computeStreak(sessions), [sessions]);
 
   return (
-    <div className="absolute right-0 top-11 w-64 bg-surface-container-low border border-outline-variant rounded-xl shadow-2xl z-50 overflow-hidden">
-      <div className="p-4 border-b border-outline-variant">
+    <div className="absolute right-0 top-11 w-64 rounded-xl shadow-2xl z-50 overflow-hidden" style={{ backgroundColor: '#f5f3e8', border: '1px solid #d4cdb8' }}>
+      <div className="p-4" style={{ borderBottom: '1px solid #d4cdb8' }}>
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-surface-container-high flex items-center justify-center flex-shrink-0">
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: '#e5e0cc' }}>
             <span className="material-symbols-outlined text-[20px] text-warning">local_fire_department</span>
           </div>
           <div>
             {loading ? (
               <div className="skeleton h-6 w-12 mb-1" />
             ) : (
-              <p className="text-lg font-bold text-on-surface leading-none">
-                {streak} <span className="text-sm font-normal text-on-surface-variant">day{streak !== 1 ? 's' : ''}</span>
+              <p className="text-lg font-bold leading-none retro-heading">
+                {streak} <span className="text-sm font-normal retro-label">day{streak !== 1 ? 's' : ''}</span>
               </p>
             )}
-            <p className="text-xs text-on-surface-variant">Study streak</p>
+            <p className="text-xs retro-label">Study streak</p>
           </div>
         </div>
       </div>
       <div className="p-3 space-y-2">
         <button
           onClick={() => { navigate('/study'); onClose(); }}
-          className="w-full flex items-center gap-2.5 px-3 py-2.5 bg-primary text-on-primary rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
+          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity sticky-wiggle"
+          style={{ backgroundColor: '#fef08a', color: '#1c1410', fontFamily: "'Patrick Hand', cursive", boxShadow: '2px 2px 0 rgba(0,0,0,0.12)' }}
         >
           <span className="material-symbols-outlined text-[17px]">psychology</span>
           Start Study Session
         </button>
         <button
           onClick={() => { navigate('/flashcards'); onClose(); }}
-          className="w-full flex items-center gap-2.5 px-3 py-2.5 bg-surface-container text-on-surface rounded-lg text-sm font-semibold hover:bg-surface-container-high transition-colors"
+          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold hover:bg-black/5 transition-colors"
+          style={{ backgroundColor: '#ede9d8', color: '#1c1410', fontFamily: "'Patrick Hand', cursive" }}
         >
           <span className="material-symbols-outlined text-[17px]">quiz</span>
           Review Flashcards
@@ -182,6 +184,16 @@ function StudyStatsPanel({ onClose }: { onClose: () => void }) {
     </div>
   );
 }
+
+// ── Retro notebook background style objects ────────────────────────────────
+
+const notebookBgStyle: React.CSSProperties = {
+  backgroundColor: '#faf9f0',
+  backgroundImage: [
+    'repeating-linear-gradient(to bottom, transparent 0px, transparent 31px, rgba(147,197,253,0.4) 31px, rgba(147,197,253,0.4) 32px)',
+    'linear-gradient(to right, transparent 51px, rgba(239,68,68,0.35) 51px, rgba(239,68,68,0.35) 52px, transparent 52px)',
+  ].join(', '),
+};
 
 // ── Nav item ───────────────────────────────────────────────────────────────
 
@@ -202,13 +214,13 @@ function NavItem({
     <Link
       to={to}
       onClick={onClick}
-      className={`
-        flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-100
-        ${active
-          ? 'bg-primary/10 text-primary font-semibold'
-          : 'text-on-surface-variant font-medium hover:text-on-surface hover:bg-surface-container'
-        }
-      `}
+      className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-100"
+      style={{
+        fontFamily: "'Patrick Hand', cursive",
+        backgroundColor: active ? 'rgba(26,58,92,0.1)' : 'transparent',
+        color: active ? '#1a3a5c' : '#3d2c22',
+        fontWeight: active ? 700 : 500,
+      }}
     >
       <span
         className="material-symbols-outlined text-[18px] flex-shrink-0"
@@ -235,6 +247,17 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const [showSupport, setShowSupport] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [scrolled, setScrolled] = useState(false);
+
+  // Load retro fonts globally
+  useEffect(() => {
+    const id = 'retro-fonts-layout';
+    if (document.getElementById(id)) return;
+    const link = document.createElement('link');
+    link.id = id;
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Kalam:wght@300;400;700&family=Patrick+Hand&display=swap';
+    document.head.appendChild(link);
+  }, []);
 
   const notifRef = useRef<HTMLDivElement>(null);
   const statsRef = useRef<HTMLDivElement>(null);
@@ -278,7 +301,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const initials = (user?.firstName?.[0] ?? '') + (user?.lastName?.[0] ?? '') || 'U';
 
   return (
-    <div className="min-h-screen bg-background text-on-surface">
+    <div className="min-h-screen text-on-surface" style={notebookBgStyle}>
 
       {/* ── Mobile sidebar backdrop ─────────────────────────────────────── */}
       {sidebarOpen && (
@@ -293,29 +316,30 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       <nav
         className={`
           fixed left-0 top-0 h-screen w-60 flex flex-col
-          bg-surface-container-low
-          border-r border-outline-variant
           z-50 transition-transform duration-200
           lg:translate-x-0
           ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
         `}
+        style={{ backgroundColor: '#f5f3e8', borderRight: '1px solid #d4cdb8' }}
       >
         {/* Brand */}
-        <div className="h-14 flex items-center px-5 border-b border-outline-variant flex-shrink-0">
+        <div className="h-14 flex items-center px-5 flex-shrink-0" style={{ borderBottom: '1px solid #d4cdb8' }}>
           <Link
             to="/dashboard"
             className="flex items-center gap-2.5"
             onClick={() => setSidebarOpen(false)}
           >
-            <div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center flex-shrink-0">
+            <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: '#1a3a5c' }}>
               <span
-                className="material-symbols-outlined text-on-primary text-[17px]"
-                style={{ fontVariationSettings: "'FILL' 1" }}
+                className="material-symbols-outlined text-[17px]"
+                style={{ color: '#ffffff', fontVariationSettings: "'FILL' 1" }}
               >
                 lightbulb
               </span>
             </div>
-            <span className="brand-wordmark"><span className="brand-study">Study</span><span className="brand-foresight">Foresight</span></span>
+            <span style={{ fontFamily: "'Kalam', cursive", fontWeight: 700, fontSize: '1.1rem', color: '#1c1410' }}>
+              StudyForesight
+            </span>
           </Link>
         </div>
 
@@ -335,7 +359,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
           </div>
 
           {/* Divider + secondary nav */}
-          <div className="mt-4 pt-4 border-t border-outline-variant space-y-0.5">
+          <div className="mt-4 pt-4 space-y-0.5" style={{ borderTop: '1px solid #d4cdb8' }}>
             <NavItem
               icon="settings"
               label="Settings"
@@ -354,17 +378,19 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         </div>
 
         {/* Bottom actions */}
-        <div className="border-t border-outline-variant p-3 flex-shrink-0 space-y-0.5">
+        <div className="p-3 flex-shrink-0 space-y-0.5" style={{ borderTop: '1px solid #d4cdb8' }}>
           <button
             onClick={() => setShowSupport(true)}
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl w-full text-sm font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
+            className="flex items-center gap-3 px-3 py-2.5 rounded-lg w-full text-sm font-medium transition-colors hover:bg-black/5"
+            style={{ fontFamily: "'Patrick Hand', cursive", color: '#3d2c22' }}
           >
             <span className="material-symbols-outlined text-[18px]">help_outline</span>
             <span>Support</span>
           </button>
           <button
             onClick={handleLogout}
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl w-full text-sm font-medium text-on-surface-variant hover:text-error hover:bg-error/5 transition-colors"
+            className="flex items-center gap-3 px-3 py-2.5 rounded-lg w-full text-sm font-medium transition-colors hover:bg-error/5 hover:text-error"
+            style={{ fontFamily: "'Patrick Hand', cursive", color: '#3d2c22' }}
           >
             <span className="material-symbols-outlined text-[18px]">logout</span>
             <span>Sign out</span>
@@ -374,13 +400,11 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
       {/* ── Top Header ─────────────────────────────────────────────────── */}
       <header
-        className={`
-          fixed top-0 left-0 right-0 lg:left-60 z-40 h-14
-          flex items-center justify-between px-4 lg:px-6
-          bg-background/90 backdrop-blur-xl
-          transition-[border-color] duration-150
-          ${scrolled ? 'border-b border-outline-variant' : 'border-b border-transparent'}
-        `}
+        className="fixed top-0 left-0 right-0 lg:left-60 z-40 h-14 flex items-center justify-between px-4 lg:px-6 backdrop-blur-xl transition-all duration-150"
+        style={{
+          backgroundColor: 'rgba(250,249,240,0.95)',
+          borderBottom: scrolled ? '1px solid rgba(147,197,253,0.4)' : '1px solid transparent',
+        }}
       >
         {/* Left: hamburger + search */}
         <div className="flex items-center gap-3 flex-1 max-w-sm">
@@ -407,13 +431,13 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               onKeyDown={handleSearchKeyDown}
-              className="
-                w-full h-8 pl-9 pr-3 text-sm
-                bg-surface-container border border-outline-variant rounded-lg
-                text-on-surface placeholder:text-on-surface-variant/50
-                focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/10
-                transition-[border-color,box-shadow] duration-150
-              "
+              className="w-full h-8 pl-9 pr-3 text-sm rounded-lg focus:outline-none transition-all duration-150"
+              style={{
+                backgroundColor: '#faf9f0',
+                border: '1px solid #8a7f6e',
+                color: '#1c1410',
+                fontFamily: "'Patrick Hand', cursive",
+              }}
             />
           </div>
         </div>
@@ -450,13 +474,14 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
           {/* Upload CTA */}
           <Link
             to="/documents"
-            className="
-              flex items-center gap-1.5 h-8 px-3
-              bg-primary text-on-primary
-              rounded-lg text-sm font-semibold
-              hover:opacity-90 active:scale-[0.97]
-              transition-[opacity,transform] duration-100
-            "
+            className="flex items-center gap-1.5 h-8 px-3 rounded-lg text-sm font-semibold active:scale-[0.97] transition-transform duration-100 sticky-wiggle"
+            style={{
+              backgroundColor: '#fef08a',
+              color: '#1c1410',
+              boxShadow: '2px 3px 0 rgba(0,0,0,0.18)',
+              transform: 'rotate(-1deg)',
+              fontFamily: "'Patrick Hand', cursive",
+            }}
           >
             <span className="material-symbols-outlined text-[15px]">upload_file</span>
             <span className="hidden sm:inline">Upload</span>
@@ -480,8 +505,8 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
             </button>
 
             {showAvatarMenu && (
-              <div className="absolute right-0 top-10 w-52 bg-surface-container-low border border-outline-variant rounded-xl shadow-2xl py-1.5 z-50">
-                <div className="px-4 py-2.5 border-b border-outline-variant mb-1">
+              <div className="absolute right-0 top-10 w-52 rounded-xl shadow-2xl py-1.5 z-50" style={{ backgroundColor: '#f5f3e8', border: '1px solid #d4cdb8' }}>
+                <div className="px-4 py-2.5 mb-1" style={{ borderBottom: '1px solid #d4cdb8' }}>
                   <p className="text-sm font-semibold text-on-surface truncate">
                     {user?.firstName} {user?.lastName}
                   </p>
@@ -492,20 +517,20 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                 <Link
                   to="/account"
                   onClick={() => setShowAvatarMenu(false)}
-                  className="flex items-center gap-2.5 px-4 py-2 text-sm text-on-surface hover:bg-surface-container transition-colors"
+                  className="flex items-center gap-2.5 px-4 py-2 text-sm hover:bg-black/5 transition-colors retro-label"
                 >
-                  <span className="material-symbols-outlined text-[15px] text-on-surface-variant">person</span>
+                  <span className="material-symbols-outlined text-[15px]" style={{ color: '#8a7f6e' }}>person</span>
                   Account
                 </Link>
                 <Link
                   to="/settings"
                   onClick={() => setShowAvatarMenu(false)}
-                  className="flex items-center gap-2.5 px-4 py-2 text-sm text-on-surface hover:bg-surface-container transition-colors"
+                  className="flex items-center gap-2.5 px-4 py-2 text-sm hover:bg-black/5 transition-colors retro-label"
                 >
-                  <span className="material-symbols-outlined text-[15px] text-on-surface-variant">settings</span>
+                  <span className="material-symbols-outlined text-[15px]" style={{ color: '#8a7f6e' }}>settings</span>
                   Settings
                 </Link>
-                <div className="border-t border-outline-variant my-1" />
+                <div className="my-1" style={{ borderTop: '1px solid #d4cdb8' }} />
                 <button
                   onClick={handleLogout}
                   className="flex items-center gap-2.5 px-4 py-2 text-sm text-error hover:bg-error/5 transition-colors w-full text-left"
@@ -520,7 +545,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       </header>
 
       {/* ── Main Content ────────────────────────────────────────────────── */}
-      <main className="pt-14 pb-16 lg:ml-60 min-h-screen">
+      <main className="pt-14 pb-16 lg:ml-60 min-h-screen" style={notebookBgStyle}>
         <div className="px-5 lg:px-8 max-w-screen-xl mx-auto py-8 animate-fade-up">
           {children}
         </div>

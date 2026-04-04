@@ -103,20 +103,16 @@ export const History = () => {
         {/* Quick stats */}
         {!loading && sessions.length > 0 && (
           <div className="grid grid-cols-3 gap-4 mb-8">
-            <div className="bg-surface-container-low border border-outline-variant rounded-xl p-4 text-center">
-              <p className="text-2xl font-bold text-on-surface">{sessions.length}</p>
-              <p className="text-xs text-on-surface-variant mt-0.5 font-medium uppercase tracking-wide">Sessions</p>
-            </div>
-            <div className="bg-surface-container-low border border-outline-variant rounded-xl p-4 text-center">
-              <p className="text-2xl font-bold text-on-surface">{totalMessages}</p>
-              <p className="text-xs text-on-surface-variant mt-0.5 font-medium uppercase tracking-wide">Messages</p>
-            </div>
-            <div className="bg-surface-container-low border border-outline-variant rounded-xl p-4 text-center">
-              <p className="text-2xl font-bold text-on-surface">
-                {sessions.length > 0 ? Math.round(totalMessages / sessions.length) : 0}
-              </p>
-              <p className="text-xs text-on-surface-variant mt-0.5 font-medium uppercase tracking-wide">Avg. msgs</p>
-            </div>
+            {[
+              { value: sessions.length, label: 'Sessions' },
+              { value: totalMessages, label: 'Messages' },
+              { value: sessions.length > 0 ? Math.round(totalMessages / sessions.length) : 0, label: 'Avg. msgs' },
+            ].map(({ value, label }) => (
+              <div key={label} className="p-4 text-center" style={{ backgroundColor: '#f8f7ee', backgroundImage: 'linear-gradient(rgba(99,102,241,0.12) 1px, transparent 1px), linear-gradient(to right, rgba(99,102,241,0.12) 1px, transparent 1px)', backgroundSize: '24px 24px', border: '1px solid #e0d9c8', borderRadius: 3, boxShadow: '2px 3px 8px rgba(0,0,0,0.07)' }}>
+                <p className="text-2xl font-bold retro-heading">{value}</p>
+                <p className="text-xs mt-0.5 font-medium uppercase tracking-wide retro-label">{label}</p>
+              </div>
+            ))}
           </div>
         )}
 
@@ -165,11 +161,11 @@ export const History = () => {
           <div className="space-y-8">
             {groups.map(({ label, sessions: group }) => (
               <div key={label}>
-                <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant/50 mb-3">
+                <p className="text-xs font-bold uppercase tracking-widest mb-3 retro-label" style={{ opacity: 0.6 }}>
                   {label}
                 </p>
-                <div className="bg-surface-container-low border border-outline-variant rounded-2xl overflow-hidden">
-                  <div className="divide-y divide-outline-variant">
+                <div className="overflow-hidden" style={{ backgroundColor: '#f8f7ee', backgroundImage: 'linear-gradient(rgba(99,102,241,0.12) 1px, transparent 1px), linear-gradient(to right, rgba(99,102,241,0.12) 1px, transparent 1px)', backgroundSize: '24px 24px', border: '1px solid #e0d9c8', borderRadius: 3 }}>
+                  <div className="divide-y" style={{ borderColor: '#e0d9c8' }}>
                     {group.map(session => {
                       const modeKey = session.tutoringMode?.toLowerCase() ?? '';
                       const modeLabel = MODE_LABELS[modeKey] ?? 'Chat';
@@ -178,10 +174,10 @@ export const History = () => {
                         <button
                           key={session.sessionId}
                           onClick={() => navigate(`/study?session=${session.sessionId}`)}
-                          className="w-full flex items-center gap-4 px-5 py-4 hover:bg-surface-container transition-colors text-left group"
+                          className="w-full flex items-center gap-4 px-5 py-4 hover:bg-black/5 transition-colors text-left group"
                         >
-                          <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-                            <span className="material-symbols-outlined text-primary text-[17px]">chat</span>
+                          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'rgba(26,58,92,0.1)' }}>
+                            <span className="material-symbols-outlined text-[17px]" style={{ color: '#1a3a5c' }}>chat</span>
                           </div>
                           <div className="flex-1 min-w-0">
                             <p className="font-semibold text-sm text-on-surface truncate">

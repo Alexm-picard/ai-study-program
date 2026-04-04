@@ -43,6 +43,18 @@ function Toggle({
 
 // ── Section wrapper ───────────────────────────────────────────────────────
 
+const graphCardStyle: React.CSSProperties = {
+  backgroundColor: '#f8f7ee',
+  backgroundImage: [
+    'linear-gradient(rgba(99,102,241,0.12) 1px, transparent 1px)',
+    'linear-gradient(to right, rgba(99,102,241,0.12) 1px, transparent 1px)',
+  ].join(', '),
+  backgroundSize: '24px 24px',
+  border: '1px solid #e0d9c8',
+  borderRadius: 3,
+  boxShadow: '2px 3px 8px rgba(0,0,0,0.07)',
+};
+
 function SettingsSection({
   title,
   description,
@@ -53,11 +65,11 @@ function SettingsSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="bg-surface-container-low border border-outline-variant rounded-2xl overflow-hidden mb-4">
-      <div className="px-6 py-5 border-b border-outline-variant">
-        <h2 className="font-semibold text-on-surface">{title}</h2>
+    <section className="overflow-hidden mb-4" style={graphCardStyle}>
+      <div className="px-6 py-5" style={{ borderBottom: '1px solid #e0d9c8' }}>
+        <h2 className="font-semibold retro-heading">{title}</h2>
         {description && (
-          <p className="text-sm text-on-surface-variant mt-0.5">{description}</p>
+          <p className="text-sm mt-0.5 retro-label">{description}</p>
         )}
       </div>
       <div className="px-6 py-5">

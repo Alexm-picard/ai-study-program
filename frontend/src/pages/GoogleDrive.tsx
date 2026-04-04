@@ -2,6 +2,20 @@ import { useState, useEffect, useRef } from 'react';
 import { api } from '../lib/api';
 import type { DriveFile } from '../types';
 import { Layout } from '../components/Layout';
+import type React from 'react';
+
+// ── Retro style objects ────────────────────────────────────────────────────
+const graphCardStyle: React.CSSProperties = {
+  backgroundColor: '#f8f7ee',
+  backgroundImage: [
+    'linear-gradient(rgba(99,102,241,0.12) 1px, transparent 1px)',
+    'linear-gradient(to right, rgba(99,102,241,0.12) 1px, transparent 1px)',
+  ].join(', '),
+  backgroundSize: '24px 24px',
+  border: '1px solid #e0d9c8',
+  borderRadius: 3,
+  boxShadow: '2px 3px 8px rgba(0,0,0,0.08)',
+};
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -113,7 +127,7 @@ function DriveCard({
   const meta = getFileMeta(file.name, file.mimeType);
 
   return (
-    <div className="group relative bg-surface-container-low rounded-2xl border border-outline-variant hover:border-outline hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col">
+    <div className="group relative overflow-hidden flex flex-col transition-all duration-200 hover:shadow-md sticky-wiggle" style={graphCardStyle}>
       {/* Thumbnail area */}
       <ThumbnailArea file={file} meta={meta} imported={imported} />
 
@@ -291,15 +305,15 @@ export const GoogleDrive = () => {
 
       ) : !connected ? (
         /* Not connected */
-        <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-12 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-surface-container-high flex items-center justify-center mx-auto mb-5">
-            <span className="material-symbols-outlined text-on-surface-variant text-3xl">add_to_drive</span>
+        <div className="p-12 text-center" style={graphCardStyle}>
+          <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-5" style={{ backgroundColor: '#e5e0cc' }}>
+            <span className="material-symbols-outlined text-3xl" style={{ color: '#8a7f6e' }}>add_to_drive</span>
           </div>
-          <h2 className="text-xl font-bold text-on-surface mb-2">Connect Google Drive</h2>
-          <p className="text-sm text-on-surface-variant mb-5 max-w-sm mx-auto leading-relaxed">
+          <h2 className="text-xl font-bold mb-2 retro-heading">Connect Google Drive</h2>
+          <p className="text-sm mb-5 max-w-sm mx-auto leading-relaxed retro-label">
             Import study materials directly from your Google Drive. PDFs, documents, presentations, and more.
           </p>
-          <div className="text-left bg-surface-container rounded-xl px-4 py-3 mb-6 max-w-sm mx-auto space-y-2">
+          <div className="text-left rounded-lg px-4 py-3 mb-6 max-w-sm mx-auto space-y-2" style={{ backgroundColor: '#ede9d8', border: '1px solid #d4cdb8' }}>
             <p className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">Permissions requested</p>
             <div className="flex items-start gap-2">
               <span className="material-symbols-outlined text-[15px] text-primary mt-0.5 flex-shrink-0">check_circle</span>
@@ -351,29 +365,32 @@ export const GoogleDrive = () => {
               {/* Search */}
               <div className="relative">
                 <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-                  <span className="material-symbols-outlined text-[15px] text-on-surface-variant">search</span>
+                  <span className="material-symbols-outlined text-[15px]" style={{ color: '#8a7f6e' }}>search</span>
                 </span>
                 <input
                   type="search"
                   placeholder="Filter files…"
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
-                  className="pl-9 pr-3 py-2 h-8 bg-surface-container-low border border-outline-variant rounded-lg text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/10 transition-[border-color,box-shadow] w-44"
+                  className="pl-9 pr-3 py-2 h-8 rounded-lg text-sm focus:outline-none transition-all w-44"
+                  style={{ backgroundColor: '#faf9f0', border: '1px solid #8a7f6e', color: '#1c1410', fontFamily: "'Patrick Hand', cursive" }}
                 />
               </div>
 
               {/* Sort */}
-              <div className="flex items-center gap-0.5 bg-surface-container-low border border-outline-variant rounded-lg p-1">
+              <div className="flex items-center gap-0.5 rounded-lg p-1" style={{ backgroundColor: '#f5f3e8', border: '1px solid #d4cdb8' }}>
                 {SORT_OPTIONS.map(({ key, icon, label }) => (
                   <button
                     key={key}
                     onClick={() => setSortKey(key)}
                     title={label}
-                    className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-all ${
-                      sortKey === key
-                        ? 'bg-surface text-primary shadow-sm'
-                        : 'text-on-surface-variant hover:text-on-surface'
-                    }`}
+                    className="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-all"
+                    style={{
+                      fontFamily: "'Patrick Hand', cursive",
+                      backgroundColor: sortKey === key ? '#faf9f0' : 'transparent',
+                      color: sortKey === key ? '#1a3a5c' : '#3d2c22',
+                      boxShadow: sortKey === key ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                    }}
                   >
                     <span className="material-symbols-outlined text-[15px]">{icon}</span>
                     <span className="hidden sm:inline">{label}</span>

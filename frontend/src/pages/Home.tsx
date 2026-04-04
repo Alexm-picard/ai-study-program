@@ -40,6 +40,20 @@ function getStatusMeta(status: string): { label: string; chip: string } {
   }
 }
 
+// ── Retro style objects ────────────────────────────────────────────────────
+
+const graphCardStyle: React.CSSProperties = {
+  backgroundColor: '#f8f7ee',
+  backgroundImage: [
+    'linear-gradient(rgba(99,102,241,0.12) 1px, transparent 1px)',
+    'linear-gradient(to right, rgba(99,102,241,0.12) 1px, transparent 1px)',
+  ].join(', '),
+  backgroundSize: '24px 24px',
+  border: '1px solid #e0d9c8',
+  borderRadius: 3,
+  boxShadow: '2px 3px 8px rgba(0,0,0,0.08)',
+};
+
 // ── Stat card ─────────────────────────────────────────────────────────────
 
 function StatCard({
@@ -62,19 +76,19 @@ function StatCard({
   iconColor?: string;
 }) {
   const inner = (
-    <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-5 flex items-start gap-4 transition-all duration-150 hover:border-outline hover:shadow-sm">
+    <div className="p-5 flex items-start gap-4 transition-all duration-150 hover:shadow-md" style={graphCardStyle}>
       <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${iconBg ?? 'bg-primary/10'}`}>
         <span className={`material-symbols-outlined text-[20px] ${iconColor ?? 'text-primary'}`}>{icon}</span>
       </div>
       <div className="min-w-0">
-        <p className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">{label}</p>
+        <p className="text-xs font-semibold uppercase tracking-wide retro-label">{label}</p>
         {loading ? (
           <div className="skeleton h-6 w-16 mt-1 rounded" />
         ) : (
-          <p className="text-xl font-bold text-on-surface mt-0.5 leading-none">{value}</p>
+          <p className="text-xl font-bold mt-0.5 leading-none retro-heading">{value}</p>
         )}
         {sub && !loading && (
-          <p className="text-xs text-on-surface-variant mt-1">{sub}</p>
+          <p className="text-xs mt-1 retro-label">{sub}</p>
         )}
       </div>
     </div>
@@ -178,9 +192,9 @@ export const Home = () => {
 
       {/* ── New user onboarding ──────────────────────────────────────── */}
       {isNewUser && (
-        <section className="mb-8 bg-primary/5 border border-primary/15 rounded-2xl p-7">
+        <section className="mb-8 p-7" style={{ ...graphCardStyle, borderRadius: 3 }}>
           <div className="flex items-start gap-5">
-            <div className="w-12 h-12 rounded-2xl bg-primary/15 flex items-center justify-center flex-shrink-0">
+            <div className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'rgba(26,58,92,0.12)' }}>
               <span
                 className="material-symbols-outlined text-primary text-2xl"
                 style={{ fontVariationSettings: "'FILL' 1" }}
@@ -273,9 +287,9 @@ export const Home = () => {
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
 
         {/* ── Recent documents — col-span-3 ──────────────────────────── */}
-        <section className="lg:col-span-3 bg-surface-container-low border border-outline-variant rounded-2xl overflow-hidden">
-          <div className="flex items-center justify-between px-6 py-4 border-b border-outline-variant">
-            <h2 className="font-semibold text-on-surface text-sm">Recent Documents</h2>
+        <section className="lg:col-span-3 overflow-hidden" style={{ ...graphCardStyle, borderRadius: 3 }}>
+          <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: '1px solid #e0d9c8' }}>
+            <h2 className="text-sm retro-heading">Recent Documents</h2>
             <Link
               to="/documents"
               className="text-xs font-semibold text-primary hover:opacity-80 transition-opacity flex items-center gap-1"
@@ -286,7 +300,7 @@ export const Home = () => {
           </div>
 
           {loading ? (
-            <div className="divide-y divide-outline-variant">
+            <div className="divide-y" style={{ borderColor: '#e0d9c8' }}>
               {[1, 2, 3].map(i => (
                 <div key={i} className="flex items-center gap-4 px-6 py-4">
                   <div className="skeleton w-10 h-11 rounded-lg flex-shrink-0" />
@@ -299,8 +313,8 @@ export const Home = () => {
             </div>
           ) : recentDocs.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center px-6">
-              <div className="w-14 h-14 rounded-2xl bg-surface-container-high flex items-center justify-center mb-4">
-                <span className="material-symbols-outlined text-on-surface-variant text-2xl">folder_open</span>
+              <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-4" style={{ backgroundColor: '#e5e0cc' }}>
+                <span className="material-symbols-outlined text-2xl" style={{ color: '#8a7f6e' }}>folder_open</span>
               </div>
               <p className="font-semibold text-on-surface-variant text-sm">No documents yet</p>
               <p className="text-xs text-on-surface-variant/60 mt-1 max-w-xs">Upload a PDF, DOCX, or text file to start generating flashcards.</p>
@@ -310,14 +324,14 @@ export const Home = () => {
               </Link>
             </div>
           ) : (
-            <div className="divide-y divide-outline-variant">
+            <div className="divide-y" style={{ borderColor: '#e0d9c8' }}>
               {recentDocs.map(doc => {
                 const { icon, bg, text } = getDocMeta(doc.fileType);
                 const { label, chip } = getStatusMeta(doc.processingStatus);
                 return (
                   <div
                     key={doc.documentId}
-                    className="flex items-center gap-4 px-6 py-4 hover:bg-surface-container transition-colors group cursor-default"
+                    className="flex items-center gap-4 px-6 py-4 hover:bg-black/5 transition-colors group cursor-default"
                   >
                     <div className={`w-10 h-11 rounded-lg flex items-center justify-center flex-shrink-0 ${bg}`}>
                       <span className={`material-symbols-outlined text-[19px] ${text}`}>{icon}</span>
@@ -351,29 +365,30 @@ export const Home = () => {
         <div className="lg:col-span-2 space-y-4">
 
           {/* ── Flashcard CTA ──────────────────────────────────────── */}
-          <section className="bg-primary text-on-primary rounded-2xl p-6 relative overflow-hidden">
-            <div className="absolute -top-8 -right-8 w-32 h-32 rounded-full bg-white/5 pointer-events-none" />
-            <div className="absolute -bottom-10 -left-6 w-28 h-28 rounded-full bg-white/5 pointer-events-none" />
+          <section className="p-6 relative overflow-hidden" style={{ backgroundColor: '#1e3320', borderRadius: 3, boxShadow: '2px 3px 8px rgba(0,0,0,0.15)' }}>
+            <div className="absolute -top-8 -right-8 w-32 h-32 rounded-full pointer-events-none" style={{ backgroundColor: 'rgba(255,255,255,0.04)' }} />
+            <div className="absolute -bottom-10 -left-6 w-28 h-28 rounded-full pointer-events-none" style={{ backgroundColor: 'rgba(255,255,255,0.04)' }} />
             <div className="relative">
               <span
-                className="material-symbols-outlined text-3xl mb-3 block text-on-primary/80"
-                style={{ fontVariationSettings: "'FILL' 1" }}
+                className="material-symbols-outlined text-3xl mb-3 block"
+                style={{ color: 'rgba(240,240,224,0.7)', fontVariationSettings: "'FILL' 1" }}
               >
                 quiz
               </span>
-              <h3 className="font-bold text-lg leading-tight mb-1">
+              <h3 className="font-bold text-lg leading-tight mb-1 retro-heading" style={{ color: '#f0f0e0' }}>
                 {loading ? '…' : dueCount > 0
                   ? `${dueCount} card${dueCount !== 1 ? 's' : ''} to review`
                   : 'All caught up'}
               </h3>
-              <p className="text-sm text-on-primary/70 leading-relaxed mb-4">
+              <p className="text-sm leading-relaxed mb-4 retro-label" style={{ color: 'rgba(240,240,224,0.7)' }}>
                 {dueCount > 0
                   ? 'Your spaced repetition queue is ready. Review now to lock in your learning.'
                   : 'No flashcards are due right now. Check back later or generate new cards.'}
               </p>
               <Link
                 to="/flashcards"
-                className="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 text-on-primary px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors"
+                style={{ backgroundColor: 'rgba(255,255,255,0.15)', color: '#f0f0e0', fontFamily: "'Patrick Hand', cursive" }}
               >
                 {dueCount > 0 ? 'Start review' : 'Browse flashcards'}
                 <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
@@ -382,9 +397,9 @@ export const Home = () => {
           </section>
 
           {/* ── Recent sessions ────────────────────────────────────── */}
-          <section className="bg-surface-container-low border border-outline-variant rounded-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-outline-variant">
-              <h2 className="font-semibold text-on-surface text-sm">Recent Sessions</h2>
+          <section className="overflow-hidden" style={{ ...graphCardStyle, borderRadius: 3 }}>
+            <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid #e0d9c8' }}>
+              <h2 className="text-sm retro-heading">Recent Sessions</h2>
               <Link
                 to="/history"
                 className="text-xs font-semibold text-primary hover:opacity-80 transition-opacity flex items-center gap-1"
@@ -419,10 +434,10 @@ export const Home = () => {
                     <Link
                       key={session.sessionId}
                       to={`/study?session=${session.sessionId}`}
-                      className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-surface-container transition-colors group"
+                      className="flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-black/5 transition-colors group"
                     >
-                      <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-                        <span className="material-symbols-outlined text-primary text-[16px]">chat</span>
+                      <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'rgba(26,58,92,0.1)' }}>
+                        <span className="material-symbols-outlined text-[16px]" style={{ color: '#1a3a5c' }}>chat</span>
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold text-on-surface truncate">

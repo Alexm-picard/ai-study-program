@@ -78,3 +78,9 @@ poetry.lock
 .claude-octopus/
 frontend/.agents/
 frontend/skills-lock.json
+
+# Playwright MCP temp files
+.playwright-mcp/
+
+# Design/screenshot working files
+landing-*.png

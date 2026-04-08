@@ -13,7 +13,12 @@ import type {
   ChatSessionDetail,
   ChatMessage,
   UserPreferences,
+  DocCollaborator,
   StudyPack,
+  EditorDoc,
+  EditorDocSummary,
+  CoachTurn,
+  CoachResponse,
 } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
@@ -267,6 +272,87 @@ class ApiClient {
   async refreshPackStreak(packId: string): Promise<StudyPack> {
     const response = await this.client.post(`/study-packs/${packId}/refresh-streak`);
     return response.data;
+  }
+
+  // StudyDocs — editor document endpoints
+  async listEditorDocs(): Promise<EditorDocSummary[]> {
+    const response = await this.client.get('/editor-docs/');
+    return response.data;
+  }
+
+  async createEditorDoc(title?: string): Promise<EditorDoc> {
+    const response = await this.client.post('/editor-docs/', { title: title ?? 'Untitled' });
+    return response.data;
+  }
+
+  async getEditorDoc(docId: string): Promise<EditorDoc> {
+    const response = await this.client.get(`/editor-docs/${docId}`);
+    return response.data;
+  }
+
+  async saveEditorDoc(
+    docId: string,
+    patch: { title?: string; contentJson?: Record<string, unknown>; contentText?: string; wordCount?: number },
+  ): Promise<EditorDoc> {
+    // The response interceptor only transforms responses, not request bodies.
+    // Manually map camelCase fields to snake_case for the backend.
+    const body: Record<string, unknown> = {};
+    if (patch.title !== undefined) body.title = patch.title;
+    if (patch.contentJson !== undefined) body.content_json = patch.contentJson;
+    if (patch.contentText !== undefined) body.content_text = patch.contentText;
+    if (patch.wordCount !== undefined) body.word_count = patch.wordCount;
+    const response = await this.client.patch(`/editor-docs/${docId}`, body);
+    return response.data;
+  }
+
+  async deleteEditorDoc(docId: string): Promise<void> {
+    await this.client.delete(`/editor-docs/${docId}`);
+  }
+
+  async sendCoachMessage(
+    docId: string,
+    body: { message: string; selection?: string; conversationHistory?: CoachTurn[] },
+  ): Promise<CoachResponse> {
+    const payload: Record<string, unknown> = { message: body.message };
+    if (body.selection) payload.selection = body.selection;
+    if (body.conversationHistory) payload.conversation_history = body.conversationHistory;
+    const response = await this.client.post(`/editor-docs/${docId}/coach`, payload);
+    return response.data;
+  }
+
+  async inviteCollaborator(docId: string, email: string, permission: 'viewer' | 'editor'): Promise<EditorDoc> {
+    const response = await this.client.post(`/editor-docs/${docId}/invite`, { email, permission });
+    return response.data;
+  }
+
+  async removeCollaborator(docId: string, collaboratorUserId: string): Promise<void> {
+    await this.client.delete(`/editor-docs/${docId}/collaborators/${collaboratorUserId}`);
+  }
+
+  async updateCollaboratorPermission(docId: string, collaboratorUserId: string, permission: 'viewer' | 'editor'): Promise<EditorDoc> {
+    const response = await this.client.patch(`/editor-docs/${docId}/collaborators/${collaboratorUserId}`, { permission });
+    return response.data;
+  }
+
+  async generateShareLink(docId: string): Promise<{ shareToken: string; docId: string }> {
+    const response = await this.client.post(`/editor-docs/${docId}/share-link`);
+    return response.data;
+  }
+
+  async revokeShareLink(docId: string): Promise<void> {
+    await this.client.delete(`/editor-docs/${docId}/share-link`);
+  }
+
+  async getDocByShareToken(shareToken: string): Promise<EditorDoc> {
+    const response = await this.client.get(`/editor-docs/by-token/${shareToken}`);
+    return response.data;
+  }
+
+  // Returns the WebSocket URL for real-time collab (caller must provide Clerk token)
+  getCollabWsUrl(docId: string, token: string): string {
+    const base = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000')
+      .replace(/^http/, 'ws');
+    return `${base}/collab/${docId}?token=${encodeURIComponent(token)}`;
   }
 
 }

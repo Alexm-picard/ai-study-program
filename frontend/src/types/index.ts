@@ -150,3 +150,45 @@ export interface StudyPack {
   members: PackMember[];
   myRole: 'owner' | 'member';
 }
+
+// StudyDocs — in-app editor types
+export interface DocCollaborator {
+  collaboratorId: string;
+  userId: string;
+  email: string;
+  permission: 'viewer' | 'editor';
+  createdAt: string;
+}
+
+export interface EditorDocSummary {
+  docId: string;
+  title: string;
+  wordCount: number;
+  updatedAt: string;
+  ownerUserId: string;
+  myPermission: 'owner' | 'editor' | 'viewer';
+}
+
+export interface EditorDoc {
+  docId: string;
+  title: string;
+  contentJson: Record<string, unknown>;
+  contentText: string;
+  wordCount: number;
+  createdAt: string;
+  updatedAt: string;
+  ownerUserId: string;
+  myPermission: 'owner' | 'editor' | 'viewer';
+  shareToken?: string;
+  collaborators: DocCollaborator[];
+}
+
+export interface CoachTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface CoachResponse {
+  reply: string;
+  suggestions: string[];
+}

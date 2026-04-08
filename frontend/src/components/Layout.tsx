@@ -12,6 +12,7 @@ interface LayoutProps {
 const navItems = [
   { icon: 'grid_view',    label: 'Dashboard',  to: '/dashboard' },
   { icon: 'folder_open',  label: 'Library',    to: '/documents' },
+  { icon: 'edit_note',    label: 'StudyDocs',  to: '/docs' },
   { icon: 'quiz',         label: 'Flashcards', to: '/flashcards' },
   { icon: 'chat_bubble',  label: 'Study',      to: '/study' },
   { icon: 'groups',       label: 'Study Pack', to: '/study-pack' },
@@ -297,6 +298,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const isActive = (to: string) => {
     if (to === '/dashboard') return location.pathname === '/dashboard';
     if (to === '/study') return location.pathname === '/study' || location.pathname.startsWith('/study/');
+    if (to === '/docs') return location.pathname === '/docs' || location.pathname.startsWith('/docs/');
     return location.pathname.startsWith(to);
   };
 

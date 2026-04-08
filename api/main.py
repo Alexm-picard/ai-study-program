@@ -95,10 +95,14 @@ app.include_router(webhooks_router)
 from api.support import router as support_router  # noqa: E402
 from api.preview import router as preview_router  # noqa: E402
 from api.study_packs import router as study_packs_router  # noqa: E402
+from api.editor_documents import router as editor_documents_router  # noqa: E402
+from api.editor_collab import collab_router  # noqa: E402
 
 app.include_router(support_router)
 app.include_router(preview_router)
 app.include_router(study_packs_router)
+app.include_router(editor_documents_router)
+app.include_router(collab_router)
 
 
 @app.get("/")

@@ -70,6 +70,15 @@ class User(Base):
     pack_memberships = relationship(
         "PackMembership", back_populates="user", cascade="all, delete-orphan"
     )
+    editor_documents = relationship(
+        "EditorDocument", back_populates="user", cascade="all, delete-orphan"
+    )
+    editor_doc_collaborations = relationship(
+        "EditorDocumentCollaborator",
+        foreign_keys="EditorDocumentCollaborator.user_id",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
 
     def __repr__(self):
         return f"<User(user_id={self.user_id}, email={self.email}, tier={self.subscription_tier})>"

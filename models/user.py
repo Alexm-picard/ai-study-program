@@ -61,6 +61,15 @@ class User(Base):
     preferences = relationship(
         "UserPreferences", back_populates="user", uselist=False, cascade="all, delete-orphan"
     )
+    owned_study_packs = relationship(
+        "StudyPack",
+        foreign_keys="StudyPack.owner_user_id",
+        back_populates="owner",
+        cascade="all, delete-orphan",
+    )
+    pack_memberships = relationship(
+        "PackMembership", back_populates="user", cascade="all, delete-orphan"
+    )
 
     def __repr__(self):
         return f"<User(user_id={self.user_id}, email={self.email}, tier={self.subscription_tier})>"

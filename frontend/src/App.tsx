@@ -16,6 +16,7 @@ import { Account } from './pages/Account';
 import { History } from './pages/History';
 import { Privacy } from './pages/Privacy';
 import { Terms } from './pages/Terms';
+import { StudyPack } from './pages/StudyPack';
 import { usePageView } from './hooks/usePostHog';
 
 function AppRoutes() {
@@ -95,6 +96,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <History />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/study-pack"
+        element={
+          <ProtectedRoute>
+            <StudyPack />
           </ProtectedRoute>
         }
       />

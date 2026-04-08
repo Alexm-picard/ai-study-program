@@ -13,6 +13,7 @@ import type {
   ChatSessionDetail,
   ChatMessage,
   UserPreferences,
+  StudyPack,
 } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
@@ -231,6 +232,40 @@ class ApiClient {
     message: string;
   }> {
     const response = await this.client.post('/support/ticket', { title, description });
+    return response.data;
+  }
+
+  // Study Pack endpoints
+  async getStudyPacks(): Promise<StudyPack[]> {
+    const response = await this.client.get('/study-packs/');
+    return response.data;
+  }
+
+  async createStudyPack(data: { name: string; description?: string }): Promise<StudyPack> {
+    const response = await this.client.post('/study-packs/', data);
+    return response.data;
+  }
+
+  async joinStudyPack(inviteCode: string): Promise<StudyPack> {
+    const response = await this.client.post('/study-packs/join', { invite_code: inviteCode });
+    return response.data;
+  }
+
+  async getStudyPack(packId: string): Promise<StudyPack> {
+    const response = await this.client.get(`/study-packs/${packId}`);
+    return response.data;
+  }
+
+  async leaveStudyPack(packId: string): Promise<void> {
+    await this.client.post(`/study-packs/${packId}/leave`);
+  }
+
+  async deleteStudyPack(packId: string): Promise<void> {
+    await this.client.delete(`/study-packs/${packId}`);
+  }
+
+  async refreshPackStreak(packId: string): Promise<StudyPack> {
+    const response = await this.client.post(`/study-packs/${packId}/refresh-streak`);
     return response.data;
   }
 

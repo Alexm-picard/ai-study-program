@@ -126,3 +126,27 @@ export interface UserPreferences {
   dailyDocumentsGoal: number;
   notificationsEnabled: boolean;
 }
+
+// Study Pack types
+export interface PackMember {
+  userId: string;
+  email: string;
+  role: 'owner' | 'member';
+  joinedAt: string;
+  hasStudiedToday: boolean;
+}
+
+export interface StudyPack {
+  packId: string;
+  name: string;
+  description?: string;
+  inviteCode: string;
+  ownerUserId: string;
+  createdAt: string;
+  currentStreak: number;
+  longestStreak: number;
+  lastActiveDate?: string;
+  memberCount: number;
+  members: PackMember[];
+  myRole: 'owner' | 'member';
+}

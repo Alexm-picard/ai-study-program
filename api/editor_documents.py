@@ -2,11 +2,13 @@
 
 import logging
 import secrets
+from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -15,6 +17,7 @@ from models.database import get_db
 from models.editor_document import EditorDocument
 from models.editor_document_collaborator import EditorDocumentCollaborator
 from models.user import User
+from services.editor_doc_indexer import index_editor_doc
 from services.llm_service import get_llm_service
 
 logger = logging.getLogger(__name__)
@@ -304,11 +307,14 @@ async def get_editor_doc(
 async def save_editor_doc(
     doc_id: UUID,
     body: EditorDocUpdate,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> EditorDocOut:
     """Auto-save endpoint. Requires editor or owner permission."""
     doc, permission = _get_doc_with_access(doc_id, current_user, db, require_write=True)
+
+    content_changed = body.content_text is not None and body.content_text != doc.content_text
 
     if body.title is not None:
         doc.title = body.title
@@ -322,6 +328,16 @@ async def save_editor_doc(
     doc.updated_at = datetime.utcnow()
     db.commit()
     db.refresh(doc)
+
+    # Re-index for RAG whenever prose changes (non-blocking)
+    if content_changed and doc.content_text:
+        background_tasks.add_task(
+            index_editor_doc,
+            str(doc.doc_id),
+            str(doc.user_id),
+            doc.content_text,
+        )
+
     return _serialize(doc, permission, db)
 
 
@@ -601,3 +617,58 @@ async def coach(
             suggestions.append(stripped)
 
     return CoachResponse(reply=reply, suggestions=suggestions[:5])
+
+
+@router.post("/{doc_id}/coach/stream")
+async def coach_stream(
+    doc_id: UUID,
+    body: CoachRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> StreamingResponse:
+    """
+    Streaming AI writing coach via SSE.
+
+    Yields newline-delimited JSON chunks: {"token": "..."}
+    Ends with a sentinel: {"done": true}
+
+    The client should use fetch() with a ReadableStream reader and
+    append tokens as they arrive.
+    """
+    _get_doc_with_access(doc_id, current_user, db)
+
+    prompt = body.message
+    if body.selection:
+        prompt = (
+            f"The student has selected this text from their document:\n"
+            f'"""\n{body.selection[:1000]}\n"""\n\n'
+            f"Their question/request: {body.message}"
+        )
+
+    history = None
+    if body.conversation_history:
+        history = [{"role": t.role, "content": t.content} for t in body.conversation_history]
+
+    llm = get_llm_service()
+
+    async def _token_stream() -> AsyncIterator[str]:
+        import json
+
+        try:
+            async for token in llm.stream_response(
+                prompt=prompt,
+                system_prompt=_COACH_SYSTEM_PROMPT,
+                conversation_history=history,
+            ):
+                yield json.dumps({"token": token}) + "\n"
+        except Exception:
+            logger.exception("Streaming coach failed for doc %s", doc_id)
+            yield json.dumps({"error": "AI coach unavailable"}) + "\n"
+        finally:
+            yield json.dumps({"done": True}) + "\n"
+
+    return StreamingResponse(
+        _token_stream(),
+        media_type="application/x-ndjson",
+        headers={"X-Accel-Buffering": "no"},  # disable nginx buffering for SSE
+    )

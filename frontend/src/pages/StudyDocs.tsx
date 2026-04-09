@@ -4,8 +4,10 @@ import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCursor from '@tiptap/extension-collaboration-cursor';
+import Mathematics from '@tiptap/extension-mathematics';
 import * as Y from 'yjs';
 import { WebsocketProvider } from 'y-websocket';
+import 'katex/dist/katex.min.css';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../lib/api';
@@ -32,6 +34,78 @@ const C = {
 
 // Cursor colors for collaborators
 const CURSOR_COLORS = ['#c0392b', '#2980b9', '#27ae60', '#8e44ad', '#e67e22', '#16a085'];
+
+// ── Format presets ────────────────────────────────────────────────────────────
+
+type FormatPreset = { label: string; icon: string; content: Record<string, unknown> };
+
+const FORMAT_PRESETS: FormatPreset[] = [
+  {
+    label: 'APA Paper',
+    icon: 'article',
+    content: {
+      type: 'doc',
+      content: [
+        { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Title' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Author Name\nInstitution\nCourse\nDate' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Abstract' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Write a 150–250 word summary of your paper here.' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Introduction' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Introduce your topic and thesis statement.' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Methods' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Describe your research methods.' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Results' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Report your findings.' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Discussion' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Interpret your results.' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'References' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'List your references in APA format.' }] },
+      ],
+    },
+  },
+  {
+    label: 'Lab Report',
+    icon: 'science',
+    content: {
+      type: 'doc',
+      content: [
+        { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Lab Report Title' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Name | Partner | Date | Course' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Objective' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'State the purpose of the experiment.' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Materials' }] },
+        { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'List materials here' }] }] }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Procedure' }] },
+        { type: 'orderedList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Step 1' }] }] }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Data & Observations' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Record your raw data here.' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Analysis' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Show calculations. Use $$ ... $$ for equations.' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Conclusion' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Summarise findings and sources of error.' }] },
+      ],
+    },
+  },
+  {
+    label: 'Study Notes',
+    icon: 'menu_book',
+    content: {
+      type: 'doc',
+      content: [
+        { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Topic' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Date | Course | Lecturer' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Key Concepts' }] },
+        { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Concept 1' }] }] }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Notes' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Write your notes here.' }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Questions to Follow Up' }] },
+        { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: '?' }] }] }] },
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Summary' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'One-paragraph summary.' }] },
+      ],
+    },
+  },
+];
 
 const notebookBgStyle: React.CSSProperties = {
   backgroundColor: C.cream,
@@ -79,6 +153,87 @@ function debounce<T extends (...args: Parameters<T>) => void>(fn: T, ms: number)
 }
 
 // ── Sub-components ────────────────────────────────────────────────────────────
+
+// ── SMILES renderer ───────────────────────────────────────────────────────────
+// Lazily loads smiles-drawer and renders a SMILES string into an SVG canvas.
+
+function SmilesBlock({ smiles }: { smiles: string }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    import('smiles-drawer').then((mod) => {
+      if (cancelled || !canvasRef.current) return;
+      const SmilesDrawer = mod.default ?? mod;
+      const drawer = new SmilesDrawer.Drawer({ width: 280, height: 200, bondThickness: 1.2 });
+      SmilesDrawer.parse(
+        smiles,
+        (tree: unknown) => {
+          if (!cancelled && canvasRef.current) {
+            drawer.draw(tree, canvasRef.current, 'light', false);
+          }
+        },
+        () => { /* parse error — show raw string */ },
+      );
+    });
+    return () => { cancelled = true; };
+  }, [smiles]);
+
+  return (
+    <div style={{ ...graphCardStyle, display: 'inline-block', padding: 8, margin: '6px 0' }}>
+      <canvas ref={canvasRef} width={280} height={200} />
+    </div>
+  );
+}
+
+// ── Coach message renderer ────────────────────────────────────────────────────
+// Parses coach reply text and renders ```smiles blocks as SmilesBlock.
+
+function CoachMessageContent({ text }: { text: string }) {
+  const parts: React.ReactNode[] = [];
+  const smilesRegex = /```smiles\n([\s\S]*?)```/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let key = 0;
+
+  while ((m = smilesRegex.exec(text)) !== null) {
+    if (m.index > last) {
+      parts.push(<span key={key++} style={{ whiteSpace: 'pre-wrap' }}>{text.slice(last, m.index)}</span>);
+    }
+    parts.push(<SmilesBlock key={key++} smiles={m[1].trim()} />);
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) {
+    parts.push(<span key={key++} style={{ whiteSpace: 'pre-wrap' }}>{text.slice(last)}</span>);
+  }
+  return <>{parts}</>;
+}
+
+// ── Sapling grammar hook ──────────────────────────────────────────────────────
+
+function useSaplingGrammar(editorEl: HTMLElement | null, enabled: boolean) {
+  useEffect(() => {
+    if (!enabled || !editorEl) return;
+    const apiKey = import.meta.env.VITE_SAPLING_API_KEY as string | undefined;
+    if (!apiKey) return;
+
+    let saplingRef: { unobserve: (el: HTMLElement) => void } | null = null;
+    let destroyed = false;
+
+    import('@saplingai/sapling-js/observer').then((mod) => {
+      if (destroyed || !editorEl) return;
+      const { Sapling } = mod as { Sapling: { init: (s: { key: string }) => void; observe: (el: HTMLElement) => void; unobserve: (el: HTMLElement) => void } };
+      Sapling.init({ key: apiKey });
+      Sapling.observe(editorEl);
+      saplingRef = Sapling;
+    });
+
+    return () => {
+      destroyed = true;
+      if (saplingRef && editorEl) saplingRef.unobserve(editorEl);
+    };
+  }, [editorEl, enabled]);
+}
 
 function TypingIndicator() {
   return (
@@ -485,6 +640,14 @@ export const StudyDocs = () => {
   const [coachInput, setCoachInput] = useState('');
   const [coachLoading, setCoachLoading] = useState(false);
   const coachEndRef = useRef<HTMLDivElement>(null);
+  const streamAbortRef = useRef<AbortController | null>(null);
+
+  // Grammar
+  const [grammarEnabled, setGrammarEnabled] = useState(false);
+  const editorElRef = useRef<HTMLDivElement>(null);
+
+  // Format preset dropdown
+  const [presetOpen, setPresetOpen] = useState(false);
 
   // Yjs / collaboration
   const ydocRef = useRef<Y.Doc | null>(null);
@@ -571,6 +734,7 @@ export const StudyDocs = () => {
     {
       extensions: [
         StarterKit.configure({ undoRedo: false }), // undo/redo is handled by Yjs
+        Mathematics, // KaTeX inline ($...$) and display ($$...$$) math
         ...(ydocRef.current
           ? [
               Collaboration.configure({ document: ydocRef.current }),
@@ -588,6 +752,12 @@ export const StudyDocs = () => {
     },
     // Re-create editor when doc or Yjs provider changes
     [routeDocId, ydocRef.current, providerRef.current, isReadOnly],
+  );
+
+  // Sapling grammar check — attach after editor mounts
+  useSaplingGrammar(
+    editor?.view.dom as HTMLElement | null,
+    grammarEnabled && !isReadOnly,
   );
 
   // ── Auto-save ──────────────────────────────────────────────────────────────
@@ -639,28 +809,74 @@ export const StudyDocs = () => {
     if (activeDoc?.docId === docId) { setActiveDoc(null); navigate('/docs'); }
   };
 
+  // ── Format preset ─────────────────────────────────────────────────────────
+  const applyPreset = async (preset: FormatPreset) => {
+    if (!activeDoc || isReadOnly) return;
+    setPresetOpen(false);
+    // Set content via the editor (triggers auto-save)
+    editor?.commands.setContent(preset.content as Parameters<typeof editor.commands.setContent>[0]);
+    const text = editor?.getText() ?? '';
+    const json = editor?.getJSON() ?? {};
+    setSaveStatus('saving');
+    try {
+      const saved = await api.saveEditorDoc(activeDoc.docId, {
+        contentJson: json,
+        contentText: text,
+        wordCount: countWords(text),
+      });
+      setActiveDoc(saved);
+    } catch { /* auto-save will retry */ }
+    setSaveStatus('saved');
+  };
+
   // ── Coach ─────────────────────────────────────────────────────────────────
-  const sendCoachMessage = async () => {
+  const sendCoachMessage = () => {
     if (!coachInput.trim() || !activeDoc || coachLoading) return;
+
+    // Cancel any in-flight stream
+    streamAbortRef.current?.abort();
+
     const userMsg: CoachTurn = { role: 'user', content: coachInput.trim() };
-    const newHistory = [...coachHistory, userMsg];
+    const historySnapshot = [...coachHistory];
+    const newHistory = [...historySnapshot, userMsg];
     setCoachHistory(newHistory);
     setCoachInput('');
     setCoachLoading(true);
-    try {
-      const res = await api.sendCoachMessage(activeDoc.docId, {
-        message: userMsg.content,
-        selection: editor?.state.selection
-          ? editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, ' ') || undefined
-          : undefined,
-        conversationHistory: coachHistory,
-      });
-      setCoachHistory([...newHistory, { role: 'assistant', content: res.reply }]);
-    } catch {
-      setCoachHistory([...newHistory, { role: 'assistant', content: '⚠️ Coach unavailable right now.' }]);
-    } finally {
-      setCoachLoading(false);
-    }
+
+    const selection = editor?.state.selection
+      ? editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, ' ') || undefined
+      : undefined;
+
+    // Append a streaming assistant message
+    let assistantText = '';
+    setCoachHistory([...newHistory, { role: 'assistant', content: '' }]);
+
+    const ctrl = api.streamCoachMessage(
+      activeDoc.docId,
+      { message: userMsg.content, selection, conversationHistory: historySnapshot },
+      (token) => {
+        assistantText += token;
+        setCoachHistory((prev) => {
+          const copy = [...prev];
+          copy[copy.length - 1] = { role: 'assistant', content: assistantText };
+          return copy;
+        });
+      },
+      () => {
+        setCoachLoading(false);
+        streamAbortRef.current = null;
+      },
+      (_err) => {
+        setCoachHistory((prev) => {
+          const copy = [...prev];
+          copy[copy.length - 1] = { role: 'assistant', content: '⚠️ Coach unavailable right now.' };
+          return copy;
+        });
+        setCoachLoading(false);
+        streamAbortRef.current = null;
+      },
+    );
+    streamAbortRef.current = ctrl;
   };
 
   useEffect(() => {
@@ -746,6 +962,68 @@ export const StudyDocs = () => {
                     <div style={{ width: 1, height: 20, backgroundColor: C.borderColor, margin: '0 4px' }} />
                     <ToolbarBtn icon="undo" title="Undo" onClick={() => editor?.chain().focus().undo().run()} disabled={!editor?.can().undo()} />
                     <ToolbarBtn icon="redo" title="Redo" onClick={() => editor?.chain().focus().redo().run()} disabled={!editor?.can().redo()} />
+                    <div style={{ width: 1, height: 20, backgroundColor: C.borderColor, margin: '0 4px' }} />
+                    {/* Format presets dropdown */}
+                    <div style={{ position: 'relative' }}>
+                      <button
+                        onClick={() => setPresetOpen((p) => !p)}
+                        title="Format presets"
+                        style={{
+                          padding: '4px 8px', borderRadius: 3,
+                          border: presetOpen ? `1px solid ${C.navy}` : `1px solid transparent`,
+                          backgroundColor: presetOpen ? `rgba(26,58,92,0.1)` : 'transparent',
+                          color: C.inkLight, cursor: 'pointer',
+                          display: 'flex', alignItems: 'center', gap: 4,
+                          fontFamily: "'Patrick Hand', cursive", fontSize: 12,
+                        }}
+                      >
+                        <span className="material-symbols-outlined" style={{ fontSize: 16 }}>description</span>
+                        Templates
+                        <span className="material-symbols-outlined" style={{ fontSize: 14 }}>{presetOpen ? 'expand_less' : 'expand_more'}</span>
+                      </button>
+                      {presetOpen && (
+                        <div style={{
+                          position: 'absolute', top: '110%', left: 0, zIndex: 100,
+                          ...graphCardStyle, minWidth: 160, boxShadow: '2px 4px 12px rgba(0,0,0,0.15)',
+                          overflow: 'hidden',
+                        }}>
+                          {FORMAT_PRESETS.map((p) => (
+                            <button
+                              key={p.label}
+                              onClick={() => applyPreset(p)}
+                              style={{
+                                display: 'flex', alignItems: 'center', gap: 8,
+                                width: '100%', padding: '9px 14px',
+                                background: 'none', border: 'none', cursor: 'pointer',
+                                fontFamily: "'Patrick Hand', cursive", fontSize: 13, color: C.ink,
+                                textAlign: 'left',
+                              }}
+                              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(26,58,92,0.07)')}
+                              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                            >
+                              <span className="material-symbols-outlined" style={{ fontSize: 16, color: C.navy }}>{p.icon}</span>
+                              {p.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    {/* Grammar toggle */}
+                    <button
+                      onClick={() => setGrammarEnabled((g) => !g)}
+                      title={grammarEnabled ? 'Disable grammar check' : 'Enable grammar check (Sapling AI)'}
+                      style={{
+                        padding: '4px 8px', borderRadius: 3,
+                        border: grammarEnabled ? `1px solid #27ae60` : `1px solid transparent`,
+                        backgroundColor: grammarEnabled ? `rgba(39,174,96,0.12)` : 'transparent',
+                        color: grammarEnabled ? '#27ae60' : C.inkLight,
+                        cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4,
+                        fontFamily: "'Patrick Hand', cursive", fontSize: 12,
+                      }}
+                    >
+                      <span className="material-symbols-outlined" style={{ fontSize: 16 }}>spellcheck</span>
+                      Grammar
+                    </button>
                   </>
                 )}
                 {isReadOnly && (
@@ -924,9 +1202,11 @@ export const StudyDocs = () => {
                     className={msg.role === 'user' ? 'sticky-wiggle' : ''}
                     style={msg.role === 'user'
                       ? { backgroundColor: '#fef08a', borderRadius: 2, padding: '8px 12px', maxWidth: '85%', boxShadow: '1px 2px 5px rgba(0,0,0,0.12)', transform: 'rotate(-0.5deg)', fontFamily: "'Patrick Hand', cursive", fontSize: 13, color: C.ink, lineHeight: 1.5 }
-                      : { ...graphCardStyle, padding: '10px 12px', maxWidth: '90%', fontFamily: "'Patrick Hand', cursive", fontSize: 13, color: C.ink, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}
+                      : { ...graphCardStyle, padding: '10px 12px', maxWidth: '90%', fontFamily: "'Patrick Hand', cursive", fontSize: 13, color: C.ink, lineHeight: 1.6 }}
                   >
-                    {msg.content}
+                    {msg.role === 'assistant'
+                      ? <CoachMessageContent text={msg.content} />
+                      : msg.content}
                   </div>
                 </div>
               ))}
@@ -986,6 +1266,11 @@ export const StudyDocs = () => {
         /* Yjs collaboration cursors */
         .collaboration-cursor__caret { position: relative; margin-left: -1px; margin-right: -1px; border-left: 2px solid; border-right: 2px solid; word-break: normal; pointer-events: none; }
         .collaboration-cursor__label { position: absolute; top: -1.4em; left: -2px; font-size: 10px; font-family: 'Patrick Hand', cursive; font-weight: 700; white-space: nowrap; color: #fff; padding: 1px 4px; border-radius: 3px; user-select: none; pointer-events: none; }
+        /* KaTeX math rendering */
+        .ProseMirror .katex-display { margin: 0.5em 0; overflow-x: auto; }
+        .ProseMirror .math-node { cursor: pointer; }
+        .ProseMirror .math-node.ProseMirror-selectednode { outline: 2px solid ${C.navy}; border-radius: 2px; }
+        /* Sapling grammar squiggles are injected by Sapling CSS — no override needed */
       `}</style>
     </Layout>
   );

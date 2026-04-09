@@ -50,6 +50,11 @@ class EditorDocument(Base):
         back_populates="doc",
         cascade="all, delete-orphan",
     )
+    chunks = relationship(
+        "EditorDocChunk",
+        back_populates="doc",
+        cascade="all, delete-orphan",
+    )
 
     def __repr__(self) -> str:
         return (

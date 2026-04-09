@@ -320,6 +320,72 @@ class ApiClient {
     return response.data;
   }
 
+  /**
+   * Stream coach tokens via the /coach/stream endpoint.
+   * Calls onToken for each arriving token string, onDone when complete.
+   * Returns an AbortController so the caller can cancel mid-stream.
+   */
+  streamCoachMessage(
+    docId: string,
+    body: { message: string; selection?: string; conversationHistory?: CoachTurn[] },
+    onToken: (token: string) => void,
+    onDone: () => void,
+    onError: (msg: string) => void,
+  ): AbortController {
+    const ctrl = new AbortController();
+
+    const payload: Record<string, unknown> = { message: body.message };
+    if (body.selection) payload.selection = body.selection;
+    if (body.conversationHistory) payload.conversation_history = body.conversationHistory;
+
+    (async () => {
+      try {
+        // Grab the Clerk token the same way the axios interceptor does
+        const token = this.tokenGetter ? await this.tokenGetter() : null;
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
+        const res = await fetch(`${API_BASE_URL}/editor-docs/${docId}/coach/stream`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload),
+          signal: ctrl.signal,
+        });
+
+        if (!res.ok || !res.body) {
+          onError('Coach unavailable');
+          return;
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const lines = buf.split('\n');
+          buf = lines.pop() ?? '';
+          for (const line of lines) {
+            if (!line.trim()) continue;
+            try {
+              const chunk = JSON.parse(line) as { token?: string; done?: boolean; error?: string };
+              if (chunk.error) { onError(chunk.error); return; }
+              if (chunk.done) { onDone(); return; }
+              if (chunk.token) onToken(chunk.token);
+            } catch { /* ignore malformed lines */ }
+          }
+        }
+        onDone();
+      } catch (err: unknown) {
+        if ((err as { name?: string }).name !== 'AbortError') onError('Connection lost');
+      }
+    })();
+
+    return ctrl;
+  }
+
   async inviteCollaborator(docId: string, email: string, permission: 'viewer' | 'editor'): Promise<EditorDoc> {
     const response = await this.client.post(`/editor-docs/${docId}/invite`, { email, permission });
     return response.data;

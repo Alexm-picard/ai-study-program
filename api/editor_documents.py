@@ -112,8 +112,8 @@ class UpdatePermissionRequest(BaseModel):
 
 
 class CoachTurn(BaseModel):
-    role: str
-    content: str
+    role: str = Field(..., pattern="^(user|assistant)$")
+    content: str = Field(..., max_length=4000)
 
 
 class CoachRequest(BaseModel):

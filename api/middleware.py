@@ -1,6 +1,8 @@
 """Middleware for authentication and rate limiting."""
 
+import collections
 import logging
+import threading
 import time
 import uuid
 from typing import Callable, Optional
@@ -12,6 +14,13 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from redis import Redis
 
 logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# In-process fallback rate limiter used when Redis is unavailable.
+# Tracks (identifier → deque of timestamps) with a threading lock.
+# ---------------------------------------------------------------------------
+_local_windows: dict[str, collections.deque] = collections.defaultdict(lambda: collections.deque())
+_local_lock = threading.Lock()
 
 from api.config import settings
 from api.auth import validate_clerk_token
@@ -63,8 +72,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             user_id if user_id else (request.client.host if request.client else "test-client")
         )
 
-        # Check rate limit (skip if Redis is unavailable)
-        if self.redis_client and not self._check_rate_limit(identifier):
+        # Check rate limit — Redis if available, local fallback otherwise
+        if not self._check_rate_limit(identifier):
             # Calculate retry-after time
             retry_after = self._get_retry_after(identifier)
 
@@ -82,62 +91,85 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         return response
 
     def _check_rate_limit(self, identifier: str) -> bool:
-        """
-        Check if request is within rate limit.
+        """Check if request is within rate limit.
 
-        Uses Redis sliding window counter.
+        Tries Redis first (distributed, persistent).  Falls back to an
+        in-process sliding-window deque only when Redis was configured but
+        threw a runtime error, so rate limiting is never silently bypassed
+        on a live server.  When Redis was never configured (e.g. tests /
+        local dev), fail open to preserve the original behaviour.
+
         Returns True if within limit, False if exceeded.
         """
+        if self.redis_client:
+            try:
+                return self._check_redis(identifier)
+            except Exception as e:
+                logger.warning(
+                    "Redis rate-limit check failed, falling back to local limiter: %s", e
+                )
+                return self._check_local(identifier)
+
+        # Redis not configured — fail open
+        return True
+
+    def _check_redis(self, identifier: str) -> bool:
+        """Sliding-window rate limit via Redis sorted set."""
         key = f"rate_limit:{identifier}"
         current_time = int(time.time())
         window_start = current_time - self.window_seconds
 
-        try:
-            # Remove old entries outside the window
-            self.redis_client.zremrangebyscore(key, 0, window_start)
+        self.redis_client.zremrangebyscore(key, 0, window_start)
+        request_count = self.redis_client.zcard(key)
 
-            # Count requests in current window
-            request_count = self.redis_client.zcard(key)
+        if request_count >= self.rate_limit:
+            return False
 
-            if request_count >= self.rate_limit:
+        member = f"{current_time}:{uuid.uuid4()}"
+        self.redis_client.zadd(key, {member: current_time})
+        self.redis_client.expire(key, self.window_seconds)
+        return True
+
+    def _check_local(self, identifier: str) -> bool:
+        """Sliding-window rate limit using an in-process deque (Redis fallback)."""
+        now = time.time()
+        window_start = now - self.window_seconds
+
+        with _local_lock:
+            dq = _local_windows[identifier]
+            # Evict timestamps outside the current window
+            while dq and dq[0] <= window_start:
+                dq.popleft()
+
+            if len(dq) >= self.rate_limit:
                 return False
 
-            # FIX: Use a unique member per request so that multiple requests
-            # arriving within the same second don't overwrite each other in the
-            # sorted set.  The score (epoch second) is used for window pruning;
-            # the member just needs to be unique.
-            member = f"{current_time}:{uuid.uuid4()}"
-            self.redis_client.zadd(key, {member: current_time})
-
-            # Set expiration on key
-            self.redis_client.expire(key, self.window_seconds)
-
-            return True
-
-        except Exception as e:
-            # FIX: Replaced print() with logger.
-            # If Redis fails, allow the request (fail open)
-            logger.warning("Rate limit check failed: %s", e)
-            return True
+            dq.append(now)
+        return True
 
     def _get_retry_after(self, identifier: str) -> int:
-        """Get seconds until rate limit resets."""
-        key = f"rate_limit:{identifier}"
+        """Get seconds until the oldest request in the window expires."""
+        if self.redis_client:
+            try:
+                key = f"rate_limit:{identifier}"
+                oldest = self.redis_client.zrange(key, 0, 0, withscores=True)
+                if oldest:
+                    oldest_time = int(oldest[0][1])
+                    retry_after = self.window_seconds - (int(time.time()) - oldest_time)
+                    return max(1, retry_after)
+                return 1
+            except Exception:
+                pass
 
-        try:
-            # Get oldest request in window
-            oldest = self.redis_client.zrange(key, 0, 0, withscores=True)
+        # Local fallback
+        with _local_lock:
+            dq = _local_windows.get(identifier)
+            if dq:
+                oldest_time = dq[0]
+                retry_after = self.window_seconds - (time.time() - oldest_time)
+                return max(1, int(retry_after))
 
-            if oldest:
-                oldest_time = int(oldest[0][1])
-                current_time = int(time.time())
-                retry_after = self.window_seconds - (current_time - oldest_time)
-                return max(1, retry_after)
-
-            return 1
-
-        except Exception:
-            return 60  # Default to 60 seconds
+        return self.window_seconds
 
 
 class AuthenticationMiddleware(BaseHTTPMiddleware):

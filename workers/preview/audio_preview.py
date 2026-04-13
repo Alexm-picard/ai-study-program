@@ -95,10 +95,10 @@ def _generate_waveform(audio: AudioSegment) -> list[float]:
         fmt = "b"
         max_val = 128.0
     elif sample_width == 2:
-        fmt = "<h"
+        fmt = "h"
         max_val = 32768.0
     elif sample_width == 4:
-        fmt = "<i"
+        fmt = "i"
         max_val = 2147483648.0
     else:
         # Unsupported sample width -- return flat waveform
@@ -108,8 +108,9 @@ def _generate_waveform(audio: AudioSegment) -> list[float]:
     if num_samples == 0:
         return [0.0] * WAVEFORM_POINTS
 
-    # Unpack all samples
-    samples = struct.unpack(f"{num_samples}{fmt}", raw[: num_samples * sample_width])
+    # Unpack all samples (little-endian for multi-byte types)
+    endian = "<" if sample_width > 1 else ""
+    samples = struct.unpack(f"{endian}{num_samples}{fmt}", raw[: num_samples * sample_width])
 
     # Downsample by chunking into WAVEFORM_POINTS buckets
     chunk_size = max(1, num_samples // WAVEFORM_POINTS)

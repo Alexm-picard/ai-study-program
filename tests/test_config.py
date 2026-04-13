@@ -78,6 +78,7 @@ class TestValidateProductionSecrets:
             Settings(
                 environment="production",
                 secret_key="a-secure-secret-key-that-is-long-enough",
+                internal_api_secret="a-different-internal-secret-key-xyz",
                 database_url="",
             )
 
@@ -90,11 +91,33 @@ class TestValidateProductionSecrets:
                 database_url="postgresql://user:pass@host/db",
             )
 
+    def test_production_raises_when_internal_secret_missing(self):
+        """Non-development env + no internal_api_secret → ValueError."""
+        with pytest.raises(ValueError, match="INTERNAL_API_SECRET"):
+            Settings(
+                environment="production",
+                secret_key="a-secure-secret-key-that-is-long-enough",
+                internal_api_secret="",
+                database_url="postgresql://user:pass@host/db",
+            )
+
+    def test_production_raises_when_internal_secret_equals_secret_key(self):
+        """internal_api_secret must differ from secret_key in production."""
+        same = "a-secure-secret-key-that-is-long-enough"
+        with pytest.raises(ValueError, match="different from SECRET_KEY"):
+            Settings(
+                environment="production",
+                secret_key=same,
+                internal_api_secret=same,
+                database_url="postgresql://user:pass@host/db",
+            )
+
     def test_production_with_valid_config_succeeds(self):
         """Valid production config passes validation."""
         s = Settings(
             environment="production",
             secret_key="a-real-secret-key-that-is-not-the-default",
+            internal_api_secret="a-different-internal-secret-key-xyz",
             database_url="postgresql://user:pass@host/db",
         )
         assert s.environment == "production"

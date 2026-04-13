@@ -192,3 +192,70 @@ def test_send_subscription_confirmation_email_does_not_raise_on_failure():
     finally:
         settings.resend_api_key = original
         resend.Emails.send.side_effect = None
+
+
+# ---------------------------------------------------------------------------
+# send_review_reminder_email
+# ---------------------------------------------------------------------------
+
+
+def test_send_review_reminder_email_does_nothing_when_no_api_key():
+    from api.config import settings
+    from services.email_service import send_review_reminder_email
+
+    original = settings.resend_api_key
+    try:
+        settings.resend_api_key = ""
+        resend.Emails.send.reset_mock()
+        send_review_reminder_email("u@e.com", 5, "What is photosynthesis?")
+        resend.Emails.send.assert_not_called()
+    finally:
+        settings.resend_api_key = original
+
+
+def test_send_review_reminder_email_sends_with_question():
+    from api.config import settings
+    from services.email_service import send_review_reminder_email
+
+    original = settings.resend_api_key
+    try:
+        settings.resend_api_key = "re_test_key"
+        resend.Emails.send.reset_mock()
+        send_review_reminder_email("student@example.com", 3, "What is mitosis?")
+        resend.Emails.send.assert_called_once()
+        call_kwargs = resend.Emails.send.call_args[0][0]
+        assert call_kwargs["to"] == "student@example.com"
+        assert "3" in call_kwargs["subject"]
+        assert "What is mitosis?" in call_kwargs["html"]
+    finally:
+        settings.resend_api_key = original
+
+
+def test_send_review_reminder_email_sends_without_question():
+    from api.config import settings
+    from services.email_service import send_review_reminder_email
+
+    original = settings.resend_api_key
+    try:
+        settings.resend_api_key = "re_test_key"
+        resend.Emails.send.reset_mock()
+        send_review_reminder_email("student@example.com", 7, card_question=None)
+        resend.Emails.send.assert_called_once()
+        call_kwargs = resend.Emails.send.call_args[0][0]
+        assert "7" in call_kwargs["subject"]
+    finally:
+        settings.resend_api_key = original
+
+
+def test_send_review_reminder_email_does_not_raise_on_failure():
+    from api.config import settings
+    from services.email_service import send_review_reminder_email
+
+    original = settings.resend_api_key
+    try:
+        settings.resend_api_key = "re_test_key"
+        resend.Emails.send.side_effect = Exception("Resend down")
+        send_review_reminder_email("u@e.com", 2, "Q?")
+    finally:
+        settings.resend_api_key = original
+        resend.Emails.send.side_effect = None

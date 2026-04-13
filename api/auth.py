@@ -115,13 +115,20 @@ def _validate_clerk_token_sync(token: str) -> dict:
             detail="Authentication service unavailable",
         )
 
+    # Build decode options.  Clerk JWTs do not always include an `aud` claim
+    # (it depends on the Clerk JWT template), so audience verification is only
+    # enabled when CLERK_JWT_AUDIENCE is explicitly configured.  Issuer
+    # verification is preferred and is enforced below when CLERK_ISSUER is set.
+    decode_options: dict = {"verify_aud": bool(settings.clerk_jwt_audience)}
+    decode_kwargs: dict = {
+        "algorithms": ["RS256"],
+        "options": decode_options,
+    }
+    if settings.clerk_jwt_audience:
+        decode_kwargs["audience"] = settings.clerk_jwt_audience
+
     try:
-        payload = jwt.decode(
-            token,
-            signing_key.key,
-            algorithms=["RS256"],
-            options={"verify_aud": False},
-        )
+        payload = jwt.decode(token, signing_key.key, **decode_kwargs)
     except PyJWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

@@ -20,6 +20,10 @@ from models.api_usage import (
     LimitScope,
     ConfigType,
 )
+from models.editor_doc_chunk import EditorDocChunk
+from models.editor_document import EditorDocument
+from models.editor_document_collaborator import EditorDocumentCollaborator
+from models.study_pack import PackMembership, StudyPack
 
 __all__ = [
     "Base",
@@ -48,4 +52,9 @@ __all__ = [
     "LimitType",
     "LimitScope",
     "ConfigType",
+    "StudyPack",
+    "PackMembership",
+    "EditorDocument",
+    "EditorDocChunk",
+    "EditorDocumentCollaborator",
 ]

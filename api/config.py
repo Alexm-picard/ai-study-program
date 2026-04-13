@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     # e.g. "https://your-app.clerk.accounts.dev".  Leave empty to skip issuer check.
     clerk_issuer: str = ""
     clerk_webhook_secret: str = ""
+    # Optional: restrict token acceptance to a specific audience claim.
+    # Set to your Clerk Frontend API URL (e.g. "https://your-app.clerk.accounts.dev")
+    # when using a custom JWT template that includes an `aud` claim.
+    clerk_jwt_audience: str = ""
 
     # Pinecone Vector DB
     pinecone_api_key: str = ""
@@ -96,6 +100,9 @@ class Settings(BaseSettings):
     # Application
     environment: str = "development"
     secret_key: str = _DEFAULT_SECRET_KEY
+    # Separate secret for the /internal/* endpoints — must not be the same
+    # value as secret_key (which signs JWTs).  Set INTERNAL_API_SECRET in env.
+    internal_api_secret: str = ""
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
     refresh_token_expire_days: int = 30
@@ -133,6 +140,13 @@ class Settings(BaseSettings):
                 "SECRET_KEY must be set to a secure random value in production. "
                 'Generate one with: python -c "import secrets; print(secrets.token_hex(32))"'
             )
+        if not self.internal_api_secret:
+            raise ValueError(
+                "INTERNAL_API_SECRET must be set in production. "
+                'Generate one with: python -c "import secrets; print(secrets.token_hex(32))"'
+            )
+        if self.internal_api_secret == self.secret_key:
+            raise ValueError("INTERNAL_API_SECRET must be different from SECRET_KEY.")
         if not self.database_url:
             raise ValueError("DATABASE_URL must be set in production")
         return self

@@ -33,8 +33,15 @@ class ProcessDocumentRequest(BaseModel):
 
 
 def verify_internal_secret(x_internal_secret: str = Header(...)) -> None:
-    """Dependency that validates the X-Internal-Secret header."""
-    if x_internal_secret != settings.secret_key:
+    """Dependency that validates the X-Internal-Secret header.
+
+    Uses a dedicated INTERNAL_API_SECRET that is separate from the JWT
+    signing SECRET_KEY, so that leaking one does not compromise the other.
+    Falls back to SECRET_KEY only in development when INTERNAL_API_SECRET
+    is not yet configured.
+    """
+    expected = settings.internal_api_secret or settings.secret_key
+    if x_internal_secret != expected:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Invalid internal secret",
@@ -75,5 +82,5 @@ async def process_document(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Document processing failed: {str(exc)}",
+            detail="Document processing failed. Check server logs for details.",
         )

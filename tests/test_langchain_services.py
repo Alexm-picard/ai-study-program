@@ -213,16 +213,45 @@ def _remove_fake_langchain(installed):
 # ---------------------------------------------------------------------------
 
 
+def _langchain_unavailable_context(service_prefix: str):
+    """Context manager that makes all langchain imports raise ImportError.
+
+    Patches builtins.__import__ so any import whose name contains "langchain"
+    raises ImportError, regardless of whether the package is installed.  The
+    target service module is evicted from sys.modules so its module-level
+    try/except re-runs under the patch.  Everything is restored on exit.
+    """
+    import builtins  # local import so formatters don't strip it as "unused"
+
+    _real_import = builtins.__import__
+
+    def _blocked(name, *args, **kwargs):
+        if name.startswith("langchain"):
+            raise ImportError(f"No module named '{name}'")
+        return _real_import(name, *args, **kwargs)
+
+    class _Ctx:
+        def __enter__(self):
+            # Evict service module so it re-imports fresh under the patch
+            self._evicted = [k for k in sys.modules if k.startswith(service_prefix)]
+            for k in self._evicted:
+                del sys.modules[k]
+            self._patch = patch.object(builtins, "__import__", side_effect=_blocked)
+            self._patch.start()
+
+        def __exit__(self, *_):
+            self._patch.stop()
+            # Evict the freshly-imported stub so later tests get the real module
+            for k in list(sys.modules.keys()):
+                if k.startswith(service_prefix):
+                    del sys.modules[k]
+
+    return _Ctx()
+
+
 def test_cloudflare_chat_model_raises_import_error_when_langchain_unavailable():
     """When langchain_core is absent, instantiating raises ImportError."""
-    # Save and evict all langchain* modules to simulate it being uninstalled,
-    # then restore them in the finally block so other tests are unaffected.
-    saved = {k: v for k, v in sys.modules.items() if "langchain" in k}
-    service_mods = [k for k in sys.modules if k.startswith("services.langchain_llm")]
-    for k in list(saved) + service_mods:
-        del sys.modules[k]
-
-    try:
+    with _langchain_unavailable_context("services.langchain_llm"):
         from services.langchain_llm import CloudflareWorkersAIChatModel
 
         try:
@@ -230,20 +259,11 @@ def test_cloudflare_chat_model_raises_import_error_when_langchain_unavailable():
             assert False, "Should have raised ImportError"
         except ImportError as exc:
             assert "langchain-core" in str(exc).lower() or "langchain" in str(exc).lower()
-    finally:
-        sys.modules.update(saved)
-        for k in [k for k in sys.modules if k.startswith("services.langchain_llm")]:
-            del sys.modules[k]
 
 
 def test_pgvector_retriever_raises_import_error_when_langchain_unavailable():
     """When langchain_core is absent, instantiating PgvectorRetriever raises ImportError."""
-    saved = {k: v for k, v in sys.modules.items() if "langchain" in k}
-    service_mods = [k for k in sys.modules if k.startswith("services.langchain_retriever")]
-    for k in list(saved) + service_mods:
-        del sys.modules[k]
-
-    try:
+    with _langchain_unavailable_context("services.langchain_retriever"):
         from services.langchain_retriever import PgvectorRetriever
 
         try:
@@ -251,20 +271,11 @@ def test_pgvector_retriever_raises_import_error_when_langchain_unavailable():
             assert False, "Should have raised ImportError"
         except ImportError:
             pass
-    finally:
-        sys.modules.update(saved)
-        for k in [k for k in sys.modules if k.startswith("services.langchain_retriever")]:
-            del sys.modules[k]
 
 
 def test_create_rag_chain_raises_import_error_when_langchain_unavailable():
     """create_rag_chain raises ImportError when langchain_core is absent."""
-    saved = {k: v for k, v in sys.modules.items() if "langchain" in k}
-    service_mods = [k for k in sys.modules if k.startswith("services.langchain_rag_chain")]
-    for k in list(saved) + service_mods:
-        del sys.modules[k]
-
-    try:
+    with _langchain_unavailable_context("services.langchain_rag_chain"):
         from services.langchain_rag_chain import create_rag_chain
 
         try:
@@ -272,10 +283,6 @@ def test_create_rag_chain_raises_import_error_when_langchain_unavailable():
             assert False, "Should have raised ImportError"
         except ImportError as exc:
             assert "langchain-core" in str(exc).lower() or "langchain" in str(exc).lower()
-    finally:
-        sys.modules.update(saved)
-        for k in [k for k in sys.modules if k.startswith("services.langchain_rag_chain")]:
-            del sys.modules[k]
 
 
 # ---------------------------------------------------------------------------

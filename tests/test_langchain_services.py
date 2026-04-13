@@ -215,48 +215,67 @@ def _remove_fake_langchain(installed):
 
 def test_cloudflare_chat_model_raises_import_error_when_langchain_unavailable():
     """When langchain_core is absent, instantiating raises ImportError."""
-    # langchain_core is already absent in the test env — just reimport
-    for mod in list(sys.modules.keys()):
-        if mod.startswith("services.langchain_llm"):
-            del sys.modules[mod]
-
-    from services.langchain_llm import CloudflareWorkersAIChatModel
+    # Save and evict all langchain* modules to simulate it being uninstalled,
+    # then restore them in the finally block so other tests are unaffected.
+    saved = {k: v for k, v in sys.modules.items() if "langchain" in k}
+    service_mods = [k for k in sys.modules if k.startswith("services.langchain_llm")]
+    for k in list(saved) + service_mods:
+        del sys.modules[k]
 
     try:
-        CloudflareWorkersAIChatModel()
-        assert False, "Should have raised ImportError"
-    except ImportError as exc:
-        assert "langchain-core" in str(exc).lower() or "langchain" in str(exc).lower()
+        from services.langchain_llm import CloudflareWorkersAIChatModel
+
+        try:
+            CloudflareWorkersAIChatModel()
+            assert False, "Should have raised ImportError"
+        except ImportError as exc:
+            assert "langchain-core" in str(exc).lower() or "langchain" in str(exc).lower()
+    finally:
+        sys.modules.update(saved)
+        for k in [k for k in sys.modules if k.startswith("services.langchain_llm")]:
+            del sys.modules[k]
 
 
 def test_pgvector_retriever_raises_import_error_when_langchain_unavailable():
     """When langchain_core is absent, instantiating PgvectorRetriever raises ImportError."""
-    for mod in list(sys.modules.keys()):
-        if mod.startswith("services.langchain_retriever"):
-            del sys.modules[mod]
-
-    from services.langchain_retriever import PgvectorRetriever
+    saved = {k: v for k, v in sys.modules.items() if "langchain" in k}
+    service_mods = [k for k in sys.modules if k.startswith("services.langchain_retriever")]
+    for k in list(saved) + service_mods:
+        del sys.modules[k]
 
     try:
-        PgvectorRetriever()
-        assert False, "Should have raised ImportError"
-    except (ImportError, TypeError):
-        pass  # both are acceptable — TypeError if __init__ has required kwargs
+        from services.langchain_retriever import PgvectorRetriever
+
+        try:
+            PgvectorRetriever()
+            assert False, "Should have raised ImportError"
+        except ImportError:
+            pass
+    finally:
+        sys.modules.update(saved)
+        for k in [k for k in sys.modules if k.startswith("services.langchain_retriever")]:
+            del sys.modules[k]
 
 
 def test_create_rag_chain_raises_import_error_when_langchain_unavailable():
     """create_rag_chain raises ImportError when langchain_core is absent."""
-    for mod in list(sys.modules.keys()):
-        if mod.startswith("services.langchain_rag_chain"):
-            del sys.modules[mod]
-
-    from services.langchain_rag_chain import create_rag_chain
+    saved = {k: v for k, v in sys.modules.items() if "langchain" in k}
+    service_mods = [k for k in sys.modules if k.startswith("services.langchain_rag_chain")]
+    for k in list(saved) + service_mods:
+        del sys.modules[k]
 
     try:
-        create_rag_chain(user_id=uuid.uuid4(), db=MagicMock())
-        assert False, "Should have raised ImportError"
-    except ImportError as exc:
-        assert "langchain-core" in str(exc).lower() or "langchain" in str(exc).lower()
+        from services.langchain_rag_chain import create_rag_chain
+
+        try:
+            create_rag_chain(user_id=uuid.uuid4(), db=MagicMock())
+            assert False, "Should have raised ImportError"
+        except ImportError as exc:
+            assert "langchain-core" in str(exc).lower() or "langchain" in str(exc).lower()
+    finally:
+        sys.modules.update(saved)
+        for k in [k for k in sys.modules if k.startswith("services.langchain_rag_chain")]:
+            del sys.modules[k]
 
 
 # ---------------------------------------------------------------------------

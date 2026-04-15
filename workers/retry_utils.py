@@ -190,3 +190,141 @@ embedding_api_circuit_breaker = CircuitBreaker(
 def get_embedding_circuit_breaker() -> CircuitBreaker:
     """Get circuit breaker for embedding API."""
     return embedding_api_circuit_breaker
+
+
+class AsyncCircuitBreaker:
+    """Async-compatible circuit breaker for use with async/await services."""
+
+    def __init__(
+        self,
+        failure_threshold: int = 5,
+        recovery_timeout: int = 60,
+        expected_exception: type = Exception,
+    ):
+        self.failure_threshold = failure_threshold
+        self.recovery_timeout = recovery_timeout
+        self.expected_exception = expected_exception
+        self.failure_count = 0
+        self.last_failure_time: Optional[datetime] = None
+        self.state = CircuitState.CLOSED
+
+    @property
+    def is_open(self) -> bool:
+        return self.state == CircuitState.OPEN and not self._should_attempt_reset()
+
+    def _should_attempt_reset(self) -> bool:
+        if self.last_failure_time is None:
+            return True
+        elapsed = (datetime.utcnow() - self.last_failure_time).total_seconds()
+        return elapsed >= self.recovery_timeout
+
+    def pre_check(self) -> None:
+        """Check circuit state before making a call. Raises if open."""
+        if self.state == CircuitState.OPEN:
+            if self._should_attempt_reset():
+                self.state = CircuitState.HALF_OPEN
+                logger.info("Async circuit breaker entering HALF_OPEN state")
+            else:
+                raise CircuitBreakerError(
+                    f"Circuit breaker is OPEN. Will retry after {self.recovery_timeout}s."
+                )
+
+    def on_success(self) -> None:
+        if self.state == CircuitState.HALF_OPEN:
+            logger.info("Async circuit breaker recovered, entering CLOSED state")
+        self.failure_count = 0
+        self.state = CircuitState.CLOSED
+
+    def on_failure(self) -> None:
+        self.failure_count += 1
+        self.last_failure_time = datetime.utcnow()
+        if self.failure_count >= self.failure_threshold:
+            self.state = CircuitState.OPEN
+            logger.error(f"Async circuit breaker opened after {self.failure_count} failures")
+
+
+async def async_retry_with_backoff(
+    coro_func,
+    *args,
+    max_retries: int = 3,
+    base_delay: float = 1.0,
+    max_delay: float = 30.0,
+    retryable_status_codes: tuple = (429, 503, 502),
+    circuit_breaker: Optional[AsyncCircuitBreaker] = None,
+    **kwargs,
+):
+    """
+    Retry an async callable with exponential backoff and optional circuit breaker.
+
+    Retries on httpx.HTTPStatusError for specific status codes and on
+    httpx.RequestError (connection failures, timeouts).
+
+    Args:
+        coro_func: Async callable to invoke.
+        max_retries: Maximum retry attempts after the initial call.
+        base_delay: Initial backoff delay in seconds.
+        max_delay: Cap on backoff delay.
+        retryable_status_codes: HTTP status codes that trigger a retry.
+        circuit_breaker: Optional AsyncCircuitBreaker instance.
+    """
+    import httpx
+
+    last_exception: Optional[Exception] = None
+
+    for attempt in range(max_retries + 1):
+        if circuit_breaker:
+            circuit_breaker.pre_check()
+
+        try:
+            result = await coro_func(*args, **kwargs)
+            if circuit_breaker:
+                circuit_breaker.on_success()
+            return result
+
+        except httpx.HTTPStatusError as exc:
+            last_exception = exc
+            status = exc.response.status_code
+            if status not in retryable_status_codes or attempt == max_retries:
+                if circuit_breaker:
+                    circuit_breaker.on_failure()
+                raise
+            logger.warning(
+                "LLM API returned %d (attempt %d/%d), retrying in %.1fs...",
+                status,
+                attempt + 1,
+                max_retries + 1,
+                min(base_delay * (2**attempt), max_delay),
+            )
+
+        except httpx.RequestError as exc:
+            last_exception = exc
+            if attempt == max_retries:
+                if circuit_breaker:
+                    circuit_breaker.on_failure()
+                raise
+            logger.warning(
+                "LLM API request error (attempt %d/%d): %s, retrying...",
+                attempt + 1,
+                max_retries + 1,
+                str(exc),
+            )
+
+        import asyncio
+
+        delay = min(base_delay * (2**attempt), max_delay)
+        await asyncio.sleep(delay)
+
+    raise last_exception  # type: ignore[misc]
+
+
+# Global circuit breaker for LLM API
+llm_api_circuit_breaker = AsyncCircuitBreaker(
+    failure_threshold=5,
+    recovery_timeout=60,
+    expected_exception=Exception,
+)
+
+
+def get_llm_circuit_breaker() -> AsyncCircuitBreaker:
+    """Get circuit breaker for LLM API."""
+    return llm_api_circuit_breaker

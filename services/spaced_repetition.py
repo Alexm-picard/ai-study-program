@@ -148,6 +148,50 @@ class SpacedRepetitionScheduler:
         return card
 
 
+def estimate_content_difficulty(
+    chunk_embedding: list[float],
+    neighbor_embeddings: list[list[float]],
+) -> float:
+    """Estimate content difficulty from embedding connectivity.
+
+    Concepts that are highly connected to many other chunks (high average
+    cosine similarity) are easier to recall because the student has more
+    mental anchors.  Isolated facts (low connectivity) are harder.
+
+    Returns an initial easiness factor adjustment in [-0.3, +0.3] that should
+    be added to the default EF of 2.5.
+
+    Args:
+        chunk_embedding: Embedding of the flashcard's source chunk.
+        neighbor_embeddings: Embeddings of other chunks from the same document.
+
+    Returns:
+        Float adjustment to add to the default 2.5 EF.
+    """
+    if not neighbor_embeddings:
+        return 0.0
+
+    import math
+
+    def _cosine(a: list[float], b: list[float]) -> float:
+        dot = sum(x * y for x, y in zip(a, b))
+        na = math.sqrt(sum(x * x for x in a))
+        nb = math.sqrt(sum(x * x for x in b))
+        if na == 0 or nb == 0:
+            return 0.0
+        return dot / (na * nb)
+
+    similarities = [_cosine(chunk_embedding, n) for n in neighbor_embeddings]
+    avg_sim = sum(similarities) / len(similarities)
+
+    # Map avg similarity to EF adjustment:
+    # High connectivity (avg_sim > 0.7) → easier → +0.3
+    # Low connectivity (avg_sim < 0.3) → harder → -0.3
+    # Linear interpolation between
+    adjustment = (avg_sim - 0.5) * 1.5  # maps 0.3→-0.3, 0.5→0, 0.7→+0.3
+    return max(-0.3, min(0.3, adjustment))
+
+
 def get_spaced_repetition_scheduler() -> SpacedRepetitionScheduler:
     """Get singleton instance of SpacedRepetitionScheduler."""
     return SpacedRepetitionScheduler()

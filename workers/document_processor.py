@@ -123,8 +123,18 @@ class DocumentProcessor:
             self._generate_preview(document, s3_uri)
 
             # Step 4: Chunk text
+            # For SEMANTIC_EMBEDDING, inject a batch embedding function so the
+            # chunker can compute per-sentence similarities to detect topic shifts.
+            from models.document import ChunkingStrategy
+
+            embedding_fn = None
+            if document.chunking_strategy == ChunkingStrategy.SEMANTIC_EMBEDDING:
+                embedding_fn = self._batch_embed_texts
+
             chunk_data_list = self.text_chunker.chunk_text(
-                extracted_text, document.chunking_strategy
+                extracted_text,
+                document.chunking_strategy,
+                embedding_fn=embedding_fn,
             )
 
             if not chunk_data_list:
@@ -285,6 +295,18 @@ class DocumentProcessor:
             len(embedded_chunks),
             document_id,
         )
+
+    def _batch_embed_texts(self, texts: list[str]) -> list[list[float]]:
+        """Embed a batch of texts via the embedding generator.
+
+        Used as the ``embedding_fn`` callback for SEMANTIC_EMBEDDING chunking.
+        """
+        chunks_input = [
+            {"content": t, "chunk_index": i, "token_count": 0, "metadata": {}}
+            for i, t in enumerate(texts)
+        ]
+        embedded = self.embedding_generator.generate_embeddings(chunks_input)
+        return [ec.embedding for ec in embedded]
 
     def _generate_preview(self, document, s3_uri: str) -> None:
         """Generate and persist a preview for the document.

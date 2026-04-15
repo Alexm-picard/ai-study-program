@@ -177,53 +177,47 @@ def test_extract_follow_up_questions_returns_empty_for_no_questions(llm):
 
 @pytest.mark.asyncio
 async def test_generate_response_returns_text_on_success(llm):
-    mock_response = MagicMock()
-    mock_response.raise_for_status = MagicMock()
-    mock_response.json.return_value = {"result": {"response": "Generated text"}}
-
-    mock_client = AsyncMock()
-    mock_client.post = AsyncMock(return_value=mock_response)
-    mock_async_ctx = AsyncMock()
-    mock_async_ctx.__aenter__ = AsyncMock(return_value=mock_client)
-    mock_async_ctx.__aexit__ = AsyncMock(return_value=False)
-
-    with patch("services.llm_service.httpx.AsyncClient", return_value=mock_async_ctx):
+    """_post_llm returns a Cloudflare response dict; generate_response extracts the text."""
+    with patch.object(
+        llm,
+        "_post_llm",
+        new_callable=AsyncMock,
+        return_value={"result": {"response": "Generated text"}},
+    ):
         result = await llm.generate_response("Hello?")
-
     assert result == "Generated text"
 
 
 @pytest.mark.asyncio
 async def test_generate_response_raises_on_http_status_error(llm):
+    """HTTPStatusError with a non-retryable status (400) surfaces immediately."""
     import httpx
 
-    mock_client = AsyncMock()
     mock_request = MagicMock()
     mock_http_response = MagicMock()
-    mock_http_response.status_code = 429
-    exc = httpx.HTTPStatusError("Rate limited", request=mock_request, response=mock_http_response)
-    mock_client.post = AsyncMock(side_effect=exc)
-    mock_async_ctx = AsyncMock()
-    mock_async_ctx.__aenter__ = AsyncMock(return_value=mock_client)
-    mock_async_ctx.__aexit__ = AsyncMock(return_value=False)
+    mock_http_response.status_code = 400
+    exc = httpx.HTTPStatusError("Bad request", request=mock_request, response=mock_http_response)
 
-    with patch("services.llm_service.httpx.AsyncClient", return_value=mock_async_ctx):
-        with pytest.raises(Exception, match="HTTP error"):
+    with patch.object(llm, "_post_llm", new_callable=AsyncMock, side_effect=exc):
+        with pytest.raises(httpx.HTTPStatusError):
             await llm.generate_response("Hello?")
 
 
 @pytest.mark.asyncio
 async def test_generate_response_raises_on_request_error(llm):
+    """RequestError (connection failure) raises after retry exhaustion."""
     import httpx
 
-    mock_client = AsyncMock()
-    mock_client.post = AsyncMock(side_effect=httpx.RequestError("Connection failed"))
-    mock_async_ctx = AsyncMock()
-    mock_async_ctx.__aenter__ = AsyncMock(return_value=mock_client)
-    mock_async_ctx.__aexit__ = AsyncMock(return_value=False)
-
-    with patch("services.llm_service.httpx.AsyncClient", return_value=mock_async_ctx):
-        with pytest.raises(Exception, match="request failed"):
+    with (
+        patch.object(
+            llm,
+            "_post_llm",
+            new_callable=AsyncMock,
+            side_effect=httpx.RequestError("Connection failed"),
+        ),
+        patch("asyncio.sleep", new_callable=AsyncMock),
+    ):
+        with pytest.raises(httpx.RequestError):
             await llm.generate_response("Hello?")
 
 

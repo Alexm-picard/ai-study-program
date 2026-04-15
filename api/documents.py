@@ -1,6 +1,5 @@
 """Document upload and management endpoints."""
 
-import hashlib
 from datetime import datetime, timedelta
 from typing import List, Optional
 from uuid import UUID, uuid4
@@ -25,15 +24,18 @@ logger = logging.getLogger(__name__)
 
 from api.auth import get_current_user
 from api.config import settings
-from api.security import sanitize_input, sanitize_filename
 from models.database import get_db, SessionLocal
 from models.document import Document, FileType, ProcessingStatus, ChunkingStrategy
 from models.chunk import Chunk
 from models.user import User, SubscriptionTier
 from services.analytics import track_document_uploaded
 from services.audit_log import get_audit_logger, AuditEventType
-from services.storage_client import get_storage_client, StorageUploadError
+from services.storage_client import get_storage_client
 from services.semantic_cache import get_semantic_cache_manager
+from services.document_upload_service import (
+    get_document_upload_service,
+    UploadValidationError,
+)
 from workers.document_processor import process_document_message
 
 
@@ -181,7 +183,7 @@ def _choose_chunking_strategy(
         return ChunkingStrategy.FIXED_SIZE
 
     if user_id is None:
-        return ChunkingStrategy.SEMANTIC_PARAGRAPH
+        return ChunkingStrategy.SEMANTIC_EMBEDDING
 
     from services.ab_testing import get_experiment_manager, CHUNKING_EXPERIMENT
 
@@ -193,8 +195,9 @@ def _choose_chunking_strategy(
         "fixed_size": ChunkingStrategy.FIXED_SIZE,
         "sliding_window": ChunkingStrategy.SLIDING_WINDOW,
         "semantic_paragraph": ChunkingStrategy.SEMANTIC_PARAGRAPH,
+        "semantic_embedding": ChunkingStrategy.SEMANTIC_EMBEDDING,
     }
-    return strategy_map.get(variant, ChunkingStrategy.SEMANTIC_PARAGRAPH)
+    return strategy_map.get(variant, ChunkingStrategy.SEMANTIC_EMBEDDING)
 
 
 def get_file_size_limit(tier: SubscriptionTier) -> int:
@@ -273,99 +276,42 @@ async def upload_document(
     - Generates unique documentId and S3 URI
     - Returns 202 response with documentId and estimated processing time
     """
-    # FIX: file.filename can be None when the client omits the filename in the
-    # multipart form. Guard against AttributeError in validate_file_type.
     if not file.filename:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Uploaded file must include a filename.",
         )
 
-    # Validate file type
+    # Validate file type (stays in router — it's HTTP-level input validation)
     file_type = validate_file_type(file.filename, file.content_type)
-
-    # Read file content to get size
     file_content = await file.read()
-    file_size = len(file_content)
 
-    # Compute SHA-256 hash and reject exact duplicates for this user
-    file_hash = hashlib.sha256(file_content).hexdigest()
-    existing = (
-        db.query(Document)
-        .filter(
-            Document.user_id == current_user.user_id,
-            Document.file_hash == file_hash,
-            Document.deleted_at.is_(None),
-        )
-        .first()
-    )
-    if existing:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"A file with identical content already exists: '{existing.title}'",
-        )
-
-    # Validate file size based on tier
-    size_limit = get_file_size_limit(current_user.subscription_tier)
-    if file_size > size_limit:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"File size ({file_size} bytes) exceeds limit for {current_user.subscription_tier} tier ({size_limit} bytes)",
-        )
-
-    # Check storage quota (will be enforced in next subtask)
-    if current_user.storage_used + file_size > current_user.storage_limit:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"Upload would exceed storage quota. Used: {current_user.storage_used}, Limit: {current_user.storage_limit}, File: {file_size}",
-        )
-
-    # Generate document ID
-    document_id = uuid4()
-
-    # Sanitize inputs before building the storage path
-    document_title = sanitize_input(title or file.filename, max_length=255)
-    sanitized_filename = sanitize_filename(file.filename)
-
-    # Build Supabase Storage path: {userId}/{documentId}/{filename}
-    storage_path = f"{current_user.user_id}/{document_id}/{sanitized_filename}"
-    storage_uri = f"supabase://{settings.supabase_storage_bucket}/{storage_path}"
-
-    # Upload to Supabase Storage (private bucket, server-managed encryption)
+    # Delegate validation + persistence to the service layer
+    upload_service = get_document_upload_service()
     try:
-        storage_client = get_storage_client()
-        storage_client.upload(storage_path, file_content, file.content_type)
-    except StorageUploadError as e:
-        logger.error("Failed to upload file to storage: %s", e)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to upload file to storage",
+        validated = upload_service.validate_upload(
+            file_content=file_content,
+            file_type=file_type,
+            filename=file.filename,
+            title=title,
+            user=current_user,
+            db=db,
         )
+        result = upload_service.persist_and_enqueue(
+            validated=validated,
+            file_content=file_content,
+            content_type=file.content_type,
+            user=current_user,
+            chunking_strategy=_choose_chunking_strategy(file_type, str(current_user.clerk_user_id)),
+            db=db,
+        )
+    except UploadValidationError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 
-    document = Document(
-        document_id=document_id,
-        user_id=current_user.user_id,
-        title=document_title,
-        file_type=file_type,
-        s3_uri=storage_uri,
-        file_size=file_size,
-        file_hash=file_hash,
-        processing_status=ProcessingStatus.PENDING,
-        chunking_strategy=_choose_chunking_strategy(file_type, str(current_user.clerk_user_id)),
-        created_at=datetime.utcnow(),
-    )
+    document = result.document
+    message_body = result.processing_message
 
-    db.add(document)
-
-    # Increment user's storage used
-    current_user.storage_used += file_size
-
-    db.commit()
-    db.refresh(document)
-
-    # Invalidate this user's RAG semantic cache.  Any cached answers may be
-    # stale now that new content is being added — better to recompute fresh
-    # responses than serve answers that ignore the new document.
+    # Invalidate semantic cache (best-effort)
     try:
         cache_manager = get_semantic_cache_manager()
         invalidated = cache_manager.invalidate_user_cache(current_user.user_id)
@@ -376,35 +322,21 @@ async def upload_document(
                 current_user.user_id,
             )
     except Exception as exc:
-        # Cache invalidation is best-effort; never block an upload for it.
         logger.warning("Semantic cache invalidation failed (non-fatal): %s", exc)
 
-    # Trigger processing via FastAPI BackgroundTasks (works in local dev and production)
-    processing_id = uuid4()
-    message_body = {
-        "document_id": str(document.document_id),
-        "user_id": str(current_user.user_id),
-        "storage_path": storage_path,
-        "file_type": file_type.value,
-        "processing_id": str(processing_id),
-    }
+    # Enqueue background processing
     background_tasks.add_task(_process_document_background, message_body)
     logger.info(
         "Document queued for background processing: document_id=%s",
         document.document_id,
     )
 
-    # Secondary queue backend (non-fatal; BackgroundTasks above is the primary path)
     try:
         _publish_to_queue_backend(message_body, str(document.document_id))
     except Exception as exc:
         logger.warning("Secondary queue publish failed (non-fatal): %s", exc)
 
-    # Estimate processing time based on file size
-    # Rough estimate: 30-120 seconds depending on file size
-    estimated_time = min(120, max(30, file_size // (1024 * 1024) * 10))
-
-    # Log document upload
+    # Audit + analytics
     audit_logger = get_audit_logger()
     ip_address = request.client.host if request.client else "unknown"
     user_agent = request.headers.get("user-agent")
@@ -416,21 +348,21 @@ async def upload_document(
         ip_address=ip_address,
         user_agent=user_agent,
         file_name=file.filename,
-        file_size=file_size,
+        file_size=validated.file_size,
     )
 
     track_document_uploaded(
         user_id=str(current_user.user_id),
         document_id=str(document.document_id),
         file_type=file_type.value,
-        file_size=file_size,
+        file_size=validated.file_size,
     )
 
     return DocumentUploadResponse(
         document_id=document.document_id,
         status=document.processing_status,
         s3_uri=document.s3_uri,
-        estimated_processing_time=estimated_time,
+        estimated_processing_time=result.estimated_processing_time,
     )
 
 

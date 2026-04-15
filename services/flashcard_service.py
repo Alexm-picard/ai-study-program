@@ -51,6 +51,37 @@ class FlashcardService:
         if self._db is None:
             db.close()
 
+    @staticmethod
+    def _normalize_question(text: str) -> str:
+        """Normalize a question for dedup comparison."""
+        import re
+
+        return re.sub(r"[^\w\s]", "", text.lower()).strip()
+
+    def _find_duplicate(
+        self, db: Session, user_id: Union[uuid.UUID, str], question: str
+    ) -> Optional[Flashcard]:
+        """Check if user already has a flashcard with a similar question.
+
+        Loads the user's recent cards and compares normalized question text.
+        Uses in-memory comparison to avoid DB-specific text functions.
+        """
+        norm_q = self._normalize_question(question)
+        if not norm_q:
+            return None
+
+        recent_cards = (
+            db.query(Flashcard)
+            .filter(Flashcard.user_id == user_id)
+            .order_by(Flashcard.created_at.desc())
+            .limit(200)
+            .all()
+        )
+        for card in recent_cards:
+            if self._normalize_question(card.question) == norm_q:
+                return card
+        return None
+
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
@@ -61,9 +92,15 @@ class FlashcardService:
         question: str,
         answer: str,
         source_chunk_id: Optional[str] = None,
-    ) -> Flashcard:
+        initial_ef_adjustment: float = 0.0,
+    ) -> Optional[Flashcard]:
         """
         Create a new flashcard with default SM-2 parameters.
+
+        Performs deduplication: if the user already has a flashcard with a
+        substantially similar question (case-insensitive, stripped of
+        punctuation), the existing card is returned instead of creating a
+        duplicate.
 
         Requirements: 9.2, 9.3, 9.4, 9.5, 9.6
 
@@ -74,18 +111,38 @@ class FlashcardService:
             source_chunk_id: Optional UUID of the source chunk.
 
         Returns:
-            The persisted Flashcard instance.
+            The persisted Flashcard instance, or the existing duplicate.
+            Returns None if the card fails basic quality checks.
         """
+        # Quality gate — reject empty cards
+        if not question or not answer:
+            return None
+
+        # Dedup check — look for existing card with similar question
+        db = self._get_db()
+        try:
+            existing = self._find_duplicate(db, user_id, question)
+            if existing:
+                logger.info("Flashcard dedup: found existing card %s", existing.card_id)
+                return existing
+        finally:
+            self._close_db(db)
+
         # Schedule the first review immediately (not +1 day) so the card
         # appears in the "due" queue as soon as it's created.  The +1 day
         # default in the Flashcard model is appropriate for cards that come
         # back after a failed review, not for brand-new cards.
+        # Adaptive difficulty: adjust initial EF based on content connectivity.
+        # High-connectivity concepts are easier to recall → higher EF → longer
+        # initial intervals.  Isolated facts get lower EF → more frequent reviews.
+        adjusted_ef = max(1.3, min(3.0, 2.5 + initial_ef_adjustment))
+
         card = Flashcard(
             user_id=user_id,
             question=question,
             answer=answer,
             source_chunk_id=source_chunk_id,
-            easiness_factor=2.5,
+            easiness_factor=adjusted_ef,
             interval=1,
             repetitions=0,
             next_review_time=datetime.utcnow(),

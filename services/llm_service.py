@@ -9,10 +9,13 @@ Supports both single-shot and streaming (SSE) responses.
 """
 
 import json
+import logging
 import re
 from typing import AsyncIterator, List, Dict, Optional
 import httpx
 from api.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 class LLMService:
@@ -64,6 +67,9 @@ class LLMService:
         """
         Generate a complete (non-streaming) LLM response.
 
+        Retries on transient failures (429, 502, 503) with exponential backoff
+        and a circuit breaker that fails fast after 5 consecutive errors.
+
         Args:
             prompt: User-facing prompt text.
             system_prompt: Optional system instruction.  Sent as a separate
@@ -84,17 +90,24 @@ class LLMService:
             "max_tokens": self.max_tokens,
         }
 
-        async with httpx.AsyncClient(timeout=30) as client:
-            try:
-                response = await client.post(self.api_endpoint, headers=self._headers, json=payload)
-                response.raise_for_status()
-            except httpx.HTTPStatusError as exc:
-                raise Exception(f"LLM API HTTP error {exc.response.status_code}: {exc}")
-            except httpx.RequestError as exc:
-                raise Exception(f"LLM API request failed: {exc}")
+        from workers.retry_utils import async_retry_with_backoff, get_llm_circuit_breaker
 
-        result = response.json()
+        result = await async_retry_with_backoff(
+            self._post_llm,
+            payload,
+            max_retries=3,
+            base_delay=1.0,
+            max_delay=30.0,
+            circuit_breaker=get_llm_circuit_breaker(),
+        )
         return self._extract_text(result)
+
+    async def _post_llm(self, payload: dict) -> dict:
+        """Make a single LLM API call. Separated for retry wrapper."""
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.post(self.api_endpoint, headers=self._headers, json=payload)
+            response.raise_for_status()
+        return response.json()
 
     async def stream_response(
         self,
@@ -282,11 +295,14 @@ class LLMService:
         system_prompt: str = "",
         conversation_history: Optional[List[Dict[str, str]]] = None,
     ) -> list:
+        from services.context_manager import trim_conversation_history
+
         messages = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
         if conversation_history:
-            messages.extend(conversation_history)
+            trimmed = trim_conversation_history(conversation_history, max_tokens=6000)
+            messages.extend(trimmed)
         messages.append({"role": "user", "content": prompt})
         return messages
 
@@ -336,11 +352,39 @@ class LLMService:
 
     @staticmethod
     def _parse_flashcards(text: str) -> List[Dict[str, str]]:
-        """Parse Q: / A: formatted flashcards from raw text."""
+        """Parse Q: / A: formatted flashcards from raw text with quality validation.
+
+        Filters out cards where:
+        - Question or answer is empty.
+        - Question and answer are identical (or near-identical).
+        - Answer is excessively long (> 200 words).
+        - Duplicate questions within the same batch.
+        """
         flashcards = []
+        seen_questions: set = set()
         pattern = r"Q:\s*(.+?)\s*A:\s*(.+?)(?=Q:|$)"
         for question, answer in re.findall(pattern, text, re.DOTALL | re.IGNORECASE):
-            flashcards.append({"question": question.strip(), "answer": answer.strip()})
+            q = question.strip()
+            a = answer.strip()
+
+            if not q or not a:
+                continue
+
+            # Skip if Q and A are identical or near-identical
+            if q.lower() == a.lower():
+                continue
+
+            # Skip excessively long answers
+            if len(a.split()) > 200:
+                continue
+
+            # Deduplicate within this batch
+            q_norm = q.lower().strip("?. ")
+            if q_norm in seen_questions:
+                continue
+            seen_questions.add(q_norm)
+
+            flashcards.append({"question": q, "answer": a})
         return flashcards
 
 

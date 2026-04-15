@@ -9,6 +9,7 @@ from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
 from fastapi import FastAPI, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 logger = logging.getLogger(__name__)
 
@@ -58,15 +59,22 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Correlation ID middleware — outermost so every request gets an ID
+from api.correlation import CorrelationIDMiddleware, CorrelationIDFilter
+
+app.add_middleware(CorrelationIDMiddleware)
+
+# Inject request_id into all log records via root logger filter.
+# Attaching to the root logger (not individual handlers) ensures every
+# handler — including those added later by test harnesses — gets the field.
+_corr_filter = CorrelationIDFilter()
+logging.root.addFilter(_corr_filter)
+
 # Add metrics middleware (first to capture all requests)
 app.add_middleware(MetricsMiddleware)
 
 # Add rate limiting middleware
 app.add_middleware(RateLimitMiddleware)
-
-# Add authentication middleware (optional - endpoints can also use Depends)
-# Commented out to allow endpoints to handle auth via dependencies
-# app.add_middleware(AuthenticationMiddleware)
 
 
 # Global exception handler — catches any unhandled exception and returns a
@@ -113,8 +121,66 @@ async def root() -> dict[str, str]:
 
 @app.get("/health")
 async def health() -> dict[str, str]:
-    """Health check endpoint."""
+    """Liveness probe — always returns 200 if the process is running."""
     return {"status": "healthy"}
+
+
+@app.get("/ready")
+async def readiness() -> dict:
+    """Readiness probe — validates database and Redis connectivity.
+
+    Returns 200 with all checks passing, or 503 with details on which
+    dependency is unreachable.  Use this endpoint for load balancer and
+    container orchestrator readiness checks.
+    """
+    checks: dict[str, bool] = {}
+
+    # Database check
+    try:
+        from models.database import SessionLocal
+
+        db = SessionLocal()
+        try:
+            db.execute(text("SELECT 1"))
+            checks["database"] = True
+        finally:
+            db.close()
+    except Exception:
+        checks["database"] = False
+
+    # Redis check
+    try:
+        import redis
+
+        from api.config import settings as _settings
+
+        if _settings.upstash_redis_url:
+            r = redis.from_url(_settings.upstash_redis_url, socket_timeout=2)
+            r.ping()
+            checks["redis"] = True
+        else:
+            checks["redis"] = True  # Not configured — skip
+    except Exception:
+        checks["redis"] = False
+
+    # Embedding service check (lightweight — just validates credentials exist)
+    try:
+        from api.config import settings as _settings
+
+        checks["embedding_service"] = bool(
+            _settings.cloudflare_account_id and _settings.cloudflare_api_token
+        )
+    except Exception:
+        checks["embedding_service"] = False
+
+    all_healthy = all(checks.values())
+    status_str = "ready" if all_healthy else "degraded"
+    status_code = 200 if all_healthy else 503
+
+    return JSONResponse(
+        status_code=status_code,
+        content={"status": status_str, "checks": checks},
+    )
 
 
 # FIX: Added authentication dependency to /metrics and /alerts — previously

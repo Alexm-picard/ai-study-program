@@ -152,3 +152,42 @@ def test_difficulty_hint_all_levels_distinct():
 
     hints = {difficulty_hint(lvl) for lvl in DifficultyLevel}
     assert len(hints) == 3
+
+
+# ---------------------------------------------------------------------------
+# estimate_content_difficulty (embedding connectivity)
+# ---------------------------------------------------------------------------
+
+
+def test_content_difficulty_returns_zero_with_no_neighbors():
+    from services.spaced_repetition import estimate_content_difficulty
+
+    assert estimate_content_difficulty([1.0, 0.0, 0.0], []) == 0.0
+
+
+def test_content_difficulty_positive_for_high_similarity():
+    from services.spaced_repetition import estimate_content_difficulty
+
+    emb = [1.0, 0.0, 0.0]
+    neighbors = [[0.99, 0.01, 0.0], [0.98, 0.02, 0.0], [0.97, 0.03, 0.0]]
+    adj = estimate_content_difficulty(emb, neighbors)
+    assert adj > 0.0
+
+
+def test_content_difficulty_negative_for_low_similarity():
+    from services.spaced_repetition import estimate_content_difficulty
+
+    emb = [1.0, 0.0, 0.0]
+    neighbors = [[0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [-1.0, 0.0, 0.0]]
+    adj = estimate_content_difficulty(emb, neighbors)
+    assert adj < 0.0
+
+
+def test_content_difficulty_clamped():
+    from services.spaced_repetition import estimate_content_difficulty
+
+    emb = [1.0] * 50
+    high_sim = [emb[:] for _ in range(10)]
+    low_sim = [[0.0] * 50 for _ in range(10)]
+    assert -0.3 <= estimate_content_difficulty(emb, high_sim) <= 0.3
+    assert -0.3 <= estimate_content_difficulty(emb, low_sim) <= 0.3

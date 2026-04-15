@@ -1,0 +1,146 @@
+{
+  "version": "1.0",
+  "description": "StudyForesight RAG evaluation dataset — ground-truth Q&A pairs across document types",
+  "entries": [
+    {
+      "id": "bio-001",
+      "category": "biology",
+      "question": "What is the function of mitochondria in a cell?",
+      "expected_answer": "Mitochondria are the powerhouses of the cell, responsible for producing ATP through cellular respiration. They convert nutrients into adenosine triphosphate (ATP), which cells use as energy.",
+      "relevant_context": "Mitochondria are membrane-bound organelles found in the cytoplasm of eukaryotic cells. They generate most of the cell's supply of adenosine triphosphate (ATP), used as a source of chemical energy. Mitochondria are sometimes described as the powerhouses of the cell."
+    },
+    {
+      "id": "bio-002",
+      "category": "biology",
+      "question": "What is the difference between DNA and RNA?",
+      "expected_answer": "DNA is double-stranded and uses deoxyribose sugar and the base thymine, while RNA is single-stranded, uses ribose sugar, and replaces thymine with uracil. DNA stores genetic information permanently, while RNA carries temporary copies for protein synthesis.",
+      "relevant_context": "DNA (deoxyribonucleic acid) is a double-stranded molecule that stores genetic information. RNA (ribonucleic acid) is typically single-stranded and plays a role in protein synthesis. DNA uses thymine as a base, while RNA uses uracil instead."
+    },
+    {
+      "id": "bio-003",
+      "category": "biology",
+      "question": "Explain the process of photosynthesis.",
+      "expected_answer": "Photosynthesis is the process by which plants convert sunlight, water, and carbon dioxide into glucose and oxygen. It occurs in chloroplasts and involves light-dependent reactions in the thylakoid membrane and the Calvin cycle in the stroma.",
+      "relevant_context": "Photosynthesis occurs primarily in the chloroplasts of plant cells. In the light-dependent reactions, water molecules are split using sunlight energy captured by chlorophyll in the thylakoid membranes, producing ATP and NADPH. In the Calvin cycle (light-independent reactions), CO2 is fixed into glucose using the ATP and NADPH from the light reactions."
+    },
+    {
+      "id": "cs-001",
+      "category": "computer_science",
+      "question": "What is the time complexity of binary search?",
+      "expected_answer": "Binary search has O(log n) time complexity. It works by repeatedly dividing the search interval in half, eliminating half of the remaining elements at each step.",
+      "relevant_context": "Binary search is an efficient algorithm for finding an item in a sorted array. It works by comparing the target value to the middle element. If they are not equal, the half in which the target cannot lie is eliminated. The time complexity is O(log n) where n is the number of elements."
+    },
+    {
+      "id": "cs-002",
+      "category": "computer_science",
+      "question": "What is a hash table and how does it handle collisions?",
+      "expected_answer": "A hash table is a data structure that maps keys to values using a hash function. Collisions occur when two keys hash to the same index. Common collision resolution strategies include chaining (linked lists at each bucket) and open addressing (probing for the next empty slot).",
+      "relevant_context": "Hash tables provide O(1) average-case lookup by computing an index from the key using a hash function. When two different keys produce the same hash value (a collision), the table must resolve it. Chaining stores colliding entries in a linked list at that bucket. Open addressing probes subsequent slots using linear probing, quadratic probing, or double hashing."
+    },
+    {
+      "id": "cs-003",
+      "category": "computer_science",
+      "question": "Explain the difference between a stack and a queue.",
+      "expected_answer": "A stack follows Last-In-First-Out (LIFO) order where the last element added is the first removed. A queue follows First-In-First-Out (FIFO) order where the first element added is the first removed.",
+      "relevant_context": "A stack is a linear data structure that follows the LIFO (Last In, First Out) principle. Elements are added and removed from the top. A queue follows the FIFO (First In, First Out) principle where elements are added at the rear and removed from the front."
+    },
+    {
+      "id": "hist-001",
+      "category": "history",
+      "question": "What were the main causes of World War I?",
+      "expected_answer": "The main causes of World War I include militarism, alliances, imperialism, and nationalism (often abbreviated as MAIN). The immediate trigger was the assassination of Archduke Franz Ferdinand of Austria-Hungary in 1914.",
+      "relevant_context": "The causes of World War I are complex and interconnected. Historians often cite four main factors: Militarism (arms race between European powers), Alliances (the Triple Alliance and Triple Entente), Imperialism (competition for colonies), and Nationalism (ethnic tensions in multi-national empires). The assassination of Archduke Franz Ferdinand on June 28, 1914, served as the immediate catalyst."
+    },
+    {
+      "id": "hist-002",
+      "category": "history",
+      "question": "What was the significance of the Treaty of Versailles?",
+      "expected_answer": "The Treaty of Versailles ended World War I and imposed severe penalties on Germany including territorial losses, military restrictions, and war reparations. Many historians argue these harsh terms contributed to the conditions that led to World War II.",
+      "relevant_context": "The Treaty of Versailles, signed in 1919, officially ended World War I. Germany was forced to accept sole responsibility for causing the war (the War Guilt Clause), pay 132 billion gold marks in reparations, limit its army to 100,000 troops, and cede territories including Alsace-Lorraine to France. The harsh terms created economic hardship and resentment in Germany."
+    },
+    {
+      "id": "chem-001",
+      "category": "chemistry",
+      "question": "What is the difference between covalent and ionic bonds?",
+      "expected_answer": "Covalent bonds involve sharing electrons between atoms, typically between nonmetals. Ionic bonds involve the transfer of electrons from one atom to another, typically between a metal and a nonmetal, creating oppositely charged ions that attract each other.",
+      "relevant_context": "Chemical bonds form when atoms interact to achieve a more stable electron configuration. In covalent bonding, atoms share one or more pairs of electrons. This typically occurs between nonmetal atoms with similar electronegativities. In ionic bonding, one atom transfers electrons to another, creating positively charged cations and negatively charged anions. The electrostatic attraction between these ions forms the bond."
+    },
+    {
+      "id": "chem-002",
+      "category": "chemistry",
+      "question": "What is Le Chatelier's principle?",
+      "expected_answer": "Le Chatelier's principle states that if a system at equilibrium is disturbed by a change in concentration, temperature, or pressure, the system will shift to counteract the disturbance and restore a new equilibrium.",
+      "relevant_context": "Le Chatelier's principle is a fundamental concept in chemical equilibrium. It states that when a system at equilibrium is subjected to a stress (change in concentration, pressure, or temperature), the system will adjust to partially oppose the change and establish a new equilibrium position."
+    },
+    {
+      "id": "math-001",
+      "category": "mathematics",
+      "question": "What is the fundamental theorem of calculus?",
+      "expected_answer": "The fundamental theorem of calculus connects differentiation and integration. It states that if F is an antiderivative of f on an interval, then the definite integral of f from a to b equals F(b) minus F(a).",
+      "relevant_context": "The Fundamental Theorem of Calculus has two parts. The first part states that if f is continuous on [a,b] and F(x) = integral from a to x of f(t)dt, then F'(x) = f(x). The second part states that if F is any antiderivative of f, then the integral from a to b of f(x)dx = F(b) - F(a). This theorem establishes the inverse relationship between differentiation and integration."
+    },
+    {
+      "id": "math-002",
+      "category": "mathematics",
+      "question": "What is the Pythagorean theorem?",
+      "expected_answer": "The Pythagorean theorem states that in a right triangle, the square of the hypotenuse equals the sum of the squares of the other two sides: a squared plus b squared equals c squared.",
+      "relevant_context": "The Pythagorean theorem is one of the most fundamental relations in Euclidean geometry. For a right triangle with legs of lengths a and b, and hypotenuse of length c, the theorem states: a^2 + b^2 = c^2. This can be proven geometrically by comparing areas of squares constructed on each side."
+    },
+    {
+      "id": "phys-001",
+      "category": "physics",
+      "question": "What is Newton's second law of motion?",
+      "expected_answer": "Newton's second law states that the acceleration of an object is directly proportional to the net force acting on it and inversely proportional to its mass. It is expressed as F = ma (force equals mass times acceleration).",
+      "relevant_context": "Newton's Second Law of Motion states that the rate of change of momentum of a body is directly proportional to the force applied and takes place in the direction in which the force acts. Mathematically, F = ma, where F is the net force applied, m is the mass of the object, and a is its acceleration."
+    },
+    {
+      "id": "phys-002",
+      "category": "physics",
+      "question": "What is the difference between kinetic and potential energy?",
+      "expected_answer": "Kinetic energy is the energy of motion, calculated as one-half times mass times velocity squared. Potential energy is stored energy due to position or configuration, such as gravitational potential energy which depends on height above a reference point.",
+      "relevant_context": "Energy exists in two fundamental forms. Kinetic energy is the energy possessed by an object due to its motion, given by KE = 1/2 mv^2. Potential energy is stored energy due to an object's position or state. Gravitational potential energy is PE = mgh, where m is mass, g is gravitational acceleration, and h is height. Energy can be converted between these forms but the total is conserved."
+    },
+    {
+      "id": "econ-001",
+      "category": "economics",
+      "question": "What is the law of supply and demand?",
+      "expected_answer": "The law of supply and demand states that when demand for a good increases and supply remains constant, prices rise. When supply increases and demand remains constant, prices fall. The equilibrium price is where supply and demand curves intersect.",
+      "relevant_context": "The law of supply and demand is a fundamental economic principle. Demand refers to how much of a product consumers are willing to buy at various prices. Supply refers to how much producers are willing to sell. When demand exceeds supply, prices tend to rise. When supply exceeds demand, prices tend to fall. The market equilibrium price occurs at the intersection of the supply and demand curves."
+    },
+    {
+      "id": "lit-001",
+      "category": "literature",
+      "question": "What are the main themes in George Orwell's 1984?",
+      "expected_answer": "The main themes in 1984 include totalitarianism and government control, surveillance and loss of privacy, manipulation of truth and history, psychological manipulation, and the destruction of individual freedom.",
+      "relevant_context": "George Orwell's 1984 explores several interconnected themes. The novel depicts a totalitarian state (Oceania) where the Party maintains power through constant surveillance via telescreens, manipulation of historical records by the Ministry of Truth, psychological control through Newspeak (a language designed to limit thought), and the destruction of personal relationships and individuality. The concept of 'doublethink' illustrates how citizens accept contradictory beliefs."
+    },
+    {
+      "id": "psych-001",
+      "category": "psychology",
+      "question": "What is classical conditioning?",
+      "expected_answer": "Classical conditioning is a learning process discovered by Ivan Pavlov where a neutral stimulus becomes associated with an unconditioned stimulus to produce a conditioned response. In Pavlov's experiment, a bell (neutral stimulus) was paired with food (unconditioned stimulus) until the bell alone produced salivation (conditioned response).",
+      "relevant_context": "Classical conditioning, first described by Ivan Pavlov, is a form of associative learning. In his famous experiment, Pavlov noticed that dogs salivated not only when food was presented (unconditioned response) but also in response to stimuli associated with food. By repeatedly pairing a neutral stimulus (bell) with an unconditioned stimulus (food), the bell alone eventually triggered salivation — now called a conditioned response to a conditioned stimulus."
+    },
+    {
+      "id": "env-001",
+      "category": "environmental_science",
+      "question": "What is the greenhouse effect?",
+      "expected_answer": "The greenhouse effect is a natural process where certain gases in Earth's atmosphere trap heat from the sun, warming the surface. Greenhouse gases like carbon dioxide, methane, and water vapor allow sunlight to pass through but absorb and re-emit infrared radiation, keeping Earth warm enough to support life.",
+      "relevant_context": "The greenhouse effect is essential for life on Earth. Solar radiation passes through the atmosphere and warms the Earth's surface. The surface emits infrared (heat) radiation back toward space. Greenhouse gases (CO2, CH4, N2O, water vapor) in the atmosphere absorb and re-emit this infrared radiation, trapping heat. Without this natural greenhouse effect, Earth's average temperature would be about -18C instead of the current 15C."
+    },
+    {
+      "id": "phil-001",
+      "category": "philosophy",
+      "question": "What is Plato's allegory of the cave?",
+      "expected_answer": "Plato's allegory of the cave describes prisoners chained in a cave who can only see shadows on the wall, which they believe to be reality. When one prisoner escapes and sees the real world, he realizes the shadows were mere illusions. The allegory represents the journey from ignorance to philosophical enlightenment.",
+      "relevant_context": "In Plato's Republic (Book VII), he presents the Allegory of the Cave. Prisoners are chained facing a cave wall, seeing only shadows cast by objects behind them, illuminated by a fire. These shadows constitute their entire reality. If a prisoner were freed and turned to see the fire and objects, he would initially be blinded and confused. Upon leaving the cave and seeing the sun (representing the Form of the Good), he would understand true reality versus mere appearances."
+    },
+    {
+      "id": "med-001",
+      "category": "medicine",
+      "question": "How do antibiotics work?",
+      "expected_answer": "Antibiotics work by either killing bacteria (bactericidal) or preventing their growth (bacteriostatic). They target specific bacterial structures or processes such as cell wall synthesis, protein synthesis, or DNA replication that differ from human cells.",
+      "relevant_context": "Antibiotics are medications that fight bacterial infections. Bactericidal antibiotics (like penicillin) kill bacteria directly, often by disrupting cell wall synthesis. Bacteriostatic antibiotics (like tetracycline) inhibit bacterial growth by blocking protein synthesis at the ribosome. Because bacterial ribosomes (70S) differ from human ribosomes (80S), antibiotics can target bacteria selectively. Antibiotics are ineffective against viruses."
+    }
+  ]
+}

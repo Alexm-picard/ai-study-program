@@ -3,6 +3,9 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.so
+
+# Evaluation results (regenerated on each run)
+eval/results/
 .Python
 build/
 develop-eggs/

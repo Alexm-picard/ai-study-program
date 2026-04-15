@@ -1,4 +1,4 @@
-.PHONY: help install test test-cov test-unit test-integration test-property lint format type-check pre-commit clean dev
+.PHONY: help install test test-cov test-unit test-integration test-property lint format type-check pre-commit clean dev eval eval-offline
 
 help:
 	@echo "AI Study Platform - Development Commands"
@@ -28,6 +28,12 @@ help:
 	@echo "Database:"
 	@echo "  make db-pool-stats    Show connection pool statistics"
 	@echo "  make pgbouncer-auth   Generate PgBouncer authentication file"
+
+eval:
+	python -m eval.run_eval
+
+eval-offline:
+	python -m eval.run_eval --offline
 
 install:
 	pip install -r requirements.txt

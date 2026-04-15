@@ -23,6 +23,7 @@ class VectorSearchResult:
         chunk_index: int,
         similarity: float,
         chunk_metadata: Optional[dict] = None,
+        embedding: Optional[List[float]] = None,
     ):
         self.chunk_id = chunk_id
         self.document_id = document_id
@@ -31,6 +32,7 @@ class VectorSearchResult:
         self.chunk_index = chunk_index
         self.similarity = similarity
         self.chunk_metadata = chunk_metadata or {}
+        self.embedding = embedding
 
     def __repr__(self):
         return f"<VectorSearchResult(chunk_id={self.chunk_id}, similarity={self.similarity:.3f})>"
@@ -102,6 +104,7 @@ def vector_search(
                 content,
                 chunk_index,
                 chunk_metadata,
+                embedding::text AS embedding_text,
                 1 - (embedding <=> :query_embedding) AS similarity
             FROM chunks
             WHERE user_id = :user_id
@@ -130,6 +133,7 @@ def vector_search(
                 content,
                 chunk_index,
                 chunk_metadata,
+                embedding::text AS embedding_text,
                 1 - (embedding <=> :query_embedding) AS similarity
             FROM chunks
             WHERE user_id = :user_id
@@ -152,6 +156,14 @@ def vector_search(
     # Convert results to VectorSearchResult objects
     search_results = []
     for row in results:
+        # Parse pgvector text representation: "[0.1,0.2,...]" → list[float]
+        embedding = None
+        if hasattr(row, "embedding_text") and row.embedding_text:
+            try:
+                embedding = [float(x) for x in row.embedding_text.strip("[]").split(",")]
+            except (ValueError, AttributeError):
+                embedding = None
+
         search_results.append(
             VectorSearchResult(
                 chunk_id=row.chunk_id,
@@ -161,6 +173,7 @@ def vector_search(
                 chunk_index=row.chunk_index,
                 similarity=float(row.similarity),
                 chunk_metadata=row.chunk_metadata,
+                embedding=embedding,
             )
         )
 

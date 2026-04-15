@@ -14,8 +14,11 @@ Changes from previous version:
 - Vector search migrated from Pinecone to pgvector (Supabase Postgres).
 """
 
+import logging
 from typing import List, Dict, Any, Optional
 from dataclasses import dataclass
+
+logger = logging.getLogger(__name__)
 from enum import Enum
 from uuid import UUID
 
@@ -89,6 +92,7 @@ class RAGQueryEngine:
         cache_threshold: float = 0.95,
         document_id: Optional[str] = None,
         conversation_history: Optional[List[Dict[str, str]]] = None,
+        enable_query_expansion: bool = True,
     ) -> RAGResponse:
         """
         Process a RAG query end-to-end.
@@ -138,10 +142,36 @@ class RAGQueryEngine:
             if isinstance(sem, CacheHit):
                 return self._build_response_from_cache(sem.response)
 
-        # Step 4: pgvector similarity search
+        # Step 4: Vector search (with optional query expansion)
+        import time as _time
+
         search_results = self._pgvector_search(
             query_embedding, user_id_str, db, document_id=document_id
         )
+        base_count = len(search_results)
+
+        expansion_extra = 0
+        expansion_ms = 0.0
+        if enable_query_expansion:
+            t0 = _time.monotonic()
+            expanded_embeddings = await self._expand_query(question, query_embedding)
+            seen_chunk_ids = {c["chunk_id"] for c in search_results}
+            for alt_embedding in expanded_embeddings:
+                alt_results = self._pgvector_search(
+                    alt_embedding, user_id_str, db, document_id=document_id
+                )
+                for c in alt_results:
+                    if c["chunk_id"] not in seen_chunk_ids:
+                        seen_chunk_ids.add(c["chunk_id"])
+                        search_results.append(c)
+                        expansion_extra += 1
+            expansion_ms = (_time.monotonic() - t0) * 1000
+            logger.info(
+                "Query expansion: +%d new chunks (%.0fms), total %d",
+                expansion_extra,
+                expansion_ms,
+                len(search_results),
+            )
 
         # Step 5: No relevant chunks
         if not search_results:
@@ -266,9 +296,57 @@ class RAGQueryEngine:
                 "chunk_index": r.chunk_index,
                 "similarity": r.similarity,
                 "metadata": r.chunk_metadata or {},
+                "embedding": r.embedding,
             }
             for r in results
         ]
+
+    async def _expand_query(
+        self, question: str, original_embedding: List[float]
+    ) -> List[List[float]]:
+        """Generate 2 alternative phrasings and return their embeddings.
+
+        Query expansion improves recall by searching with vocabulary the user
+        might not have used.  Falls back gracefully to an empty list so the
+        original query always runs regardless.
+        """
+        try:
+            prompt = (
+                "Rephrase the following question in 2 different ways. "
+                "Output ONLY the two rephrased questions, one per line, "
+                "with no numbering or extra text.\n\n"
+                f"Question: {question}"
+            )
+            raw = await self.llm_service.generate_response(
+                prompt,
+                system_prompt="You are a query rewriter. Output only the rephrased questions.",
+            )
+            lines = [ln.strip() for ln in raw.strip().splitlines() if ln.strip()]
+            # Take at most 2 rephrases
+            rephrases = lines[:2]
+            if not rephrases:
+                return []
+
+            embeddings = []
+            for rephrase in rephrases:
+                emb = self.embedding_generator.generate_single_embedding(rephrase)
+                embeddings.append(emb)
+            return embeddings
+        except Exception as exc:
+            logger.warning("Query expansion failed (non-fatal): %s", exc)
+            return []
+
+    @staticmethod
+    def _cosine_sim(a: List[float], b: List[float]) -> float:
+        """Compute cosine similarity between two embedding vectors."""
+        import math
+
+        dot = sum(x * y for x, y in zip(a, b))
+        norm_a = math.sqrt(sum(x * x for x in a))
+        norm_b = math.sqrt(sum(x * x for x in b))
+        if norm_a == 0 or norm_b == 0:
+            return 0.0
+        return dot / (norm_a * norm_b)
 
     def _rerank_chunks_mmr(
         self,
@@ -278,10 +356,11 @@ class RAGQueryEngine:
         """
         Maximal Marginal Relevance (MMR) reranking.
 
-        Balances relevance (cosine similarity score) against diversity
-        (dissimilarity to already-selected chunks, measured by Jaccard token
-        overlap on chunk content).  This prevents returning 5 chunks that all
-        say the same thing and improves LLM answer quality.
+        Balances relevance (cosine similarity score from pgvector) against
+        diversity (inter-chunk embedding cosine similarity).  When embeddings
+        are available, uses true cosine similarity for precise redundancy
+        measurement.  Falls back to Jaccard token overlap when embeddings
+        are missing.
 
         λ=0.7 weights towards relevance.  Tune λ towards 0.5 for more diverse
         but potentially less focused results.
@@ -289,6 +368,10 @@ class RAGQueryEngine:
         if not chunks:
             return []
 
+        # Check if embeddings are available for cosine-based diversity
+        has_embeddings = all(c.get("embedding") for c in chunks)
+
+        # Fallback: Jaccard token overlap (used when embeddings unavailable)
         def tokenize(text: str) -> frozenset:
             return frozenset(text.lower().split())
 
@@ -296,20 +379,28 @@ class RAGQueryEngine:
             union = len(a | b)
             return len(a & b) / union if union else 0.0
 
-        token_sets = [tokenize(c["content"]) for c in chunks]
+        token_sets = [tokenize(c["content"]) for c in chunks] if not has_embeddings else []
+
         selected: List[int] = []
         remaining = list(range(len(chunks)))
 
         while remaining and len(selected) < self.rerank_top_k:
             if not selected:
-                # First pick: highest relevance score
                 best = max(remaining, key=lambda i: chunks[i]["similarity"])
             else:
                 best_score = float("-inf")
                 best = remaining[0]
                 for i in remaining:
                     relevance = chunks[i]["similarity"]
-                    max_redundancy = max(jaccard(token_sets[i], token_sets[j]) for j in selected)
+                    if has_embeddings:
+                        max_redundancy = max(
+                            self._cosine_sim(chunks[i]["embedding"], chunks[j]["embedding"])
+                            for j in selected
+                        )
+                    else:
+                        max_redundancy = max(
+                            jaccard(token_sets[i], token_sets[j]) for j in selected
+                        )
                     score = lambda_param * relevance - (1 - lambda_param) * max_redundancy
                     if score > best_score:
                         best_score = score

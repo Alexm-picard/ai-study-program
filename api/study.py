@@ -16,40 +16,16 @@ from api.auth import get_current_user
 from api.security import sanitize_input
 from models.database import get_db
 from models.user import User
-from models.study_session import StudySession
 from services.analytics import track_query_made, track_flashcard_reviewed
 from services.flashcard_service import get_flashcard_service
 from services.llm_service import get_llm_service
 from services.rag_engine import get_rag_engine, TutoringMode
+from services.study_session_service import get_study_session_service
 
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/study", tags=["study"])
-
-
-def _get_or_create_active_session(user_id: str, db: Session) -> StudySession:
-    """
-    REFACTOR: Extracted from query_study_materials and review_flashcard — both
-    endpoints contained identical logic for finding or creating an active study
-    session. Centralised here to eliminate the duplication.
-    """
-    active_session = (
-        db.query(StudySession)
-        .filter(StudySession.user_id == user_id, StudySession.end_time.is_(None))
-        .first()
-    )
-    if not active_session:
-        active_session = StudySession(
-            user_id=user_id,
-            start_time=datetime.utcnow(),
-            questions_asked=0,
-            flashcards_reviewed=0,
-            average_confidence=0.0,
-            topics_discussed=[],
-        )
-        db.add(active_session)
-    return active_session
 
 
 # ---------------------------------------------------------------------------
@@ -113,7 +89,8 @@ async def query_study_materials(
             detail="Query must be non-empty.",
         )
 
-    active_session = _get_or_create_active_session(current_user.user_id, db)
+    session_service = get_study_session_service()
+    active_session = session_service.get_or_create_active_session(current_user.user_id, db)
     rag_engine = get_rag_engine()
 
     try:
@@ -136,14 +113,7 @@ async def query_study_materials(
             detail="An error occurred while processing your query",
         )
 
-    # Update study session stats
-    active_session.questions_asked += 1
-    total_conf = (
-        active_session.average_confidence * (active_session.questions_asked - 1)
-        + rag_response.confidence
-    )
-    active_session.average_confidence = total_conf / active_session.questions_asked
-    db.commit()
+    session_service.record_query(active_session, rag_response.confidence, db)
 
     track_query_made(
         user_id=str(current_user.user_id),
@@ -350,9 +320,9 @@ async def review_flashcard(
             response_time=request.response_time,
         )
 
-        active_session = _get_or_create_active_session(current_user.user_id, db)
-        active_session.flashcards_reviewed += 1
-        db.commit()
+        session_service = get_study_session_service()
+        active_session = session_service.get_or_create_active_session(current_user.user_id, db)
+        session_service.record_flashcard_review(active_session, db)
 
         track_flashcard_reviewed(
             user_id=str(current_user.user_id),
@@ -407,6 +377,47 @@ class CreateFlashcardResponse(BaseModel):
     next_review_time: datetime
 
 
+def _compute_ef_adjustment(source_chunk_id: str, db: Session) -> float:
+    """Compute adaptive EF adjustment from a source chunk's embedding connectivity.
+
+    Looks up the chunk, fetches sibling chunks from the same document, and
+    uses embedding cosine similarity as a proxy for concept connectivity.
+    """
+    from sqlalchemy import text as sa_text
+
+    row = db.execute(
+        sa_text(
+            "SELECT document_id, embedding::text AS emb_text "
+            "FROM chunks WHERE chunk_id = :cid AND embedding IS NOT NULL"
+        ),
+        {"cid": source_chunk_id},
+    ).fetchone()
+    if not row or not row.emb_text:
+        return 0.0
+
+    chunk_emb = [float(x) for x in row.emb_text.strip("[]").split(",")]
+
+    neighbors = db.execute(
+        sa_text(
+            "SELECT embedding::text AS emb_text FROM chunks "
+            "WHERE document_id = :did AND chunk_id != :cid "
+            "AND embedding IS NOT NULL LIMIT 20"
+        ),
+        {"did": str(row.document_id), "cid": source_chunk_id},
+    ).fetchall()
+
+    neighbor_embs = []
+    for n in neighbors:
+        try:
+            neighbor_embs.append([float(x) for x in n.emb_text.strip("[]").split(",")])
+        except (ValueError, AttributeError):
+            continue
+
+    from services.spaced_repetition import estimate_content_difficulty
+
+    return estimate_content_difficulty(chunk_emb, neighbor_embs)
+
+
 @router.post("/flashcards/create", response_model=CreateFlashcardResponse)
 async def create_flashcard(
     request: CreateFlashcardRequest,
@@ -425,12 +436,21 @@ async def create_flashcard(
             detail="Question and answer must be non-empty",
         )
 
+    # Compute adaptive difficulty adjustment from source chunk embeddings
+    ef_adjustment = 0.0
+    if request.source_chunk_id:
+        try:
+            ef_adjustment = _compute_ef_adjustment(request.source_chunk_id, db)
+        except Exception:
+            pass  # Non-fatal — fall back to default EF
+
     try:
         card = flashcard_service.create_flashcard(
             user_id=current_user.user_id,
             question=sanitized_question,
             answer=sanitized_answer,
             source_chunk_id=request.source_chunk_id,
+            initial_ef_adjustment=ef_adjustment,
         )
         return CreateFlashcardResponse(
             card_id=str(card.card_id),

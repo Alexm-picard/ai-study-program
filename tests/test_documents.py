@@ -253,16 +253,16 @@ def test_upload_returns_estimated_processing_time(client):
 # ---------------------------------------------------------------------------
 
 
-def test_choose_chunking_strategy_txt_returns_semantic_paragraph():
+def test_choose_chunking_strategy_txt_returns_semantic_embedding():
     from api.documents import _choose_chunking_strategy
 
-    assert _choose_chunking_strategy(FileType.TEXT) == ChunkingStrategy.SEMANTIC_PARAGRAPH
+    assert _choose_chunking_strategy(FileType.TEXT) == ChunkingStrategy.SEMANTIC_EMBEDDING
 
 
-def test_choose_chunking_strategy_docx_returns_semantic_paragraph():
+def test_choose_chunking_strategy_docx_returns_semantic_embedding():
     from api.documents import _choose_chunking_strategy
 
-    assert _choose_chunking_strategy(FileType.DOCX) == ChunkingStrategy.SEMANTIC_PARAGRAPH
+    assert _choose_chunking_strategy(FileType.DOCX) == ChunkingStrategy.SEMANTIC_EMBEDDING
 
 
 def test_choose_chunking_strategy_pdf_returns_fixed_size():
@@ -525,7 +525,7 @@ def test_upload_returns_500_on_storage_upload_failure(client):
     """StorageUploadError during upload returns 500."""
     from tests.conftest import StorageUploadError as MockStorageUploadError
 
-    with patch("api.documents.get_storage_client") as mock_storage_factory:
+    with patch("services.document_upload_service.get_storage_client") as mock_storage_factory:
         mock_sc = MagicMock()
         mock_sc.upload.side_effect = MockStorageUploadError("S3 unavailable")
         mock_storage_factory.return_value = mock_sc

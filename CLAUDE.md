@@ -132,7 +132,7 @@ POST /study/query
 `POST /study/chat/sessions` → creates `ChatSession`; `POST /study/chat/sessions/{id}/messages` → calls RAG engine with conversation history, returns `ChatMessage`.
 
 ### Flashcard SRS
-`services/flashcard_service.py` + `services/spaced_repetition.py`. SM-2 algorithm. New cards are due immediately (not +1 day). `Flashcard.user_id` stores Clerk ID (string) — inconsistent with all other models that use UUID FK. Known tech debt.
+`services/flashcard_service.py` + `services/spaced_repetition.py`. SM-2 algorithm. New cards are due immediately (not +1 day). `Flashcard.user_id` is a UUID FK to `users.user_id`.
 
 ### Frontend routing
 All routes defined in `frontend/src/App.tsx`. Authenticated routes are wrapped in `<ProtectedRoute>`:
@@ -151,12 +151,6 @@ All routes defined in `frontend/src/App.tsx`. Authenticated routes are wrapped i
 
 ### Frontend API client
 `frontend/src/lib/api.ts` — singleton `ApiClient` class. Attaches Clerk JWT via request interceptor. Response interceptor transforms all snake_case keys to camelCase, so backend `drive_file_id` arrives as `driveFileId` in TypeScript. Always add types to `frontend/src/types/index.ts` when adding new API response shapes.
-
-### Auth identity inconsistency
-- `users.user_id` — UUID (PK)
-- `users.clerk_user_id` — Clerk string (e.g. `user_abc123`)
-- `flashcards.user_id` — stores Clerk string directly (no FK, legacy)
-- All other tables FK to `users.user_id` (UUID)
 
 ## Key conventions
 

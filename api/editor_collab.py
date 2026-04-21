@@ -1,133 +1,26 @@
-"""
-Real-time collaborative editing WebSocket endpoint.
+"""Real-time collaborative editing WebSocket endpoint.
 
-Uses Yjs binary protocol over WebSockets so the Tiptap collaboration extension
-can sync document state between multiple simultaneous editors.
-
-Protocol:
-- Client connects to  WS /collab/{doc_id}?token=<clerk_jwt>
-- Server validates token, checks collaborator access, then joins the in-memory room
-- All binary Yjs messages (awareness, updates) are broadcast to every other
-  connection in the same room
-- On connect the server sends the persisted Yjs state (if any) so late joiners
-  get the full document immediately
-- On disconnect the server periodically (or immediately if the room empties)
-  persists the merged Yjs state back to editor_documents.yjs_state
-
-Rooms are purely in-process (dict keyed by doc_id UUID). This is sufficient for
-a single-process deployment on Render. For multi-process scaling, replace the
-in-process broadcast with a Redis pub/sub fan-out.
+Uses Yjs binary protocol over WebSockets. All transport, auth, and connection
+bookkeeping is delegated to ``services.collab_broker``.
 """
 
 import asyncio
 import logging
-from collections import defaultdict
+import uuid
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 
-from api.auth import _validate_clerk_token_sync
 from models.database import SessionLocal
 from models.editor_document import EditorDocument
-from models.editor_document_collaborator import EditorDocumentCollaborator
-from models.user import User
+from services import collab_broker as broker
 
 logger = logging.getLogger(__name__)
 
 collab_router = APIRouter(tags=["collab"])
 
-# ---------------------------------------------------------------------------
-# In-process room registry
-# room_connections: doc_id → set of active WebSocket connections
-# ---------------------------------------------------------------------------
-
-_rooms: dict[str, set[WebSocket]] = defaultdict(set)
-_rooms_lock = asyncio.Lock()
-
-
-# ---------------------------------------------------------------------------
-# Auth helper (WebSocket-safe — no HTTPException, returns None on failure)
-# ---------------------------------------------------------------------------
-
-
-def _get_user_from_token(token: str, db: Session) -> Optional[User]:
-    """Validate a Clerk JWT and return the User row, or None."""
-    try:
-        payload = _validate_clerk_token_sync(token)
-        clerk_user_id = payload.get("sub")
-        if not clerk_user_id:
-            return None
-        return db.query(User).filter(User.clerk_user_id == clerk_user_id).first()
-    except Exception:
-        return None
-
-
-def _has_access(doc: EditorDocument, user: User, db: Session) -> bool:
-    """Return True if the user is the owner or an explicit collaborator."""
-    if doc.user_id == user.user_id:
-        return True
-    return (
-        db.query(EditorDocumentCollaborator)
-        .filter(
-            EditorDocumentCollaborator.doc_id == doc.doc_id,
-            EditorDocumentCollaborator.user_id == user.user_id,
-        )
-        .first()
-        is not None
-    )
-
-
-def _can_write(doc: EditorDocument, user: User, db: Session) -> bool:
-    """Return True if the user may push Yjs updates (owner or 'editor')."""
-    if doc.user_id == user.user_id:
-        return True
-    collab = (
-        db.query(EditorDocumentCollaborator)
-        .filter(
-            EditorDocumentCollaborator.doc_id == doc.doc_id,
-            EditorDocumentCollaborator.user_id == user.user_id,
-        )
-        .first()
-    )
-    return collab is not None and collab.permission == "editor"
-
-
-# ---------------------------------------------------------------------------
-# Yjs binary message type constants (y-protocols/sync)
-# Message type byte 0 identifies the kind of Yjs sync message.
-# ---------------------------------------------------------------------------
-
-_YJS_SYNC_STEP1 = 0  # client requests server state vector
-_YJS_SYNC_STEP2 = 1  # server sends full state
-_YJS_UPDATE = 2  # incremental document update
-_YJS_AWARENESS = 1  # awareness (in the awareness protocol, first byte = 1 within sub-protocol)
-
-# We do not implement the full Yjs encoding here — we relay binary verbatim
-# between clients (relay mode).  The server additionally:
-#  - sends the persisted yjs_state on first connect as a raw sync step-2 blob
-#  - stores the latest received update back to the DB when the room empties
-
-
-async def _persist_state(doc_id_str: str, state: bytes) -> None:
-    """Write Yjs binary state to editor_documents.yjs_state in a new session."""
-    try:
-        db = SessionLocal()
-        try:
-            doc = db.query(EditorDocument).filter(EditorDocument.doc_id == UUID(doc_id_str)).first()
-            if doc:
-                doc.yjs_state = state
-                db.commit()
-        finally:
-            db.close()
-    except Exception:
-        logger.exception("Failed to persist Yjs state for doc %s", doc_id_str)
-
-
-# ---------------------------------------------------------------------------
-# WebSocket endpoint
-# ---------------------------------------------------------------------------
+_WS_HEARTBEAT_TIMEOUT = 60.0
 
 
 @collab_router.websocket("/collab/{doc_id}")
@@ -136,19 +29,17 @@ async def collab_ws(
     doc_id: str,
     token: Optional[str] = Query(default=None),
 ) -> None:
-    """
-    Yjs WebSocket relay for real-time co-editing.
+    """Yjs WebSocket relay for real-time co-editing.
 
     Connect with:  ws://<host>/collab/<doc_id>?token=<clerk_jwt>
     """
-    # ── Auth & access check ──────────────────────────────────────────────────
     db = SessionLocal()
     try:
         if not token:
             await websocket.close(code=4001, reason="Missing auth token")
             return
 
-        user = _get_user_from_token(token, db)
+        user = broker.get_user_from_token(token, db)
         if not user:
             await websocket.close(code=4001, reason="Invalid auth token")
             return
@@ -167,81 +58,101 @@ async def collab_ws(
             )
             .first()
         )
-        if not doc or not _has_access(doc, user, db):
+        if not doc or not broker.has_access(doc, user, db):
             await websocket.close(code=4003, reason="Access denied")
             return
 
-        writable = _can_write(doc, user, db)
-        # Capture persisted state before closing the DB session
+        writable = broker.can_write(doc, user, db)
         persisted_state: Optional[bytes] = doc.yjs_state
     finally:
         db.close()
 
-    # ── Accept connection ────────────────────────────────────────────────────
     await websocket.accept()
+
+    conn_id_bytes = uuid.uuid4().bytes
     room_key = doc_id
 
-    async with _rooms_lock:
-        _rooms[room_key].add(websocket)
+    await broker.register_connection(websocket, str(user.user_id), doc_id, conn_id_bytes)
+
+    redis = await broker.get_redis()
+    use_redis = redis is not None
+
+    if not use_redis:
+        await broker.room_add(room_key, websocket)
 
     logger.info(
-        "WS collab: user %s joined doc %s (%s) — room size %d",
+        "WS collab: user %s joined doc %s (%s) via %s",
         user.user_id,
         doc_id,
         "rw" if writable else "ro",
-        len(_rooms[room_key]),
+        "redis" if use_redis else "in-process",
     )
 
-    # Send persisted Yjs state so the joining client can catch up
     if persisted_state:
         try:
             await websocket.send_bytes(persisted_state)
         except Exception:
             pass
 
-    # ── Message relay loop ───────────────────────────────────────────────────
+    subscriber_task: Optional[asyncio.Task] = None
+    if use_redis:
+        subscriber_task = asyncio.create_task(
+            broker.redis_subscriber(websocket, doc_id, conn_id_bytes)
+        )
+
     last_update: Optional[bytes] = None
     try:
         while True:
-            data = await websocket.receive_bytes()
+            try:
+                data = await asyncio.wait_for(
+                    websocket.receive_bytes(), timeout=_WS_HEARTBEAT_TIMEOUT
+                )
+            except asyncio.TimeoutError:
+                logger.info("WS collab: heartbeat timeout for doc %s", doc_id)
+                await websocket.close(code=1001, reason="Heartbeat timeout")
+                break
 
-            # Track the latest full update for persistence
+            await broker.touch_connection(websocket)
             last_update = data
 
-            # Viewers can still receive but we drop their updates
             if not writable:
                 continue
 
-            # Broadcast to every other connection in the room
-            async with _rooms_lock:
-                peers = set(_rooms[room_key]) - {websocket}
-
-            dead: list[WebSocket] = []
-            for peer in peers:
+            if use_redis:
                 try:
-                    await peer.send_bytes(data)
-                except Exception:
-                    dead.append(peer)
-
-            # Clean up any dead sockets found during broadcast
-            if dead:
-                async with _rooms_lock:
-                    for d in dead:
-                        _rooms[room_key].discard(d)
+                    await redis.publish(broker.channel(doc_id), broker.pack(conn_id_bytes, data))
+                except Exception as exc:
+                    logger.warning("Redis publish failed, degrading to in-process: %s", exc)
+                    use_redis = False
+                    await broker.room_add(room_key, websocket)
+            else:
+                await broker.room_broadcast_inprocess(room_key, websocket, data)
 
     except WebSocketDisconnect:
         pass
     except Exception:
         logger.exception("WS collab error for doc %s", doc_id)
     finally:
-        async with _rooms_lock:
-            _rooms[room_key].discard(websocket)
-            room_empty = len(_rooms[room_key]) == 0
-            if room_empty:
-                del _rooms[room_key]
+        if subscriber_task and not subscriber_task.done():
+            subscriber_task.cancel()
+            try:
+                await subscriber_task
+            except asyncio.CancelledError:
+                pass
 
-        # Persist the last known state when the room empties
+        await broker.unregister_connection(websocket)
+
+        if not use_redis:
+            room_empty = await broker.room_discard(room_key, websocket)
+        else:
+            room_empty = await broker.redis_room_empty(redis, doc_id)
+
         if room_empty and last_update:
-            asyncio.create_task(_persist_state(doc_id, last_update))
+            asyncio.create_task(broker.persist_state(doc_id, last_update))
 
-        logger.info("WS collab: user %s left doc %s", user.user_id, doc_id)
+        logger.info(
+            "WS collab: user %s left doc %s, total connections %d",
+            user.user_id,
+            doc_id,
+            len(broker.registry),
+        )

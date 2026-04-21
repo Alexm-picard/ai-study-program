@@ -2,7 +2,7 @@
 
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
 from models.document import Document, FileType, ProcessingStatus
@@ -14,12 +14,12 @@ def _add_document(db_session, user_id, preview_status="completed", preview_data=
         user_id=user_id,
         title="Test Doc",
         file_type=FileType.TEXT,
-        s3_uri="test/path.txt",
+        storage_uri="test/path.txt",
         file_size=100,
         processing_status=ProcessingStatus.COMPLETED,
         preview_status=preview_status,
         preview_data=preview_data or {"type": "text", "content": ["line 1"]},
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(doc)
     db_session.commit()
@@ -90,7 +90,7 @@ def test_preview_404_for_other_users_document(client, db_session):
         subscription_tier=SubscriptionTier.FREE,
         storage_used=0,
         storage_limit=1024 * 1024,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(other)
     db_session.commit()

@@ -11,17 +11,16 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from models.api_usage import APIOperation, APIProvider, UsageStatus
 from services.budget_guard import (
+    PRICING,
     APICallGuard,
     APIDisabledError,
     BudgetExceededError,
     BudgetGuardService,
     ConcurrencyLimitError,
-    PRICING,
     get_budget_guard,
 )
-from models.api_usage import APIProvider, APIOperation, UsageStatus
-
 
 # ---------------------------------------------------------------------------
 # Fixture — BudgetGuardService with mock Redis and real test DB session
@@ -333,7 +332,7 @@ def test_get_budget_guard_returns_service_instance(db_session):
 
 def test_get_config_fetches_value_from_db_and_caches_it(db_session, mock_redis):
     """When cache is stale, query is run against DB; result cached afterwards."""
-    from models.api_usage import SystemConfig, ConfigType
+    from models.api_usage import ConfigType, SystemConfig
 
     svc = BudgetGuardService(db=db_session, redis_client=mock_redis)
 

@@ -24,8 +24,9 @@ def _get_client():
         return _posthog_client
 
     try:
-        from api.config import settings
         import posthog
+
+        from api.config import settings
 
         if not settings.posthog_api_key:
             return None

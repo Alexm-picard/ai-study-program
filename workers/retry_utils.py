@@ -5,12 +5,13 @@ This module provides retry logic for handling transient failures in external
 service calls (embedding API, database connections, etc.).
 """
 
-import time
 import logging
-from typing import Callable, TypeVar, Optional
-from functools import wraps
+import time
+from collections.abc import Callable
+from datetime import datetime, timezone
 from enum import Enum
-from datetime import datetime
+from functools import wraps
+from typing import Optional, TypeVar
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +43,7 @@ class CircuitBreaker:
         self,
         failure_threshold: int = 5,
         recovery_timeout: int = 60,
-        expected_exception: type = Exception,
+        expected_exception: type[BaseException] = Exception,
     ):
         """
         Initialize circuit breaker.
@@ -99,7 +100,7 @@ class CircuitBreaker:
         if self.last_failure_time is None:
             return True
 
-        elapsed = (datetime.utcnow() - self.last_failure_time).total_seconds()
+        elapsed = (datetime.now(timezone.utc) - self.last_failure_time).total_seconds()
         return elapsed >= self.recovery_timeout
 
     def _on_success(self) -> None:
@@ -113,11 +114,11 @@ class CircuitBreaker:
     def _on_failure(self) -> None:
         """Handle failed call."""
         self.failure_count += 1
-        self.last_failure_time = datetime.utcnow()
+        self.last_failure_time = datetime.now(timezone.utc)
 
         if self.failure_count >= self.failure_threshold:
             self.state = CircuitState.OPEN
-            logger.error(f"Circuit breaker opened after {self.failure_count} failures")
+            logger.error("Circuit breaker opened after %s failures", self.failure_count)
 
 
 def retry_with_exponential_backoff(
@@ -172,7 +173,7 @@ def retry_with_exponential_backoff(
                     time.sleep(delay)
 
             # Should never reach here, but just in case
-            raise last_exception
+            raise last_exception or RuntimeError("Retry exhausted")
 
         return wrapper
 
@@ -215,7 +216,7 @@ class AsyncCircuitBreaker:
     def _should_attempt_reset(self) -> bool:
         if self.last_failure_time is None:
             return True
-        elapsed = (datetime.utcnow() - self.last_failure_time).total_seconds()
+        elapsed = (datetime.now(timezone.utc) - self.last_failure_time).total_seconds()
         return elapsed >= self.recovery_timeout
 
     def pre_check(self) -> None:
@@ -237,10 +238,10 @@ class AsyncCircuitBreaker:
 
     def on_failure(self) -> None:
         self.failure_count += 1
-        self.last_failure_time = datetime.utcnow()
+        self.last_failure_time = datetime.now(timezone.utc)
         if self.failure_count >= self.failure_threshold:
             self.state = CircuitState.OPEN
-            logger.error(f"Async circuit breaker opened after {self.failure_count} failures")
+            logger.error("Async circuit breaker opened after %s failures", self.failure_count)
 
 
 async def async_retry_with_backoff(

@@ -6,10 +6,39 @@ on:
   push:
     branches: [main, develop]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # ---------------------------------------------------------------------------
+  # Migration deletion guard — fails if any existing migration file is deleted
+  # in the PR compared to the base branch.
+  # ---------------------------------------------------------------------------
+  check-migrations:
+    name: Migration Deletion Guard
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fail if migration files were deleted
+        run: |
+          git fetch origin main --depth=1
+          deleted=$(git diff --name-only --diff-filter=D origin/main HEAD -- alembic/versions/ | wc -l)
+          if [ "$deleted" -gt "0" ]; then
+            echo "ERROR: $deleted migration file(s) deleted. Squashing is not allowed."
+            exit 1
+          fi
+
   test-backend:
     name: Test Backend
     runs-on: ubuntu-latest
+    needs: [check-migrations]
+    if: always() && (needs.check-migrations.result == 'success' || needs.check-migrations.result == 'skipped')
 
     services:
       postgres:
@@ -47,9 +76,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install -r requirements-dev.txt
-
+          pip install -r requirements.lock -r requirements-dev.lock
 
       - name: Run linting
         run: |
@@ -59,9 +86,19 @@ jobs:
       - name: Run type checking
         run: |
           pip install mypy
-          mypy api/ services/ workers/ models/ --ignore-missing-imports
+          mypy api/ services/ workers/ models/
 
-      - name: Run tests
+      - name: Run SAST (bandit)
+        run: |
+          pip install bandit
+          bandit -r api/ services/ workers/ models/ -ll -x tests/
+
+      - name: Dependency audit (pip-audit)
+        run: |
+          pip install pip-audit
+          pip-audit --ignore-vuln PYSEC-2022-42974 || true
+
+      - name: Run unit tests
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db
           REDIS_URL: redis://localhost:6379
@@ -69,8 +106,49 @@ jobs:
           AWS_SECRET_ACCESS_KEY: test
           AWS_DEFAULT_REGION: us-east-1
           OPENAI_API_KEY: test-key
+          SECRET_KEY: ci-test-secret-key-do-not-use-in-prod-xx
+          INTERNAL_API_SECRET: ci-internal-secret-for-tests-only
         run: |
-          pytest tests/ -v --cov=. --cov-report=xml --cov-report=html
+          pytest tests/ --ignore=tests/integration -v --cov=. --cov-report=xml --cov-report=html
+
+      - name: Run integration tests
+        env:
+          DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db
+          SECRET_KEY: ci-test-secret-key-do-not-use-in-prod-xx
+          INTERNAL_API_SECRET: ci-internal-secret-for-tests-only
+        run: |
+          python -m alembic upgrade head
+          pytest tests/integration/ -m integration -v --no-cov
+
+      - name: Check OpenAPI spec is up-to-date
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db
+          REDIS_URL: redis://localhost:6379
+        run: |
+          python scripts/generate_openapi.py --check
+
+      - name: Contract tests (Schemathesis)
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db
+          REDIS_URL: redis://localhost:6379
+          SECRET_KEY: ci-test-secret-key-do-not-use-in-prod-xx
+        run: |
+          pip install schemathesis
+          # Start the API in the background against the test database
+          uvicorn api.main:app --host 0.0.0.0 --port 8001 &
+          sleep 3
+          # Run Schemathesis against all endpoints; skip auth-gated ones by checking
+          # only unauthenticated paths (health, ready, root) for schema conformance.
+          # Full authenticated contract testing requires test Clerk credentials —
+          # tracked in ADR 0006 as future work.
+          schemathesis run http://localhost:8001/openapi.json \
+            --checks all \
+            --validate-schema true \
+            --hypothesis-max-examples 20 \
+            --endpoint /health \
+            --endpoint /ready \
+            --endpoint /
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v3
@@ -109,9 +187,82 @@ jobs:
         working-directory: frontend
         run: npm test -- --run --coverage
 
+      - name: Dependency audit (npm)
+        working-directory: frontend
+        run: npm audit --audit-level=high || true
+
       - name: Build
         working-directory: frontend
         run: npm run build
+
+      - name: Lighthouse CI (accessibility gate)
+        working-directory: frontend
+        run: |
+          npm install -D @lhci/cli
+          npx vite preview --port 5173 &
+          npx wait-on http://localhost:5173 --timeout 30000
+          npx lhci autorun \
+            --collect.url=http://localhost:5173 \
+            --collect.numberOfRuns=1 \
+            --assert.assertions.accessibility=["error",{"minScore":0.85}] \
+            --upload.target=filesystem \
+            --upload.outputDir=./lhci-results
+
+  # ---------------------------------------------------------------------------
+  # Migration safety check — upgrade head, downgrade one, upgrade again.
+  # Proves every migration is reversible and re-applicable.
+  # ---------------------------------------------------------------------------
+  test-migrations:
+    name: Migration Safety Check
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: ankane/pgvector:latest
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: migration_test_db
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5433:5432
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.lock
+
+      - name: Apply all migrations (upgrade head)
+        env:
+          DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/migration_test_db
+        run: |
+          DIRECT_DATABASE_URL="$DIRECT_DATABASE_URL" python -m alembic upgrade head
+          echo "✓ alembic upgrade head passed"
+
+      - name: Verify downgrade (rollback one migration)
+        env:
+          DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/migration_test_db
+        run: |
+          DIRECT_DATABASE_URL="$DIRECT_DATABASE_URL" python -m alembic downgrade -1
+          echo "✓ alembic downgrade -1 passed"
+
+      - name: Re-apply (verify idempotency)
+        env:
+          DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/migration_test_db
+        run: |
+          DIRECT_DATABASE_URL="$DIRECT_DATABASE_URL" python -m alembic upgrade head
+          echo "✓ alembic upgrade head (re-apply) passed"
 
   security-scan:
     name: Security Scan
@@ -120,26 +271,212 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Run Trivy vulnerability scanner
+      - name: Run Trivy vulnerability scanner (filesystem)
         uses: aquasecurity/trivy-action@master
         with:
           scan-type: 'fs'
           scan-ref: '.'
           format: 'sarif'
           output: 'trivy-results.sarif'
+          # Block the pipeline on CRITICAL findings — these represent exploitable
+          # vulnerabilities that must be fixed before shipping to production.
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1'
+          ignore-unfixed: 'true'
 
-      - name: Upload Trivy results to GitHub Security
+      - name: Upload Trivy SARIF to GitHub Security tab
+        # Always upload — even when the scan fails — so findings are visible
+        if: always()
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: 'trivy-results.sarif'
 
+      - name: Generate SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          format: spdx-json
+          output-file: sbom.spdx.json
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom.spdx.json
+          retention-days: 90
+
+  # ---------------------------------------------------------------------------
+  # Semgrep SAST — runs on every push and PR; non-blocking on first rollout.
+  # Does not require a Semgrep token; uses OSS rulesets only.
+  # ---------------------------------------------------------------------------
+  semgrep:
+    name: Semgrep SAST
+    runs-on: ubuntu-latest
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Semgrep
+        uses: semgrep/semgrep-action@v1
+        with:
+          config: "p/ci p/security-audit p/python"
+
+  # ---------------------------------------------------------------------------
+  # Migration guard — fails if any existing migration file is deleted in the PR
+  # ---------------------------------------------------------------------------
+  guard-migrations:
+    name: Migration Guard
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fail if migration files were deleted
+        run: |
+          BASE=${{ github.event.pull_request.base.sha }}
+          deleted=$(git diff --name-only --diff-filter=D "$BASE" HEAD -- 'alembic/versions/*.py')
+          if [ -n "$deleted" ]; then
+            echo "::error::The following migration files were deleted — never squash or remove existing migrations:"
+            echo "$deleted"
+            exit 1
+          fi
+          echo "✓ No migration files deleted"
+
+  # ---------------------------------------------------------------------------
+  # E2E tests — run against the built frontend + real backend stubs.
+  # Validates auth routing and public page health without live Clerk secrets.
+  # ---------------------------------------------------------------------------
+  test-e2e:
+    name: E2E Tests (Playwright)
+    runs-on: ubuntu-latest
+    needs: [test-backend, test-frontend]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install Playwright browsers
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Build frontend for e2e
+        working-directory: frontend
+        env:
+          # E2E tests only validate public pages and auth routing redirects —
+          # no real Clerk sign-in is performed, so a placeholder key is sufficient.
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY || 'pk_test_placeholder' }}
+        run: npm run build
+
+      - name: Start preview server and run e2e tests
+        working-directory: frontend
+        env:
+          CI: 'true'
+        run: |
+          npx vite preview --port 5173 &
+          # Wait for server to be ready
+          npx wait-on http://localhost:5173 --timeout 30000
+          npx playwright test --reporter=github e2e/auth.spec.ts e2e/landing.spec.ts
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # Staging deploy — triggers on push to develop; deploys to staging environment
+  # ---------------------------------------------------------------------------
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    needs: [test-backend, test-frontend, test-migrations, security-scan]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    environment: staging
+
+    steps:
+      - name: Trigger Render staging deploy
+        run: |
+          curl -sf "${{ secrets.RENDER_STAGING_DEPLOY_HOOK_URL }}" \
+            || { echo "::error::Render staging deploy hook failed"; exit 1; }
+
+      - name: Wait for staging health check
+        run: |
+          npx --yes wait-on "${{ secrets.STAGING_BACKEND_URL }}/health" \
+            --timeout 180000 --interval 5000
+          STATUS=$(curl -sf "${{ secrets.STAGING_BACKEND_URL }}/ready" \
+            | python3 -c "import sys,json; print(json.load(sys.stdin)['status'])" 2>/dev/null || echo "error")
+          echo "Staging readiness status: $STATUS"
+          [[ "$STATUS" = "ready" || "$STATUS" = "degraded" ]] \
+            || { echo "::error::Staging readiness check returned: $STATUS"; exit 1; }
+
+  smoke-test-staging:
+    name: Smoke Tests (Staging)
+    runs-on: ubuntu-latest
+    needs: [deploy-staging]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    environment: staging
+
+    steps:
+      - name: Health check
+        run: |
+          STATUS=$(curl -sf "${{ secrets.STAGING_BACKEND_URL }}/health" \
+            | python3 -c "import sys,json; print(json.load(sys.stdin)['status'])" 2>/dev/null)
+          test "$STATUS" = "healthy" || { echo "::error::Health check failed"; exit 1; }
+
+      - name: Readiness check
+        run: |
+          STATUS=$(curl -sf "${{ secrets.STAGING_BACKEND_URL }}/ready" \
+            | python3 -c "import sys,json; print(json.load(sys.stdin)['status'])" 2>/dev/null)
+          echo "Readiness status: $STATUS"
+          # "degraded" is acceptable in staging (optional deps may not be configured)
+          [[ "$STATUS" = "ready" || "$STATUS" = "degraded" ]] \
+            || { echo "::error::Readiness check returned: $STATUS"; exit 1; }
+
+  # ---------------------------------------------------------------------------
+  # Production deploy — triggers on push to main; requires environment approval
+  # ---------------------------------------------------------------------------
   deploy-backend:
-    name: Deploy Backend
+    name: Deploy Backend (Production)
     runs-on: ubuntu-latest
     needs: [test-backend, security-scan]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: production  # requires a reviewer approval in repo settings
 
     steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t studyforesight:latest .
+
+      - name: Generate Docker image SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          image: studyforesight:latest
+          format: spdx-json
+          output-file: sbom-docker.spdx.json
+
+      - name: Upload Docker SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-docker
+          path: sbom-docker.spdx.json
+          retention-days: 90
+
       - name: Trigger Render deploy
         run: |
           curl -sf "${{ secrets.RENDER_DEPLOY_HOOK_URL }}" \
@@ -147,24 +484,20 @@ jobs:
 
       - name: Wait for deploy health check
         run: |
-          echo "Waiting 60s for deploy to propagate..."
-          sleep 60
-          for i in 1 2 3 4 5; do
-            STATUS=$(curl -sf "${{ secrets.BACKEND_URL }}/ready" | python3 -c "import sys,json; print(json.load(sys.stdin)['status'])" 2>/dev/null)
-            if [ "$STATUS" = "ready" ]; then
-              echo "Backend is ready"
-              exit 0
-            fi
-            echo "Attempt $i: status=$STATUS, retrying in 15s..."
-            sleep 15
-          done
-          echo "::warning::Backend health check did not return 'ready' after deploy"
+          npx --yes wait-on "${{ secrets.BACKEND_URL }}/health" \
+            --timeout 180000 --interval 5000
+          STATUS=$(curl -sf "${{ secrets.BACKEND_URL }}/ready" \
+            | python3 -c "import sys,json; print(json.load(sys.stdin)['status'])" 2>/dev/null || echo "error")
+          echo "Production readiness status: $STATUS"
+          [[ "$STATUS" = "ready" || "$STATUS" = "degraded" ]] \
+            || { echo "::error::Production readiness check returned: $STATUS"; exit 1; }
 
   deploy-frontend:
-    name: Deploy Frontend
+    name: Deploy Frontend (Production)
     runs-on: ubuntu-latest
     needs: [test-frontend, security-scan]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: production  # requires a reviewer approval in repo settings
 
     steps:
       - name: Trigger Vercel deploy

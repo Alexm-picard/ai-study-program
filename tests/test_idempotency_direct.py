@@ -6,8 +6,8 @@ The test_idempotency.py already exists in the test suite but covers the
 conftest stub; this file tests the actual implementation.
 """
 
-import sys
 import importlib
+import sys
 from unittest.mock import MagicMock, patch
 
 import pytest

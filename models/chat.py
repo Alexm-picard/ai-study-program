@@ -1,10 +1,10 @@
 """Chat session and message models."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import Column, String, Text, Float, DateTime, ForeignKey
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+from sqlalchemy import Column, DateTime, Float, ForeignKey, String, Text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
 from models.database import Base
@@ -21,7 +21,7 @@ class ChatSession(Base):
     tutoring_mode = Column(String(50), nullable=False, default="direct_explanation")
     # Optional: restrict all queries in this session to a single document
     document_id = Column(UUID(as_uuid=True), nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     last_message_at = Column(DateTime, nullable=True)
 
     user = relationship("User", back_populates="chat_sessions")
@@ -55,7 +55,7 @@ class ChatMessage(Base):
     generated_flashcards = Column(JSONB, nullable=True)
     follow_up_questions = Column(JSONB, nullable=True)
     confidence = Column(Float, nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
 
     session = relationship("ChatSession", back_populates="messages")
 

@@ -2,8 +2,9 @@
 
 import os
 import sys
-import redis
 from urllib.parse import urlparse
+
+import redis
 
 
 def test_connection():

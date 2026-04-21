@@ -1,9 +1,8 @@
 """Tests for services/editor_doc_indexer.py — index_editor_doc."""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -29,7 +28,7 @@ def _make_embedded_chunk(content="chunk text", chunk_index=0, embedding=None):
 
 
 def _add_user(db_session):
-    from models.user import User, SubscriptionTier
+    from models.user import SubscriptionTier, User
 
     user = User(
         user_id=uuid.uuid4(),
@@ -38,7 +37,7 @@ def _add_user(db_session):
         subscription_tier=SubscriptionTier.FREE,
         storage_used=0,
         storage_limit=1024 * 1024,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(user)
     db_session.commit()
@@ -54,8 +53,8 @@ def _add_editor_doc(db_session, user_id):
         user_id=user_id,
         title="Test Doc",
         content_text="Hello world",
-        created_at=datetime.utcnow(),
-        updated_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(timezone.utc),
     )
     db_session.add(doc)
     db_session.commit()

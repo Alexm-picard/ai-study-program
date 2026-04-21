@@ -30,7 +30,7 @@ Event format (DynamoDB Streams record):
 
 import logging
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -122,7 +122,7 @@ def _notify_user(user_id: str, card_id: str, question_preview: str) -> None:
                 return
 
             # Count cards currently due
-            now = datetime.utcnow()
+            now = datetime.now(timezone.utc)
             due_count = (
                 db.query(func.count(Flashcard.card_id))
                 .filter(

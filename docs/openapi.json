@@ -1,0 +1,5416 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "StudyForesight",
+    "description": "StudyForesight \u2014 AI-powered study platform with spaced repetition and document RAG",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "authentication"
+        ],
+        "summary": "Get Current User Info",
+        "description": "Get current authenticated user information.",
+        "operationId": "get_current_user_info_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/documents/upload": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Upload Document",
+        "description": "Upload a document for processing.\n\nRequirements: 1.1, 1.2, 14.1, 14.2, 14.3\n\n- Validates file type against whitelist (PDF, PNG, JPG, MP3, WAV, TXT, DOCX)\n- Validates file size based on subscription tier (50MB free, 500MB premium)\n- Generates unique documentId and S3 URI\n- Returns 202 response with documentId and estimated processing time",
+        "operationId": "upload_document_documents_upload_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_document_documents_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentUploadResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/documents/{document_id}/status": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Get Document Status",
+        "description": "Get document processing status.\n\nRequirements: 1.9\n\n- Returns current processing status (PENDING, PROCESSING, COMPLETED, FAILED)\n- Filters by authenticated user's userId",
+        "operationId": "get_document_status_documents__document_id__status_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentStatusResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "List Documents",
+        "description": "List all documents for the authenticated user.\n\nRequirements: 1.10, 12.6\n\n- Returns all documents belonging to authenticated user\n- Supports pagination\n- Supports optional title search via `search` query parameter\n- Filters by userId for data isolation\n- Excludes soft-deleted documents",
+        "operationId": "list_documents_documents_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "title": "Page Size"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{document_id}/reprocess": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Reprocess Document",
+        "description": "Re-trigger processing for a PENDING or FAILED document.\n\nUseful when the initial QStash delivery failed (e.g. in local dev) or when\nprocessing errored and you want to retry without re-uploading the file.",
+        "operationId": "reprocess_document_documents__document_id__reprocess_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Reprocess Document Documents  Document Id  Reprocess Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{document_id}": {
+      "delete": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Delete Document",
+        "description": "Soft delete a document with 30-day recovery period.\n\nRequirements: 20.7, 20.8, 13.7\n\n- Soft deletes the document\n- Decrements user's storageUsed\n- Allows recovery within 30 days\n- After 30 days, document will be permanently deleted",
+        "operationId": "delete_document_documents__document_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDeletionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{document_id}/recover": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Recover Document",
+        "description": "Recover a soft-deleted document within the 30-day recovery period.\n\nRequirements: 20.7, 20.8\n\n- Restores the document\n- Restores all associated chunks\n- Increments user's storageUsed",
+        "operationId": "recover_document_documents__document_id__recover_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentRecoveryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{document_id}/chunks": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Get Document Chunks",
+        "description": "Return all text chunks for a document in order, for the document viewer.\n\nOnly returns chunks that belong to the current user (enforced via the\ndocument's user_id FK \u2014 no cross-user data leakage possible).",
+        "operationId": "get_document_chunks_documents__document_id__chunks_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentChunksResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{document_id}/download-url": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Get Document Download Url",
+        "description": "Return a short-lived signed URL for private document access (e.g. image preview).\n\nURL expires in 5 minutes. Only the owning user can request it.",
+        "operationId": "get_document_download_url_documents__document_id__download_url_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Document Download Url Documents  Document Id  Download Url Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user/preferences": {
+      "get": {
+        "tags": [
+          "preferences"
+        ],
+        "summary": "Get Preferences",
+        "description": "Return the current user's preferences.\n\nCreates a record with default values if one does not yet exist.",
+        "operationId": "get_preferences_user_preferences_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "preferences"
+        ],
+        "summary": "Update Preferences",
+        "description": "Update the current user's preferences.\n\nOnly fields explicitly provided (non-None) are changed.\nCreates default preferences first if none exist.",
+        "operationId": "update_preferences_user_preferences_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferencesUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/study/query": {
+      "post": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Query Study Materials",
+        "description": "Query study materials using RAG.\n\nOptionally restrict context to a single document via ``document_id``.",
+        "operationId": "query_study_materials_study_query_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/study/query/stream": {
+      "get": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Stream Query",
+        "description": "Stream an LLM response token-by-token via Server-Sent Events.\n\nThe client receives a ``text/event-stream`` response with events:\n- ``data: {\"token\": \"...\"}`` for each token\n- ``data: {\"done\": true, \"confidence\": 0.85}`` on completion\n- ``data: {\"error\": \"...\"}`` if something fails\n\nExample fetch:\n    const es = new EventSource(\"/study/query/stream?question=...\");\n    es.onmessage = (e) => { const d = JSON.parse(e.data); ... };",
+        "operationId": "stream_query_study_query_stream_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "question",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000,
+              "title": "Question"
+            }
+          },
+          {
+            "name": "tutoring_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TutoringMode",
+              "default": "direct_explanation"
+            }
+          },
+          {
+            "name": "document_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/study/flashcards/due": {
+      "get": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Get Due Flashcards",
+        "description": "Get flashcards due for review.",
+        "operationId": "get_due_flashcards_study_flashcards_due_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DueCardsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/study/flashcards/review": {
+      "post": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Review Flashcard",
+        "description": "Submit a flashcard review.",
+        "operationId": "review_flashcard_study_flashcards_review_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/study/flashcards/create": {
+      "post": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Create Flashcard",
+        "description": "Create a new flashcard (immediately due for review).",
+        "operationId": "create_flashcard_study_flashcards_create_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFlashcardRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateFlashcardResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/study/chat/sessions": {
+      "get": {
+        "tags": [
+          "study"
+        ],
+        "summary": "List Chat Sessions",
+        "description": "List all chat sessions for the current user, newest first.",
+        "operationId": "list_chat_sessions_study_chat_sessions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChatSessionResponse"
+                  },
+                  "type": "array",
+                  "title": "Response List Chat Sessions Study Chat Sessions Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Create Chat Session",
+        "description": "Create a new chat session.",
+        "operationId": "create_chat_session_study_chat_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatSessionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatSessionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/study/chat/sessions/{session_id}": {
+      "get": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Get Chat Session",
+        "description": "Get a chat session with all its messages.",
+        "operationId": "get_chat_session_study_chat_sessions__session_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatSessionDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Delete Chat Session",
+        "description": "Delete a chat session and all its messages.",
+        "operationId": "delete_chat_session_study_chat_sessions__session_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/study/chat/sessions/{session_id}/messages": {
+      "post": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Send Chat Message",
+        "description": "Send a message in a chat session and get an AI response.",
+        "operationId": "send_chat_message_study_chat_sessions__session_id__messages_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatMessageResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/study/gaps": {
+      "get": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Get Gap Report",
+        "description": "Return a gap report identifying knowledge areas where the user is struggling.\n\nAnalyses SM-2 easiness factors across reviewed flashcards and groups weak\nareas by source document so students know where to focus revision.",
+        "operationId": "get_gap_report_study_gaps_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GapReportResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/study/experiments/results": {
+      "get": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Get Experiment Results",
+        "description": "Return per-strategy chunk metrics for the current user.\n\nAggregates document and chunk counts plus average token count per\nchunking strategy so callers can compare experiment variants.",
+        "operationId": "get_experiment_results_study_experiments_results_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentResultsResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/integrations/google-drive/authorize": {
+      "get": {
+        "tags": [
+          "google-drive"
+        ],
+        "summary": "Initiate Oauth",
+        "description": "Initiate Google Drive OAuth flow.",
+        "operationId": "initiate_oauth_integrations_google_drive_authorize_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthUrlResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/integrations/google-drive/callback": {
+      "post": {
+        "tags": [
+          "google-drive"
+        ],
+        "summary": "Handle Oauth Callback",
+        "description": "Handle Google OAuth callback.\n\nState is retrieved and atomically deleted from Redis (getdel) so replay\nattacks are impossible \u2014 each state token can only be consumed once.",
+        "operationId": "handle_oauth_callback_integrations_google_drive_callback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthCallbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthCallbackResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/integrations/google-drive/files": {
+      "get": {
+        "tags": [
+          "google-drive"
+        ],
+        "summary": "List Drive Files",
+        "description": "List files from Google Drive.",
+        "operationId": "list_drive_files_integrations_google_drive_files_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "root",
+              "title": "Folder Id"
+            }
+          },
+          {
+            "name": "page_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page Token"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriveFileListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/integrations/google-drive/import": {
+      "post": {
+        "tags": [
+          "google-drive"
+        ],
+        "summary": "Import File From Drive",
+        "description": "Import a file from Google Drive.\n\nFiles are stored in Supabase and queued for background processing (text\nextraction \u2192 chunking \u2192 embedding) in the same way as direct uploads.\nUses smart chunking strategy selection (TEXT/DOCX \u2192 SEMANTIC_PARAGRAPH).",
+        "operationId": "import_file_from_drive_integrations_google_drive_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportFileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportFileResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/integrations/google-drive/status": {
+      "get": {
+        "tags": [
+          "google-drive"
+        ],
+        "summary": "Drive Connection Status",
+        "description": "Return whether the current user has Google Drive connected.",
+        "operationId": "drive_connection_status_integrations_google_drive_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Drive Connection Status Integrations Google Drive Status Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/integrations/google-drive/disconnect": {
+      "delete": {
+        "tags": [
+          "google-drive"
+        ],
+        "summary": "Disconnect Drive",
+        "description": "Revoke Google Drive access and delete stored OAuth tokens.",
+        "operationId": "disconnect_drive_integrations_google_drive_disconnect_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Disconnect Drive Integrations Google Drive Disconnect Delete"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/integrations/google-drive/files/{drive_file_id}/thumbnail": {
+      "get": {
+        "tags": [
+          "google-drive"
+        ],
+        "summary": "Get Drive Thumbnail",
+        "description": "Return the thumbnail link for a Drive file.",
+        "operationId": "get_drive_thumbnail_integrations_google_drive_files__drive_file_id__thumbnail_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "drive_file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Drive File Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Drive Thumbnail Integrations Google Drive Files  Drive File Id  Thumbnail Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oauth/google/callback": {
+      "get": {
+        "tags": [
+          "google-drive"
+        ],
+        "summary": "Google Oauth Redirect",
+        "description": "Handle the OAuth redirect from Google.\n\nGoogle sends GET /oauth/google/callback?code=...&state=...\nWe exchange the code for tokens, store them, then redirect the browser\nback to the frontend's /drive page.",
+        "operationId": "google_oauth_redirect_oauth_google_callback_get",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "State"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user/export": {
+      "get": {
+        "tags": [
+          "user"
+        ],
+        "summary": "Export User Data",
+        "description": "Export all user data in JSON format.\n\nRequirements: 20.1\n\nExports:\n- All documents with their chunks\n- All flashcards\n- Study session history\n\nThis endpoint supports GDPR right to data portability.",
+        "operationId": "export_user_data_user_export_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDataExport"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/user/account": {
+      "delete": {
+        "tags": [
+          "user"
+        ],
+        "summary": "Delete Account",
+        "description": "Delete user account with 30-day recovery period.\n\nRequirements: 20.2, 20.3, 12.7\n\nSoft deletes:\n- User account\n- All documents\n- All chunks\n- All study sessions\n\nData is recoverable for 30 days, after which it will be permanently deleted.\nThis endpoint supports GDPR right to be forgotten.",
+        "operationId": "delete_account_user_account_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDeletionResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/user/account/recover": {
+      "post": {
+        "tags": [
+          "user"
+        ],
+        "summary": "Recover Account",
+        "description": "Recover a soft-deleted account within the 30-day recovery period.\n\nRequirements: 20.2, 20.3\n\nRestores:\n- User account\n- All documents\n- All chunks (via document relationship)",
+        "operationId": "recover_account_user_account_recover_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Recover Account User Account Recover Post"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/internal/process-document": {
+      "post": {
+        "tags": [
+          "internal"
+        ],
+        "summary": "Process Document",
+        "description": "Trigger document processing from the Supabase Edge Function.\n\nProtected by X-Internal-Secret header \u2014 not accessible to end users.\nAccepts both `storage_path` (new) and `s3_uri` (legacy) field names via\nthe worker's fallback logic.\n\nReturns 200 with the processing result dict, or 500 on failure.",
+        "operationId": "process_document_internal_process_document_post",
+        "parameters": [
+          {
+            "name": "x-internal-secret",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Internal-Secret"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProcessDocumentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Process Document Internal Process Document Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/ws-stats": {
+      "get": {
+        "tags": [
+          "internal"
+        ],
+        "summary": "Ws Stats",
+        "description": "Live WebSocket connection statistics.\n\nReturns the number of active connections, how many documents currently\nhave at least one editor open, and per-document connection counts.\nProtected by X-Internal-Secret header.",
+        "operationId": "ws_stats_internal_ws_stats_get",
+        "parameters": [
+          {
+            "name": "x-internal-secret",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Internal-Secret"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ws Stats Internal Ws Stats Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/trace/{request_id}": {
+      "get": {
+        "tags": [
+          "internal"
+        ],
+        "summary": "Get Request Trace",
+        "description": "Return the pipeline timing trace for a specific request ID.\n\nThe request ID is the value of the ``X-Request-ID`` response header.\nEach named stage (cache_check, embed, vector_search, mmr_rerank, llm_call)\nshows its wall-clock time in milliseconds.  Returns 404 if the request ID\nis not in the in-memory ring buffer (last 1 000 requests).",
+        "operationId": "get_request_trace_internal_trace__request_id__get",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "x-internal-secret",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Internal-Secret"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Request Trace Internal Trace  Request Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/traces": {
+      "get": {
+        "tags": [
+          "internal"
+        ],
+        "summary": "List Recent Traces",
+        "description": "Return the most recent completed request traces (newest first).\n\nUseful for spotting slow endpoints or high error rates without a full\nobservability stack.  Limit is capped at 200.",
+        "operationId": "list_recent_traces_internal_traces_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "x-internal-secret",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Internal-Secret"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response List Recent Traces Internal Traces Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/circuit-breakers": {
+      "get": {
+        "tags": [
+          "internal"
+        ],
+        "summary": "Circuit Breaker Status",
+        "description": "Return the current state of all circuit breakers.\n\nShows each breaker's state (closed/open/half_open), failure count,\nand seconds until the next probe attempt (when open).",
+        "operationId": "circuit_breaker_status_internal_circuit_breakers_get",
+        "parameters": [
+          {
+            "name": "x-internal-secret",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Internal-Secret"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response Circuit Breaker Status Internal Circuit Breakers Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/clerk": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Clerk Webhook",
+        "description": "Receive and process Clerk webhook events.\n\nVerifies the webhook signature using CLERK_WEBHOOK_SECRET (Svix), then\ndispatches to the appropriate handler based on event type.",
+        "operationId": "clerk_webhook_webhooks_clerk_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Clerk Webhook Webhooks Clerk Post"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/support/ticket": {
+      "post": {
+        "tags": [
+          "support"
+        ],
+        "summary": "Create Support Ticket",
+        "description": "Create a GitHub Issue as a support ticket.\nRequires GITHUB_TOKEN and GITHUB_REPO env vars.",
+        "operationId": "create_support_ticket_support_ticket_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportTicketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportTicketResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/documents/{document_id}/preview": {
+      "get": {
+        "tags": [
+          "preview"
+        ],
+        "summary": "Get Preview",
+        "description": "Return the preview for a document.\n\n- 200 with full preview data when preview_status == \"completed\"\n- 200 with error details when preview_status == \"failed\"\n- 202 when preview_status == \"pending\" or \"processing\"\n- 404 when document not found or not owned by current user",
+        "operationId": "get_preview_documents__document_id__preview_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Preview Documents  Document Id  Preview Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/study-packs/": {
+      "get": {
+        "tags": [
+          "study-packs"
+        ],
+        "summary": "List Packs",
+        "description": "List all study packs the current user belongs to.",
+        "operationId": "list_packs_study_packs__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PackOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Packs Study Packs  Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "study-packs"
+        ],
+        "summary": "Create Pack",
+        "description": "Create a new study pack.",
+        "operationId": "create_pack_study_packs__post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/study-packs/{pack_id}": {
+      "get": {
+        "tags": [
+          "study-packs"
+        ],
+        "summary": "Get Pack",
+        "description": "Get a single study pack detail. Must be a member to view.",
+        "operationId": "get_pack_study_packs__pack_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pack_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Pack Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "study-packs"
+        ],
+        "summary": "Delete Pack",
+        "description": "Delete a study pack. Owner only.",
+        "operationId": "delete_pack_study_packs__pack_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pack_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Pack Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Delete Pack Study Packs  Pack Id  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "study-packs"
+        ],
+        "summary": "Update Pack",
+        "description": "Update a study pack's name or description. Owner only.",
+        "operationId": "update_pack_study_packs__pack_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pack_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Pack Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/study-packs/join": {
+      "post": {
+        "tags": [
+          "study-packs"
+        ],
+        "summary": "Join Pack",
+        "description": "Join a study pack by invite code.",
+        "operationId": "join_pack_study_packs_join_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/study-packs/{pack_id}/leave": {
+      "delete": {
+        "tags": [
+          "study-packs"
+        ],
+        "summary": "Leave Pack",
+        "description": "Leave a study pack. Owners cannot leave.",
+        "operationId": "leave_pack_study_packs__pack_id__leave_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pack_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Pack Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Leave Pack Study Packs  Pack Id  Leave Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/study-packs/{pack_id}/refresh-streak": {
+      "post": {
+        "tags": [
+          "study-packs"
+        ],
+        "summary": "Refresh Streak",
+        "description": "Manually refresh streak calculation for a pack. Any member can call this.",
+        "operationId": "refresh_streak_study_packs__pack_id__refresh_streak_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pack_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Pack Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/editor-docs/": {
+      "get": {
+        "tags": [
+          "editor-docs"
+        ],
+        "summary": "List Editor Docs",
+        "description": "List all docs the current user can access \u2014 owned docs + shared docs.\nReturns newest-updated first.",
+        "operationId": "list_editor_docs_editor_docs__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EditorDocSummary"
+                  },
+                  "type": "array",
+                  "title": "Response List Editor Docs Editor Docs  Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "editor-docs"
+        ],
+        "summary": "Create Editor Doc",
+        "description": "Create a new empty editable document.",
+        "operationId": "create_editor_doc_editor_docs__post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditorDocCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditorDocOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/editor-docs/{doc_id}": {
+      "get": {
+        "tags": [
+          "editor-docs"
+        ],
+        "summary": "Get Editor Doc",
+        "description": "Fetch a single document. Accessible to owners and collaborators.",
+        "operationId": "get_editor_doc_editor_docs__doc_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditorDocOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "editor-docs"
+        ],
+        "summary": "Save Editor Doc",
+        "description": "Auto-save endpoint. Requires editor or owner permission.",
+        "operationId": "save_editor_doc_editor_docs__doc_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditorDocUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditorDocOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "editor-docs"
+        ],
+        "summary": "Delete Editor Doc",
+        "description": "Soft-delete a document. Owner only.",
+        "operationId": "delete_editor_doc_editor_docs__doc_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Delete Editor Doc Editor Docs  Doc Id  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/editor-docs/{doc_id}/invite": {
+      "post": {
+        "tags": [
+          "editor-docs"
+        ],
+        "summary": "Invite Collaborator",
+        "description": "Invite a user by email to collaborate. Owner only.",
+        "operationId": "invite_collaborator_editor_docs__doc_id__invite_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteCollaboratorRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditorDocOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/editor-docs/{doc_id}/collaborators/{collaborator_user_id}": {
+      "delete": {
+        "tags": [
+          "editor-docs"
+        ],
+        "summary": "Remove Collaborator",
+        "description": "Remove a collaborator. Owner only (or the collaborator themselves leaving).",
+        "operationId": "remove_collaborator_editor_docs__doc_id__collaborators__collaborator_user_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Doc Id"
+            }
+          },
+          {
+            "name": "collaborator_user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Collaborator User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Remove Collaborator Editor Docs  Doc Id  Collaborators  Collaborator User Id  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "editor-docs"
+        ],
+        "summary": "Update Collaborator Permission",
+        "description": "Change a collaborator's permission level. Owner only.",
+        "operationId": "update_collaborator_permission_editor_docs__doc_id__collaborators__collaborator_user_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Doc Id"
+            }
+          },
+          {
+            "name": "collaborator_user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Collaborator User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePermissionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditorDocOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/editor-docs/{doc_id}/share-link": {
+      "post": {
+        "tags": [
+          "editor-docs"
+        ],
+        "summary": "Generate Share Link",
+        "description": "Generate (or return existing) a shareable link token.\nAnyone with the token can open the doc as a viewer.\nOwner only.",
+        "operationId": "generate_share_link_editor_docs__doc_id__share_link_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Generate Share Link Editor Docs  Doc Id  Share Link Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "editor-docs"
+        ],
+        "summary": "Revoke Share Link",
+        "description": "Revoke the shareable link. Owner only.",
+        "operationId": "revoke_share_link_editor_docs__doc_id__share_link_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Revoke Share Link Editor Docs  Doc Id  Share Link Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/editor-docs/by-token/{share_token}": {
+      "get": {
+        "tags": [
+          "editor-docs"
+        ],
+        "summary": "Get Doc By Share Token",
+        "description": "Open a document via its share link token.\nAutomatically grants viewer access if the user doesn't already have a grant.",
+        "operationId": "get_doc_by_share_token_editor_docs_by_token__share_token__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "share_token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Share Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditorDocOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/editor-docs/{doc_id}/coach": {
+      "post": {
+        "tags": [
+          "editor-docs"
+        ],
+        "summary": "Coach",
+        "description": "AI writing coach \u2014 available to all collaborators.",
+        "operationId": "coach_editor_docs__doc_id__coach_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoachRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/editor-docs/{doc_id}/coach/stream": {
+      "post": {
+        "tags": [
+          "editor-docs"
+        ],
+        "summary": "Coach Stream",
+        "description": "Streaming AI writing coach via SSE.\n\nYields newline-delimited JSON chunks: {\"token\": \"...\"}\nEnds with a sentinel: {\"done\": true}\n\nThe client should use fetch() with a ReadableStream reader and\nappend tokens as they arrive.",
+        "operationId": "coach_stream_editor_docs__doc_id__coach_stream_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoachRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/": {
+      "get": {
+        "summary": "Root",
+        "description": "Root endpoint.",
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Root  Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "description": "Liveness probe \u2014 always returns 200 if the process is running.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "summary": "Readiness",
+        "description": "Readiness probe \u2014 validates all service dependencies.\n\nEach check runs with a 3-second timeout.  Checks are categorised as\n``required`` (database) or ``optional`` (Redis, embedding, storage).\nThe endpoint returns 503 only when a required check fails \u2014 optional\ncheck failures degrade status to \"degraded\" but still return 200 so\nthe container keeps receiving traffic.\n\nResponse shape:\n    {\n        \"status\": \"ready\" | \"degraded\" | \"unavailable\",\n        \"checks\": {\n            \"<name>\": {\n                \"ok\": bool,\n                \"required\": bool,\n                \"latency_ms\": float\n            }\n        }\n    }",
+        "operationId": "readiness_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Readiness Ready Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "summary": "Metrics",
+        "description": "Metrics endpoint (authenticated).\n\nReturns all collected metrics including:\n- API endpoint latency (P50, P95, P99)\n- Cache hit rate\n- Document processing success rate\n- Error rates",
+        "operationId": "metrics_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Metrics Metrics Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/alerts": {
+      "get": {
+        "summary": "Alerts",
+        "description": "Alerts endpoint (authenticated).\n\nChecks all alert conditions and returns triggered alerts:\n- API latency P95 > 5 seconds\n- Error rate > 1%\n- Cache hit rate < 30%\n- Database connection pool > 80%",
+        "operationId": "alerts_alerts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Alerts Alerts Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccountDeletionResponse": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Deleted At"
+          },
+          "permanent_delete_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Permanent Delete At"
+          },
+          "recovery_period_days": {
+            "type": "integer",
+            "title": "Recovery Period Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message",
+          "deleted_at",
+          "permanent_delete_at",
+          "recovery_period_days"
+        ],
+        "title": "AccountDeletionResponse",
+        "description": "Account deletion response."
+      },
+      "Body_upload_document_documents_upload_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_document_documents_upload_post"
+      },
+      "ChatMessageResponse": {
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Message Id"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "source_chunks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ChunkReference"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Chunks"
+          },
+          "generated_flashcards": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generated Flashcards"
+          },
+          "follow_up_questions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up Questions"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message_id",
+          "role",
+          "content",
+          "source_chunks",
+          "generated_flashcards",
+          "follow_up_questions",
+          "confidence",
+          "created_at"
+        ],
+        "title": "ChatMessageResponse"
+      },
+      "ChatSessionCreate": {
+        "properties": {
+          "tutoring_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tutoring Mode",
+            "default": "direct_explanation"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "title": "ChatSessionCreate"
+      },
+      "ChatSessionDetailResponse": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Session Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "tutoring_mode": {
+            "type": "string",
+            "title": "Tutoring Mode"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_message_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Message At"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ChatMessageResponse"
+            },
+            "type": "array",
+            "title": "Messages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "title",
+          "tutoring_mode",
+          "document_id",
+          "created_at",
+          "last_message_at",
+          "messages"
+        ],
+        "title": "ChatSessionDetailResponse"
+      },
+      "ChatSessionResponse": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Session Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "tutoring_mode": {
+            "type": "string",
+            "title": "Tutoring Mode"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_message_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Message At"
+          },
+          "message_count": {
+            "type": "integer",
+            "title": "Message Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "title",
+          "tutoring_mode",
+          "document_id",
+          "created_at",
+          "last_message_at",
+          "message_count"
+        ],
+        "title": "ChatSessionResponse"
+      },
+      "ChunkExport": {
+        "properties": {
+          "chunk_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Chunk Id"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "chunk_index": {
+            "type": "integer",
+            "title": "Chunk Index"
+          },
+          "token_count": {
+            "type": "integer",
+            "title": "Token Count"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metadata"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chunk_id",
+          "document_id",
+          "content",
+          "chunk_index",
+          "token_count",
+          "metadata",
+          "created_at"
+        ],
+        "title": "ChunkExport",
+        "description": "Chunk data for export."
+      },
+      "ChunkItem": {
+        "properties": {
+          "chunk_id": {
+            "type": "string",
+            "title": "Chunk Id"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "chunk_index": {
+            "type": "integer",
+            "title": "Chunk Index"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chunk_id",
+          "content",
+          "chunk_index"
+        ],
+        "title": "ChunkItem"
+      },
+      "ChunkReference": {
+        "properties": {
+          "chunk_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Chunk Id"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "chunk_index": {
+            "type": "integer",
+            "title": "Chunk Index"
+          },
+          "similarity": {
+            "type": "number",
+            "title": "Similarity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chunk_id",
+          "document_id",
+          "content",
+          "chunk_index",
+          "similarity"
+        ],
+        "title": "ChunkReference",
+        "description": "Reference to a source chunk."
+      },
+      "CoachRequest": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Message"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection"
+          },
+          "conversation_history": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CoachTurn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation History"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "CoachRequest"
+      },
+      "CoachResponse": {
+        "properties": {
+          "reply": {
+            "type": "string",
+            "title": "Reply"
+          },
+          "suggestions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Suggestions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reply",
+          "suggestions"
+        ],
+        "title": "CoachResponse"
+      },
+      "CoachTurn": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "pattern": "^(user|assistant)$",
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "CoachTurn"
+      },
+      "CollaboratorOut": {
+        "properties": {
+          "collaborator_id": {
+            "type": "string",
+            "title": "Collaborator Id"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "permission": {
+            "type": "string",
+            "title": "Permission"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "collaborator_id",
+          "user_id",
+          "email",
+          "permission",
+          "created_at"
+        ],
+        "title": "CollaboratorOut"
+      },
+      "CreateFlashcardRequest": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "answer": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Answer"
+          },
+          "source_chunk_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Chunk Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "CreateFlashcardRequest"
+      },
+      "CreateFlashcardResponse": {
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "title": "Card Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "next_review_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Next Review Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "card_id",
+          "question",
+          "answer",
+          "next_review_time"
+        ],
+        "title": "CreateFlashcardResponse"
+      },
+      "DocumentChunksResponse": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "title": "Document Id"
+          },
+          "document_title": {
+            "type": "string",
+            "title": "Document Title"
+          },
+          "chunks": {
+            "items": {
+              "$ref": "#/components/schemas/ChunkItem"
+            },
+            "type": "array",
+            "title": "Chunks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "document_title",
+          "chunks"
+        ],
+        "title": "DocumentChunksResponse"
+      },
+      "DocumentDeletionResponse": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Deleted At"
+          },
+          "permanent_delete_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Permanent Delete At"
+          },
+          "recovery_period_days": {
+            "type": "integer",
+            "title": "Recovery Period Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message",
+          "document_id",
+          "deleted_at",
+          "permanent_delete_at",
+          "recovery_period_days"
+        ],
+        "title": "DocumentDeletionResponse",
+        "description": "Document deletion response."
+      },
+      "DocumentExport": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "file_type": {
+            "type": "string",
+            "title": "File Type"
+          },
+          "file_size": {
+            "type": "integer",
+            "title": "File Size"
+          },
+          "processing_status": {
+            "type": "string",
+            "title": "Processing Status"
+          },
+          "total_chunks": {
+            "type": "integer",
+            "title": "Total Chunks"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "processed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Processed At"
+          },
+          "chunks": {
+            "items": {
+              "$ref": "#/components/schemas/ChunkExport"
+            },
+            "type": "array",
+            "title": "Chunks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "title",
+          "file_type",
+          "file_size",
+          "processing_status",
+          "total_chunks",
+          "created_at",
+          "processed_at",
+          "chunks"
+        ],
+        "title": "DocumentExport",
+        "description": "Document data for export."
+      },
+      "DocumentListResponse": {
+        "properties": {
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentStatusResponse"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "documents",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "DocumentListResponse",
+        "description": "Document list response with pagination."
+      },
+      "DocumentRecoveryResponse": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "chunks_restored": {
+            "type": "integer",
+            "title": "Chunks Restored"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message",
+          "document_id",
+          "title",
+          "chunks_restored"
+        ],
+        "title": "DocumentRecoveryResponse",
+        "description": "Document recovery response."
+      },
+      "DocumentStatusResponse": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "file_type": {
+            "$ref": "#/components/schemas/FileType"
+          },
+          "file_size": {
+            "type": "integer",
+            "title": "File Size"
+          },
+          "processing_status": {
+            "$ref": "#/components/schemas/ProcessingStatus"
+          },
+          "total_chunks": {
+            "type": "integer",
+            "title": "Total Chunks"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "processed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Processed At"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "drive_file_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drive File Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "title",
+          "file_type",
+          "file_size",
+          "processing_status",
+          "total_chunks",
+          "created_at",
+          "processed_at",
+          "error_message"
+        ],
+        "title": "DocumentStatusResponse",
+        "description": "Document status response."
+      },
+      "DocumentUploadResponse": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProcessingStatus"
+          },
+          "s3_uri": {
+            "type": "string",
+            "title": "S3 Uri"
+          },
+          "estimated_processing_time": {
+            "type": "integer",
+            "title": "Estimated Processing Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "status",
+          "s3_uri",
+          "estimated_processing_time"
+        ],
+        "title": "DocumentUploadResponse",
+        "description": "Document upload response."
+      },
+      "DriveFile": {
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "title": "File Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "mime_type": {
+            "type": "string",
+            "title": "Mime Type"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "modified_time": {
+            "type": "string",
+            "title": "Modified Time"
+          },
+          "thumbnail_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Link"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file_id",
+          "name",
+          "mime_type",
+          "size",
+          "modified_time"
+        ],
+        "title": "DriveFile"
+      },
+      "DriveFileListResponse": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/DriveFile"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "next_page_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Page Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files",
+          "next_page_token"
+        ],
+        "title": "DriveFileListResponse"
+      },
+      "DueCardsResponse": {
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/FlashcardResponse"
+            },
+            "type": "array",
+            "title": "Cards"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cards",
+          "total"
+        ],
+        "title": "DueCardsResponse"
+      },
+      "EditorDocCreate": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "title": "EditorDocCreate"
+      },
+      "EditorDocOut": {
+        "properties": {
+          "doc_id": {
+            "type": "string",
+            "title": "Doc Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "content_json": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Content Json"
+          },
+          "content_text": {
+            "type": "string",
+            "title": "Content Text"
+          },
+          "word_count": {
+            "type": "integer",
+            "title": "Word Count"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "owner_user_id": {
+            "type": "string",
+            "title": "Owner User Id"
+          },
+          "my_permission": {
+            "type": "string",
+            "title": "My Permission"
+          },
+          "share_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Token"
+          },
+          "collaborators": {
+            "items": {
+              "$ref": "#/components/schemas/CollaboratorOut"
+            },
+            "type": "array",
+            "title": "Collaborators"
+          }
+        },
+        "type": "object",
+        "required": [
+          "doc_id",
+          "title",
+          "content_json",
+          "content_text",
+          "word_count",
+          "created_at",
+          "updated_at",
+          "owner_user_id",
+          "my_permission",
+          "share_token",
+          "collaborators"
+        ],
+        "title": "EditorDocOut"
+      },
+      "EditorDocSummary": {
+        "properties": {
+          "doc_id": {
+            "type": "string",
+            "title": "Doc Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "word_count": {
+            "type": "integer",
+            "title": "Word Count"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "owner_user_id": {
+            "type": "string",
+            "title": "Owner User Id"
+          },
+          "my_permission": {
+            "type": "string",
+            "title": "My Permission"
+          }
+        },
+        "type": "object",
+        "required": [
+          "doc_id",
+          "title",
+          "word_count",
+          "updated_at",
+          "owner_user_id",
+          "my_permission"
+        ],
+        "title": "EditorDocSummary"
+      },
+      "EditorDocUpdate": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "content_json": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Json"
+          },
+          "content_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Text"
+          },
+          "word_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Word Count"
+          }
+        },
+        "type": "object",
+        "title": "EditorDocUpdate"
+      },
+      "ExperimentResultsResponse": {
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "title": "Experiment"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentVariantStats"
+            },
+            "type": "array",
+            "title": "Variants"
+          }
+        },
+        "type": "object",
+        "required": [
+          "experiment",
+          "variants"
+        ],
+        "title": "ExperimentResultsResponse"
+      },
+      "ExperimentVariantStats": {
+        "properties": {
+          "variant": {
+            "type": "string",
+            "title": "Variant"
+          },
+          "document_count": {
+            "type": "integer",
+            "title": "Document Count"
+          },
+          "chunk_count": {
+            "type": "integer",
+            "title": "Chunk Count"
+          },
+          "avg_token_count": {
+            "type": "number",
+            "title": "Avg Token Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "variant",
+          "document_count",
+          "chunk_count",
+          "avg_token_count"
+        ],
+        "title": "ExperimentVariantStats"
+      },
+      "FileType": {
+        "type": "string",
+        "enum": [
+          "PDF",
+          "IMAGE",
+          "AUDIO",
+          "TEXT",
+          "DOCX"
+        ],
+        "title": "FileType",
+        "description": "Supported file types."
+      },
+      "FlashcardExport": {
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "title": "Card Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "source_chunk_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Chunk Id"
+          },
+          "easiness_factor": {
+            "type": "number",
+            "title": "Easiness Factor"
+          },
+          "interval": {
+            "type": "integer",
+            "title": "Interval"
+          },
+          "repetitions": {
+            "type": "integer",
+            "title": "Repetitions"
+          },
+          "next_review_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Next Review Time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_reviewed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Reviewed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "card_id",
+          "question",
+          "answer",
+          "source_chunk_id",
+          "easiness_factor",
+          "interval",
+          "repetitions",
+          "next_review_time",
+          "created_at",
+          "last_reviewed_at"
+        ],
+        "title": "FlashcardExport",
+        "description": "Flashcard data for export."
+      },
+      "FlashcardResponse": {
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "title": "Card Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "easiness_factor": {
+            "type": "number",
+            "title": "Easiness Factor"
+          },
+          "interval": {
+            "type": "integer",
+            "title": "Interval"
+          },
+          "repetitions": {
+            "type": "integer",
+            "title": "Repetitions"
+          },
+          "next_review_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Next Review Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "card_id",
+          "question",
+          "answer",
+          "easiness_factor",
+          "interval",
+          "repetitions",
+          "next_review_time"
+        ],
+        "title": "FlashcardResponse"
+      },
+      "GapReportResponse": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "weak_topics": {
+            "items": {
+              "$ref": "#/components/schemas/WeakTopicResponse"
+            },
+            "type": "array",
+            "title": "Weak Topics"
+          },
+          "total_cards_analyzed": {
+            "type": "integer",
+            "title": "Total Cards Analyzed"
+          },
+          "struggling_card_count": {
+            "type": "integer",
+            "title": "Struggling Card Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "weak_topics",
+          "total_cards_analyzed",
+          "struggling_card_count"
+        ],
+        "title": "GapReportResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ImportFileRequest": {
+        "properties": {
+          "drive_file_id": {
+            "type": "string",
+            "title": "Drive File Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "drive_file_id"
+        ],
+        "title": "ImportFileRequest"
+      },
+      "ImportFileResponse": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "success",
+          "document_id",
+          "message"
+        ],
+        "title": "ImportFileResponse"
+      },
+      "InviteCollaboratorRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "permission": {
+            "type": "string",
+            "pattern": "^(viewer|editor)$",
+            "title": "Permission",
+            "default": "editor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "InviteCollaboratorRequest"
+      },
+      "JoinRequest": {
+        "properties": {
+          "invite_code": {
+            "type": "string",
+            "title": "Invite Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invite_code"
+        ],
+        "title": "JoinRequest"
+      },
+      "MemberOut": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "joined_at": {
+            "type": "string",
+            "title": "Joined At"
+          },
+          "has_studied_today": {
+            "type": "boolean",
+            "title": "Has Studied Today"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "email",
+          "role",
+          "joined_at",
+          "has_studied_today"
+        ],
+        "title": "MemberOut"
+      },
+      "OAuthCallbackRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "state"
+        ],
+        "title": "OAuthCallbackRequest"
+      },
+      "OAuthCallbackResponse": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "success",
+          "message"
+        ],
+        "title": "OAuthCallbackResponse"
+      },
+      "OAuthUrlResponse": {
+        "properties": {
+          "authorization_url": {
+            "type": "string",
+            "title": "Authorization Url"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "authorization_url",
+          "state"
+        ],
+        "title": "OAuthUrlResponse"
+      },
+      "PackCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "PackCreate"
+      },
+      "PackOut": {
+        "properties": {
+          "pack_id": {
+            "type": "string",
+            "title": "Pack Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "invite_code": {
+            "type": "string",
+            "title": "Invite Code"
+          },
+          "owner_user_id": {
+            "type": "string",
+            "title": "Owner User Id"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "current_streak": {
+            "type": "integer",
+            "title": "Current Streak"
+          },
+          "longest_streak": {
+            "type": "integer",
+            "title": "Longest Streak"
+          },
+          "last_active_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Active Date"
+          },
+          "member_count": {
+            "type": "integer",
+            "title": "Member Count"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberOut"
+            },
+            "type": "array",
+            "title": "Members"
+          },
+          "my_role": {
+            "type": "string",
+            "title": "My Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pack_id",
+          "name",
+          "description",
+          "invite_code",
+          "owner_user_id",
+          "created_at",
+          "current_streak",
+          "longest_streak",
+          "last_active_date",
+          "member_count",
+          "members",
+          "my_role"
+        ],
+        "title": "PackOut"
+      },
+      "PackUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "title": "PackUpdate"
+      },
+      "PreferencesResponse": {
+        "properties": {
+          "pref_id": {
+            "type": "string",
+            "title": "Pref Id"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "daily_flashcards_goal": {
+            "type": "integer",
+            "title": "Daily Flashcards Goal"
+          },
+          "daily_study_minutes_goal": {
+            "type": "integer",
+            "title": "Daily Study Minutes Goal"
+          },
+          "daily_documents_goal": {
+            "type": "integer",
+            "title": "Daily Documents Goal"
+          },
+          "notifications_enabled": {
+            "type": "boolean",
+            "title": "Notifications Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pref_id",
+          "user_id",
+          "daily_flashcards_goal",
+          "daily_study_minutes_goal",
+          "daily_documents_goal",
+          "notifications_enabled"
+        ],
+        "title": "PreferencesResponse"
+      },
+      "PreferencesUpdate": {
+        "properties": {
+          "daily_flashcards_goal": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 500.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Flashcards Goal"
+          },
+          "daily_study_minutes_goal": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 480.0,
+                "minimum": 5.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Study Minutes Goal"
+          },
+          "daily_documents_goal": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Documents Goal"
+          },
+          "notifications_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notifications Enabled"
+          }
+        },
+        "type": "object",
+        "title": "PreferencesUpdate"
+      },
+      "ProcessDocumentRequest": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "title": "Document Id"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "storage_path": {
+            "type": "string",
+            "title": "Storage Path"
+          },
+          "file_type": {
+            "type": "string",
+            "title": "File Type"
+          },
+          "processing_id": {
+            "type": "string",
+            "title": "Processing Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "user_id",
+          "storage_path",
+          "file_type",
+          "processing_id"
+        ],
+        "title": "ProcessDocumentRequest",
+        "description": "Request body for the internal process-document endpoint."
+      },
+      "ProcessingStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "PROCESSING",
+          "COMPLETED",
+          "FAILED"
+        ],
+        "title": "ProcessingStatus",
+        "description": "Document processing status."
+      },
+      "QueryRequest": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "tutoring_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TutoringMode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "socratic_questioning"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id",
+            "description": "Filter context to a specific document (leave empty to search all)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "QueryRequest",
+        "description": "Study query request."
+      },
+      "QueryResponse": {
+        "properties": {
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "source_chunks": {
+            "items": {
+              "$ref": "#/components/schemas/ChunkReference"
+            },
+            "type": "array",
+            "title": "Source Chunks"
+          },
+          "follow_up_questions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Follow Up Questions"
+          },
+          "generated_flashcards": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Generated Flashcards"
+          },
+          "confidence": {
+            "type": "number",
+            "title": "Confidence"
+          },
+          "cached": {
+            "type": "boolean",
+            "title": "Cached"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answer",
+          "source_chunks",
+          "follow_up_questions",
+          "generated_flashcards",
+          "confidence",
+          "cached"
+        ],
+        "title": "QueryResponse",
+        "description": "Study query response."
+      },
+      "ReviewRequest": {
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "title": "Card Id"
+          },
+          "quality_rating": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Quality Rating"
+          },
+          "response_time": {
+            "type": "integer",
+            "maximum": 3600.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Response Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "card_id",
+          "quality_rating",
+          "response_time"
+        ],
+        "title": "ReviewRequest"
+      },
+      "ReviewResponse": {
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "title": "Card Id"
+          },
+          "new_interval": {
+            "type": "integer",
+            "title": "New Interval"
+          },
+          "new_easiness_factor": {
+            "type": "number",
+            "title": "New Easiness Factor"
+          },
+          "next_review_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Next Review Time"
+          },
+          "next_card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlashcardResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "card_id",
+          "new_interval",
+          "new_easiness_factor",
+          "next_review_time"
+        ],
+        "title": "ReviewResponse"
+      },
+      "SendMessageRequest": {
+        "properties": {
+          "content": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "title": "SendMessageRequest"
+      },
+      "StudySessionExport": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Session Id"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start Time"
+          },
+          "end_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time"
+          },
+          "questions_asked": {
+            "type": "integer",
+            "title": "Questions Asked"
+          },
+          "flashcards_reviewed": {
+            "type": "integer",
+            "title": "Flashcards Reviewed"
+          },
+          "average_confidence": {
+            "type": "number",
+            "title": "Average Confidence"
+          },
+          "topics_discussed": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topics Discussed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "start_time",
+          "end_time",
+          "questions_asked",
+          "flashcards_reviewed",
+          "average_confidence",
+          "topics_discussed"
+        ],
+        "title": "StudySessionExport",
+        "description": "Study session data for export."
+      },
+      "SubscriptionTier": {
+        "type": "string",
+        "enum": [
+          "FREE",
+          "PREMIUM",
+          "ENTERPRISE"
+        ],
+        "title": "SubscriptionTier",
+        "description": "User subscription tiers."
+      },
+      "SupportTicketRequest": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 5,
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "description"
+        ],
+        "title": "SupportTicketRequest"
+      },
+      "SupportTicketResponse": {
+        "properties": {
+          "issue_number": {
+            "type": "integer",
+            "title": "Issue Number"
+          },
+          "issue_url": {
+            "type": "string",
+            "title": "Issue Url"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "issue_number",
+          "issue_url",
+          "message"
+        ],
+        "title": "SupportTicketResponse"
+      },
+      "TutoringMode": {
+        "type": "string",
+        "enum": [
+          "socratic_questioning",
+          "direct_explanation",
+          "active_recall",
+          "flashcard_generation"
+        ],
+        "title": "TutoringMode",
+        "description": "Tutoring mode for RAG responses."
+      },
+      "UpdatePermissionRequest": {
+        "properties": {
+          "permission": {
+            "type": "string",
+            "pattern": "^(viewer|editor)$",
+            "title": "Permission"
+          }
+        },
+        "type": "object",
+        "required": [
+          "permission"
+        ],
+        "title": "UpdatePermissionRequest"
+      },
+      "UserDataExport": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "subscription_tier": {
+            "type": "string",
+            "title": "Subscription Tier"
+          },
+          "storage_used": {
+            "type": "integer",
+            "title": "Storage Used"
+          },
+          "storage_limit": {
+            "type": "integer",
+            "title": "Storage Limit"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentExport"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "flashcards": {
+            "items": {
+              "$ref": "#/components/schemas/FlashcardExport"
+            },
+            "type": "array",
+            "title": "Flashcards"
+          },
+          "study_sessions": {
+            "items": {
+              "$ref": "#/components/schemas/StudySessionExport"
+            },
+            "type": "array",
+            "title": "Study Sessions"
+          },
+          "export_date": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Export Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "email",
+          "subscription_tier",
+          "storage_used",
+          "storage_limit",
+          "created_at",
+          "documents",
+          "flashcards",
+          "study_sessions",
+          "export_date"
+        ],
+        "title": "UserDataExport",
+        "description": "Complete user data export."
+      },
+      "UserResponse": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "subscription_tier": {
+            "$ref": "#/components/schemas/SubscriptionTier"
+          },
+          "storage_used": {
+            "type": "integer",
+            "title": "Storage Used"
+          },
+          "storage_limit": {
+            "type": "integer",
+            "title": "Storage Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "email",
+          "subscription_tier",
+          "storage_used",
+          "storage_limit"
+        ],
+        "title": "UserResponse",
+        "description": "User response."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "WeakTopicResponse": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "title": "Document Id"
+          },
+          "document_title": {
+            "type": "string",
+            "title": "Document Title"
+          },
+          "card_count": {
+            "type": "integer",
+            "title": "Card Count"
+          },
+          "avg_easiness_factor": {
+            "type": "number",
+            "title": "Avg Easiness Factor"
+          },
+          "sample_questions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sample Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "document_title",
+          "card_count",
+          "avg_easiness_factor",
+          "sample_questions"
+        ],
+        "title": "WeakTopicResponse"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

@@ -7,7 +7,7 @@ load the real module via importlib to exercise the actual code.
 import importlib.util
 import os
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -33,11 +33,11 @@ def _make_doc(db_session, user_id):
         user_id=user_id,
         title="Test Doc",
         file_type=FileType.TEXT,
-        s3_uri="supabase://bucket/users/123/docid/file.txt",
+        storage_uri="supabase://bucket/users/123/docid/file.txt",
         file_size=100,
         processing_status=ProcessingStatus.COMPLETED,
         preview_status="pending",
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(doc)
     db_session.commit()

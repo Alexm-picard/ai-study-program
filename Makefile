@@ -1,4 +1,4 @@
-.PHONY: help install test test-cov test-unit test-integration test-property lint format type-check pre-commit clean dev eval eval-offline
+.PHONY: help install test test-cov test-unit test-integration test-property lint format type-check pre-commit clean dev seed eval eval-offline eval-mock-llm benchmark-chunking bench check
 
 help:
 	@echo "AI Study Platform - Development Commands"
@@ -34,6 +34,12 @@ eval:
 
 eval-offline:
 	python -m eval.run_eval --offline
+
+eval-mock-llm:
+	python -m eval.run_eval --mock-llm
+
+benchmark-chunking:
+	python -m eval.chunking_benchmark --save
 
 install:
 	pip install -r requirements.txt
@@ -71,9 +77,14 @@ type-check:
 	mypy api workers models services --ignore-missing-imports
 
 dev:
-	docker-compose up -d
-	@echo "Development environment started!"
-	@echo "Run 'uvicorn api.main:app --reload' to start the API server"
+	docker compose up -d
+	@echo ""
+	@echo "Postgres + Redis are running. Next steps:"
+	@echo "  1. cp .env.example .env   (then fill in API keys)"
+	@echo "  2. pip install -r requirements.txt -r requirements-dev.txt"
+	@echo "  3. DIRECT_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/studyforesight python -m alembic upgrade head"
+	@echo "  4. uvicorn api.main:app --reload          # backend on :8000"
+	@echo "  5. cd frontend && npm install && npm run dev  # frontend on :5173"
 
 dev-pgbouncer:
 	cd config && docker-compose -f docker-compose.pgbouncer.yml up -d
@@ -97,6 +108,18 @@ db-pool-stats:
 pgbouncer-auth:
 	python scripts/generate-pgbouncer-auth.py
 	@echo "PgBouncer authentication file generated!"
+
+seed: ## Seed the database with sample data for local development
+	@python scripts/seed_dev_data.py
+
+bench:
+	DIRECT_DATABASE_URL=$(DATABASE_URL) python scripts/bench_vector_search.py
+
+check:
+	ruff check .
+	black --check .
+	mypy api workers models services --ignore-missing-imports
+	pytest --tb=short -q
 
 clean:
 	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true

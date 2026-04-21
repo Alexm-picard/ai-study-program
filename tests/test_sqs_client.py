@@ -2,7 +2,6 @@
 
 from unittest.mock import MagicMock, patch
 
-
 # ---------------------------------------------------------------------------
 # SQSClient._get_client
 # ---------------------------------------------------------------------------
@@ -156,7 +155,7 @@ def test_get_sqs_client_returns_singleton():
 
     sqs_mod._sqs_client = None
 
-    from services.sqs_client import get_sqs_client, SQSClient
+    from services.sqs_client import SQSClient, get_sqs_client
 
     c1 = get_sqs_client()
     c2 = get_sqs_client()

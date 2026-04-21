@@ -24,6 +24,7 @@ def _get_redis_client():
     """Get a Redis client for preview caching (returns None on failure)."""
     try:
         import redis
+
         from api.secrets import get_secrets_manager
 
         secrets_manager = get_secrets_manager()

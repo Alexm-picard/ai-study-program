@@ -7,7 +7,11 @@ field_validator and model_validator branches.
 
 import pytest
 
-from api.config import Settings, _DEFAULT_SECRET_KEY
+from api.config import Settings
+
+_SHORT_KEY = "too-short"  # under 32 chars — triggers min_length validation
+_VALID_KEY = "a-secure-secret-key-that-is-long-enough"  # 39 chars
+_VALID_INTERNAL = "a-different-internal-secret-key-xyz"
 
 
 # ---------------------------------------------------------------------------
@@ -55,20 +59,20 @@ class TestParseAllowedOriginsValidator:
 
 class TestValidateProductionSecrets:
     def test_development_environment_skips_validation(self):
-        """In development env, no error even with default secret and missing DB URL."""
+        """In development env, no extra checks beyond field validation."""
         s = Settings(
             environment="development",
-            secret_key=_DEFAULT_SECRET_KEY,
+            secret_key=_VALID_KEY,
             database_url="",
         )
         assert s.environment == "development"
 
-    def test_production_raises_when_default_secret_key_used(self):
-        """Non-development env + default secret key → ValueError."""
-        with pytest.raises(ValueError, match="SECRET_KEY"):
+    def test_secret_key_under_32_chars_is_rejected(self):
+        """secret_key shorter than 32 chars raises ValidationError at field level."""
+        with pytest.raises(Exception):
             Settings(
                 environment="production",
-                secret_key=_DEFAULT_SECRET_KEY,
+                secret_key=_SHORT_KEY,
                 database_url="postgresql://user:pass@host/db",
             )
 
@@ -77,8 +81,8 @@ class TestValidateProductionSecrets:
         with pytest.raises(ValueError, match="DATABASE_URL"):
             Settings(
                 environment="production",
-                secret_key="a-secure-secret-key-that-is-long-enough",
-                internal_api_secret="a-different-internal-secret-key-xyz",
+                secret_key=_VALID_KEY,
+                internal_api_secret=_VALID_INTERNAL,
                 database_url="",
             )
 
@@ -87,7 +91,8 @@ class TestValidateProductionSecrets:
         with pytest.raises(ValueError):
             Settings(
                 environment="staging",
-                secret_key=_DEFAULT_SECRET_KEY,
+                secret_key=_VALID_KEY,
+                internal_api_secret="",
                 database_url="postgresql://user:pass@host/db",
             )
 

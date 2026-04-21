@@ -13,9 +13,9 @@ Environment variables required:
     PINECONE_INDEX_NAME     — Pinecone index name (default: study-platform)
 """
 
+import logging
 import os
 import sys
-import logging
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)

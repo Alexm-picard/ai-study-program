@@ -6,7 +6,7 @@ No external dependencies — pure Python logic.  time.sleep is patched to
 avoid slowing down the test suite.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -18,7 +18,6 @@ from workers.retry_utils import (
     get_embedding_circuit_breaker,
     retry_with_exponential_backoff,
 )
-
 
 # ---------------------------------------------------------------------------
 # CircuitBreaker — initial state
@@ -103,12 +102,12 @@ def test_circuit_breaker_opens_after_threshold_failures():
 
 def test_circuit_breaker_records_last_failure_time():
     cb = CircuitBreaker(failure_threshold=5)
-    before = datetime.utcnow()
+    before = datetime.now(timezone.utc)
     try:
         cb.call(lambda: (_ for _ in ()).throw(ValueError("fail")))
     except ValueError:
         pass
-    after = datetime.utcnow()
+    after = datetime.now(timezone.utc)
     assert cb.last_failure_time is not None
     assert before <= cb.last_failure_time <= after
 
@@ -162,7 +161,7 @@ def test_circuit_breaker_transitions_to_half_open_after_recovery_timeout():
     except ValueError:
         pass
     # Manually set last_failure_time to be well in the past
-    cb.last_failure_time = datetime.utcnow() - timedelta(seconds=100)
+    cb.last_failure_time = datetime.now(timezone.utc) - timedelta(seconds=100)
 
     # Next call should transition to HALF_OPEN and attempt to execute
     result = cb.call(lambda: "recovered")
@@ -187,7 +186,7 @@ def test_circuit_breaker_half_open_failure_reopens_circuit():
         cb.call(lambda: (_ for _ in ()).throw(ValueError("fail")))
     except ValueError:
         pass
-    cb.last_failure_time = datetime.utcnow() - timedelta(seconds=100)
+    cb.last_failure_time = datetime.now(timezone.utc) - timedelta(seconds=100)
     # Now in HALF_OPEN — another failure should re-open
     try:
         cb.call(lambda: (_ for _ in ()).throw(ValueError("fail again")))
@@ -208,13 +207,13 @@ def test_should_attempt_reset_returns_true_when_no_failure_time():
 
 def test_should_attempt_reset_returns_false_before_timeout():
     cb = CircuitBreaker(recovery_timeout=9999)
-    cb.last_failure_time = datetime.utcnow()
+    cb.last_failure_time = datetime.now(timezone.utc)
     assert cb._should_attempt_reset() is False
 
 
 def test_should_attempt_reset_returns_true_after_timeout():
     cb = CircuitBreaker(recovery_timeout=1)
-    cb.last_failure_time = datetime.utcnow() - timedelta(seconds=100)
+    cb.last_failure_time = datetime.now(timezone.utc) - timedelta(seconds=100)
     assert cb._should_attempt_reset() is True
 
 

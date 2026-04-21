@@ -5,12 +5,10 @@ The RAG engine and LLM service are mocked so no real Cloudflare API calls happen
 """
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
-
 from models.flashcard import Flashcard
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -22,7 +20,7 @@ def _add_due_card(db_session, user):
         user_id=user.user_id,
         question="What is Newton's first law?",
         answer="An object at rest stays at rest.",
-        next_review_time=datetime.utcnow() - timedelta(seconds=1),
+        next_review_time=datetime.now(timezone.utc) - timedelta(seconds=1),
     )
     db_session.add(card)
     db_session.commit()
@@ -63,7 +61,7 @@ def test_get_due_flashcards_empty_when_none_due(client, db_session, test_user):
         user_id=test_user.user_id,
         question="Future Q",
         answer="Future A",
-        next_review_time=datetime.utcnow() + timedelta(days=7),
+        next_review_time=datetime.now(timezone.utc) + timedelta(days=7),
     )
     db_session.add(card)
     db_session.commit()
@@ -293,8 +291,8 @@ def test_send_chat_message_returns_200_with_mocked_rag(client):
     mock_rag = _mock_rag_response()
 
     with (
-        patch("api.study.get_rag_engine") as mock_engine_factory,
-        patch("api.study.get_llm_service") as mock_llm_factory,
+        patch("services.chat_service.get_rag_engine") as mock_engine_factory,
+        patch("services.chat_service.get_llm_service") as mock_llm_factory,
     ):
         mock_engine = MagicMock()
         mock_engine.query = AsyncMock(return_value=mock_rag)
@@ -360,25 +358,28 @@ def test_query_returns_422_when_question_is_empty(client):
     assert response.status_code == 422
 
 
-def test_query_returns_400_when_question_sanitizes_to_empty(client):
-    """HTML-only question that bleach strips to empty → 400 from handler."""
-    # <b></b> → bleach strips it to empty string → sanitize_input returns ""
+def test_query_passes_html_angle_brackets_through_to_llm(client):
+    """HTML-like text is valid LLM input (e.g. <protein>, O(n²)) — must not be stripped.
+
+    validate_prompt no longer bleach-strips content; the RAG engine receives it
+    as-is. The engine may return an answer or 500 (no docs), but never 400
+    for HTML-containing text that is otherwise non-empty.
+    """
     response = client.post(
         "/study/query",
-        json={"question": "<b></b>"},
+        json={"question": "<b>What is photosynthesis?</b>"},
     )
-    assert response.status_code == 400
+    # Non-empty after strip → should reach the RAG engine (200 or 500), not 400
+    assert response.status_code != 400
 
 
-def test_query_returns_non_200_when_question_is_whitespace_only(client):
-    # sanitize_input strips whitespace → the handler tries to run with empty string
-    # which may return 400 (if handler checks) or 500 (if RAG engine fails with empty)
-    # Either way, it should not succeed
+def test_query_returns_400_when_question_is_whitespace_only(client):
+    # validate_prompt strips whitespace; empty result raises ValueError → 400
     response = client.post(
         "/study/query",
         json={"question": "   "},
     )
-    assert response.status_code != 200
+    assert response.status_code == 400
 
 
 def test_query_returns_400_on_value_error_from_rag(client):
@@ -520,7 +521,7 @@ def test_send_message_returns_500_on_rag_exception(client):
     assert session_response.status_code == 201
     session_id = session_response.json()["session_id"]
 
-    with patch("api.study.get_rag_engine") as mock_engine_factory:
+    with patch("services.chat_service.get_rag_engine") as mock_engine_factory:
         mock_engine = MagicMock()
         mock_engine.query = AsyncMock(side_effect=RuntimeError("crash"))
         mock_engine_factory.return_value = mock_engine
@@ -541,7 +542,7 @@ def test_send_message_returns_400_on_value_error_from_rag(client):
     assert session_response.status_code == 201
     session_id = session_response.json()["session_id"]
 
-    with patch("api.study.get_rag_engine") as mock_engine_factory:
+    with patch("services.chat_service.get_rag_engine") as mock_engine_factory:
         mock_engine = MagicMock()
         mock_engine.query = AsyncMock(side_effect=ValueError("bad mode"))
         mock_engine_factory.return_value = mock_engine
@@ -562,19 +563,13 @@ def test_send_message_returns_400_on_value_error_from_rag(client):
 def test_stream_query_returns_event_stream_response(client):
     """Streaming endpoint returns text/event-stream with token events."""
     mock_engine = MagicMock()
-    mock_engine.embedding_generator = MagicMock()
-    mock_engine.embedding_generator.generate_single_embedding = MagicMock(return_value=[0.1] * 1024)
-    mock_engine._pgvector_search = MagicMock(return_value=[])
-    mock_engine._rerank_chunks_mmr = MagicMock(return_value=[])
-    mock_engine._calculate_confidence = MagicMock(return_value=0.75)
-    mock_engine.construct_prompt = MagicMock(return_value=("sys", "user prompt"))
 
-    async def _fake_stream(prompt, **kwargs):
-        for token in ["Hello", " world"]:
-            yield token
+    async def _fake_stream_query(**kwargs):
+        yield "Hello"
+        yield " world"
+        yield {"done": True, "confidence": 0.75}
 
-    mock_engine.llm_service = MagicMock()
-    mock_engine.llm_service.stream_response = _fake_stream
+    mock_engine.stream_query = _fake_stream_query
 
     with patch("api.study.get_rag_engine", return_value=mock_engine):
         response = client.get("/study/query/stream?question=What+is+gravity")
@@ -591,31 +586,24 @@ def test_stream_query_missing_question_param_returns_422(client):
     assert response.status_code == 422
 
 
-def test_stream_query_returns_400_when_question_sanitizes_to_empty(client):
-    """HTML-only question sanitizes to empty string → 400 before StreamingResponse."""
-    # <b></b> has no inner text; bleach strips the tag → empty string
-    response = client.get("/study/query/stream?question=%3Cb%3E%3C%2Fb%3E")
+def test_stream_query_returns_400_when_question_is_whitespace_only(client):
+    """Whitespace-only question → validate_prompt raises ValueError → 400."""
+    response = client.get("/study/query/stream?question=+++")
     assert response.status_code == 400
 
 
 def test_stream_query_includes_document_id_filter_when_provided(client):
-    """When document_id is passed, the pinecone filter includes it."""
+    """When document_id is passed, it is forwarded to stream_query."""
     import uuid
 
     mock_engine = MagicMock()
-    mock_engine.embedding_generator = MagicMock()
-    mock_engine.embedding_generator.generate_single_embedding = MagicMock(return_value=[0.1] * 1024)
-    mock_engine._pgvector_search = MagicMock(return_value=[])
-    mock_engine._rerank_chunks_mmr = MagicMock(return_value=[])
-    mock_engine._calculate_confidence = MagicMock(return_value=0.75)
-    mock_engine.construct_prompt = MagicMock(return_value=("sys", "user"))
+    captured = {}
 
-    async def _empty_stream(prompt, **kwargs):
-        return
-        yield
+    async def _fake_stream_query(document_id=None, **kwargs):
+        captured["document_id"] = document_id
+        yield {"done": True, "confidence": 0.75}
 
-    mock_engine.llm_service = MagicMock()
-    mock_engine.llm_service.stream_response = _empty_stream
+    mock_engine.stream_query = _fake_stream_query
 
     doc_id = str(uuid.uuid4())
 
@@ -623,17 +611,18 @@ def test_stream_query_includes_document_id_filter_when_provided(client):
         response = client.get(f"/study/query/stream?question=test+question&document_id={doc_id}")
 
     assert response.status_code == 200
-    # Verify _pgvector_search was called
-    mock_engine._pgvector_search.assert_called_once()
+    assert captured["document_id"] == doc_id
 
 
 def test_stream_query_sends_error_event_when_embedding_fails(client):
-    """SSE error event sent when embedding generation raises."""
+    """SSE error event sent when stream_query raises."""
     mock_engine = MagicMock()
-    mock_engine.embedding_generator = MagicMock()
-    mock_engine.embedding_generator.generate_single_embedding = MagicMock(
-        side_effect=RuntimeError("embedding down")
-    )
+
+    async def _failing_stream_query(**kwargs):
+        raise RuntimeError("embedding down")
+        yield  # make it an async generator
+
+    mock_engine.stream_query = _failing_stream_query
 
     with patch("api.study.get_rag_engine", return_value=mock_engine):
         response = client.get("/study/query/stream?question=test")
@@ -643,21 +632,14 @@ def test_stream_query_sends_error_event_when_embedding_fails(client):
 
 
 def test_stream_query_sends_error_event_when_streaming_raises(client):
-    """SSE error event sent when LLM stream_response raises mid-stream."""
+    """SSE error event sent when stream_query raises mid-stream."""
     mock_engine = MagicMock()
-    mock_engine.embedding_generator = MagicMock()
-    mock_engine.embedding_generator.generate_single_embedding = MagicMock(return_value=[0.1] * 1024)
-    mock_engine._pgvector_search = MagicMock(return_value=[])
-    mock_engine._rerank_chunks_mmr = MagicMock(return_value=[])
-    mock_engine._calculate_confidence = MagicMock(return_value=0.5)
-    mock_engine.construct_prompt = MagicMock(return_value=("sys", "user"))
 
-    async def _failing_stream(prompt, **kwargs):
+    async def _failing_stream_query(**kwargs):
+        yield "partial"
         raise RuntimeError("LLM crash")
-        yield  # make it an async generator
 
-    mock_engine.llm_service = MagicMock()
-    mock_engine.llm_service.stream_response = _failing_stream
+    mock_engine.stream_query = _failing_stream_query
 
     with patch("api.study.get_rag_engine", return_value=mock_engine):
         response = client.get("/study/query/stream?question=test+question")
@@ -669,19 +651,11 @@ def test_stream_query_sends_error_event_when_streaming_raises(client):
 def test_stream_query_sends_done_event_at_end(client):
     """SSE stream ends with a done:true event containing confidence."""
     mock_engine = MagicMock()
-    mock_engine.embedding_generator = MagicMock()
-    mock_engine.embedding_generator.generate_single_embedding = MagicMock(return_value=[0.1] * 1024)
-    mock_engine._pgvector_search = MagicMock(return_value=[])
-    mock_engine._rerank_chunks_mmr = MagicMock(return_value=[])
-    mock_engine._calculate_confidence = MagicMock(return_value=0.88)
-    mock_engine.construct_prompt = MagicMock(return_value=("sys", "user"))
 
-    async def _empty_stream(prompt, **kwargs):
-        return
-        yield  # make it an async generator
+    async def _fake_stream_query(**kwargs):
+        yield {"done": True, "confidence": 0.88}
 
-    mock_engine.llm_service = MagicMock()
-    mock_engine.llm_service.stream_response = _empty_stream
+    mock_engine.stream_query = _fake_stream_query
 
     with patch("api.study.get_rag_engine", return_value=mock_engine):
         response = client.get("/study/query/stream?question=quick+question")
@@ -711,14 +685,10 @@ def test_get_due_flashcards_returns_500_on_service_error(client):
 # ---------------------------------------------------------------------------
 
 
-def test_query_returns_400_when_question_is_whitespace_only_after_sanitize(client):
-    """sanitize_input strips whitespace → empty string → handler raises 400."""
-    # We need to prevent the RAG engine from being called
-    with patch("api.study.get_rag_engine") as mock_engine_factory:
-        mock_engine_factory.return_value = MagicMock()
-        response = client.post("/study/query", json={"question": "   "})
-
-    assert response.status_code != 200
+def test_query_returns_400_when_question_is_whitespace_only_after_validate(client):
+    """validate_prompt strips whitespace → empty string → handler raises 400."""
+    response = client.post("/study/query", json={"question": "   "})
+    assert response.status_code == 400
 
 
 # ---------------------------------------------------------------------------
@@ -761,14 +731,14 @@ def test_send_message_with_single_space_returns_pydantic_error_or_proceeds(clien
     assert response.status_code == 422
 
 
-def test_send_message_returns_400_when_content_sanitizes_to_empty(client):
-    """HTML-only content that bleach strips to empty → 400 from handler (line 635)."""
+def test_send_message_returns_400_when_content_is_whitespace_only(client):
+    """Whitespace-only content → validate_prompt raises ValueError → 400."""
     create_resp = client.post("/study/chat/sessions", json={})
     session_id = create_resp.json()["session_id"]
 
     response = client.post(
         f"/study/chat/sessions/{session_id}/messages",
-        json={"content": "<b></b>"},
+        json={"content": "   "},
     )
     assert response.status_code == 400
 
@@ -799,12 +769,12 @@ def test_send_message_uses_default_mode_when_session_mode_is_invalid(client, db_
     mock_rag.confidence = 0.8
     mock_rag.cached = False
 
-    with patch("api.study.get_rag_engine") as mock_engine_factory:
+    with patch("services.chat_service.get_rag_engine") as mock_engine_factory:
         mock_engine = MagicMock()
         mock_engine.query = AsyncMock(return_value=mock_rag)
         mock_engine_factory.return_value = mock_engine
 
-        with patch("api.study.get_llm_service") as mock_llm_factory:
+        with patch("services.chat_service.get_llm_service") as mock_llm_factory:
             mock_llm = MagicMock()
             mock_llm.generate_title = AsyncMock(return_value="A Title")
             mock_llm_factory.return_value = mock_llm

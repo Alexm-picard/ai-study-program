@@ -12,9 +12,21 @@ Strategy:
 
 import sys
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from types import ModuleType
 from unittest.mock import MagicMock
+
+import pytest
+
+# All tests collected by this conftest are unit tests unless explicitly marked integration.
+# The autouse fixture below ensures the mark is applied automatically.
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:
+        if "integration" not in str(item.fspath):
+            item.add_marker(pytest.mark.unit)
+
 
 # ---------------------------------------------------------------------------
 # Stub unavailable third-party packages before any app import
@@ -234,13 +246,6 @@ _mock_metrics.record_request.return_value = None
 _monitoring_mod.get_metrics_collector = lambda: _mock_metrics
 sys.modules["services.monitoring"] = _monitoring_mod
 
-# alerting
-_alerting_mod = ModuleType("services.alerting")
-_mock_alerting = MagicMock()
-_mock_alerting.check_all_alerts.return_value = []
-_alerting_mod.get_alerting_service = lambda: _mock_alerting
-sys.modules["services.alerting"] = _alerting_mod
-
 # workers.embeddings
 _embeddings_mod = ModuleType("workers.embeddings")
 _mock_embedding_gen = MagicMock()
@@ -336,7 +341,8 @@ sys.modules["workers.preview_generator"] = _preview_gen_mod
 import os
 
 os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
-os.environ.setdefault("SECRET_KEY", "test-secret-key-for-tests-only")
+os.environ.setdefault("SECRET_KEY", "test-secret-key-for-tests-only-xxxxxxxx")
+os.environ.setdefault("INTERNAL_API_SECRET", "test-internal-secret-for-tests-only")
 os.environ.setdefault("ENVIRONMENT", "development")
 os.environ.setdefault("CLOUDFLARE_ACCOUNT_ID", "test-account")
 os.environ.setdefault("CLOUDFLARE_API_TOKEN", "test-token")
@@ -357,12 +363,15 @@ def _mock_redis_from_url(url, *args, **kwargs):
 
 _redis_module.Redis.from_url = staticmethod(_mock_redis_from_url)  # type: ignore[assignment]
 
+import uuid as _uuid_module
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID
+from sqlalchemy.types import String as _Str
 
 # ---------------------------------------------------------------------------
 # UUID compatibility shim for SQLite
@@ -372,8 +381,7 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 # as a VARCHAR(36) when compiled against the SQLite dialect so that
 # Base.metadata.create_all() succeeds without modifying any model files.
 # ---------------------------------------------------------------------------
-from sqlalchemy.types import TypeDecorator as _TD, String as _Str
-import uuid as _uuid_module
+from sqlalchemy.types import TypeDecorator as _TD
 
 
 class _UUIDasStr(_TD):
@@ -566,20 +574,19 @@ def _set_sqlite_pragma(dbapi_conn, _connection_record):
 _TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=_test_engine)
 
 # Import Base after stubs are in place
-from models.database import Base  # noqa: E402
-
 # Import all models so Base.metadata knows about every table
 import models  # noqa: F401, E402
+from models.database import Base  # noqa: E402
 
 Base.metadata.create_all(bind=_test_engine)
 
 # ---------------------------------------------------------------------------
 # App import (after all stubs are installed)
 # ---------------------------------------------------------------------------
-from api.main import app  # noqa: E402
 from api.auth import get_current_user  # noqa: E402
+from api.main import app  # noqa: E402
 from models.database import get_db  # noqa: E402
-from models.user import User, SubscriptionTier  # noqa: E402
+from models.user import SubscriptionTier, User  # noqa: E402
 
 # Rate limiting is already disabled via the Redis.from_url patch above.
 # No further action needed.
@@ -619,7 +626,7 @@ def test_user(db_session):
         subscription_tier=SubscriptionTier.FREE,
         storage_used=0,
         storage_limit=104857600,  # 100 MB
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(user)
     db_session.commit()

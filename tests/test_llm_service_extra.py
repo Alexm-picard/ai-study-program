@@ -1,8 +1,8 @@
 """Extra tests for services/llm_service.py — generate_quiz_questions, _parse_quiz_questions, generate_title."""
 
-import pytest
 from unittest.mock import AsyncMock, patch
 
+import pytest
 
 # ---------------------------------------------------------------------------
 # Fixture: a pre-built LLMService instance with mocked credentials

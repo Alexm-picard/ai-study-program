@@ -5,10 +5,11 @@ Replaces the previous AWS S3 boto3 client with the supabase-py SDK.
 All file paths use the format: {userId}/{documentId}/{filename}
 """
 
-from functools import lru_cache
-from supabase import create_client, Client
-from api.config import settings
 import logging
+from functools import lru_cache
+
+from api.config import settings
+from supabase import Client, create_client
 
 logger = logging.getLogger(__name__)
 
@@ -43,13 +44,22 @@ class StorageClient:
         Raises:
             StorageUploadError: If the upload fails
         """
+        from services.circuit_breaker import CircuitOpenError, get_storage_breaker
+
+        breaker = get_storage_breaker()
         try:
-            self._client.storage.from_(self._bucket).upload(
+            breaker.call(
+                self._client.storage.from_(self._bucket).upload,
                 path=path,
                 file=file_content,
                 file_options={"content-type": content_type, "upsert": "false"},
             )
             return path
+        except CircuitOpenError as e:
+            raise StorageUploadError(
+                f"Supabase Storage is temporarily unavailable (circuit open). "
+                f"Retry after {e.retry_after:.0f}s."
+            ) from e
         except Exception as e:
             raise StorageUploadError(f"Failed to upload file to Supabase Storage: {e}") from e
 
@@ -120,7 +130,7 @@ class StorageDeleteError(StorageError):
     """Raised when a file deletion fails."""
 
 
-@lru_cache()
+@lru_cache
 def get_storage_client() -> StorageClient:
     """Get singleton instance of StorageClient."""
     return StorageClient()

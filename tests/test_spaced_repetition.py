@@ -5,13 +5,12 @@ These are pure unit tests — no database, no network calls, no fixtures needed.
 The SpacedRepetitionScheduler operates entirely on in-memory Flashcard objects.
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 import pytest
 
 from models.flashcard import Flashcard
 from services.spaced_repetition import ReviewQuality, SpacedRepetitionScheduler
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -33,7 +32,7 @@ def _make_card(
         easiness_factor=easiness_factor,
         interval=interval,
         repetitions=repetitions,
-        next_review_time=datetime.utcnow(),
+        next_review_time=datetime.now(timezone.utc),
     )
     return card
 
@@ -180,7 +179,7 @@ def test_slow_response_reduces_interval(scheduler):
 
 
 def test_next_review_time_is_in_future_after_successful_review(scheduler):
-    before = datetime.utcnow()
+    before = datetime.now(timezone.utc)
     card = _make_card(repetitions=2, interval=6)
     quality = ReviewQuality(rating=4, response_time=5)
     updated = scheduler.submit_review(card, quality)

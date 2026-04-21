@@ -44,6 +44,17 @@ target-version = ['py311']
 line-length = 100
 target-version = "py311"
 
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "B", "S", "C4", "SIM", "T20", "UP"]
+ignore = [
+    "S101",   # assert in tests
+    "S105",   # possible hardcoded password (many false positives in test fixtures)
+    "S106",
+    "B008",   # do not perform function calls in default arguments (FastAPI pattern)
+    "N805",   # first argument of method should be named self (conflicts with cls validators)
+    "UP017",  # datetime.UTC added in 3.11; local dev may run 3.10
+]
+
 [tool.mypy]
 python_version = "3.11"
 warn_return_any = true
@@ -56,6 +67,12 @@ testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
+markers = [
+    "unit: fast tests using SQLite in-memory (default)",
+    "integration: slower tests requiring real Postgres with pgvector",
+    "property: property-based tests",
+    "slow: slow running tests",
+]
 addopts = [
     "--cov=api",
     "--cov=workers",

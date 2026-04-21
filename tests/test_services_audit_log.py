@@ -10,9 +10,8 @@ SessionLocal to inject the test db_session.
 
 import sys
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from unittest.mock import patch
-
 
 # Remove conftest stub and import real module
 _audit_stub = sys.modules.pop("services.audit_log", None)
@@ -68,7 +67,7 @@ def test_audit_log_to_dict_converts_user_id_to_string():
         ip_address="127.0.0.1",
         user_agent=None,
         event_data={},
-        timestamp=datetime.utcnow(),
+        timestamp=datetime.now(timezone.utc),
         success="success",
     )
     d = log.to_dict()

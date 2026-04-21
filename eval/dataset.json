@@ -1,10 +1,11 @@
 {
-  "version": "1.0",
+  "version": "2.0",
   "description": "StudyForesight RAG evaluation dataset — ground-truth Q&A pairs across document types",
   "entries": [
     {
       "id": "bio-001",
       "category": "biology",
+      "difficulty": "easy",
       "question": "What is the function of mitochondria in a cell?",
       "expected_answer": "Mitochondria are the powerhouses of the cell, responsible for producing ATP through cellular respiration. They convert nutrients into adenosine triphosphate (ATP), which cells use as energy.",
       "relevant_context": "Mitochondria are membrane-bound organelles found in the cytoplasm of eukaryotic cells. They generate most of the cell's supply of adenosine triphosphate (ATP), used as a source of chemical energy. Mitochondria are sometimes described as the powerhouses of the cell."
@@ -12,6 +13,7 @@
     {
       "id": "bio-002",
       "category": "biology",
+      "difficulty": "medium",
       "question": "What is the difference between DNA and RNA?",
       "expected_answer": "DNA is double-stranded and uses deoxyribose sugar and the base thymine, while RNA is single-stranded, uses ribose sugar, and replaces thymine with uracil. DNA stores genetic information permanently, while RNA carries temporary copies for protein synthesis.",
       "relevant_context": "DNA (deoxyribonucleic acid) is a double-stranded molecule that stores genetic information. RNA (ribonucleic acid) is typically single-stranded and plays a role in protein synthesis. DNA uses thymine as a base, while RNA uses uracil instead."
@@ -19,13 +21,31 @@
     {
       "id": "bio-003",
       "category": "biology",
+      "difficulty": "medium",
       "question": "Explain the process of photosynthesis.",
       "expected_answer": "Photosynthesis is the process by which plants convert sunlight, water, and carbon dioxide into glucose and oxygen. It occurs in chloroplasts and involves light-dependent reactions in the thylakoid membrane and the Calvin cycle in the stroma.",
       "relevant_context": "Photosynthesis occurs primarily in the chloroplasts of plant cells. In the light-dependent reactions, water molecules are split using sunlight energy captured by chlorophyll in the thylakoid membranes, producing ATP and NADPH. In the Calvin cycle (light-independent reactions), CO2 is fixed into glucose using the ATP and NADPH from the light reactions."
     },
     {
+      "id": "bio-004",
+      "category": "biology",
+      "difficulty": "hard",
+      "question": "How does the CRISPR-Cas9 system enable gene editing?",
+      "expected_answer": "CRISPR-Cas9 uses a guide RNA to direct the Cas9 nuclease to a specific DNA sequence. Cas9 cuts both strands of the DNA, and the cell repairs the break either through non-homologous end joining (introducing mutations) or homology-directed repair (inserting a desired sequence).",
+      "relevant_context": "The CRISPR-Cas9 system consists of the Cas9 endonuclease and a single guide RNA (sgRNA). The sgRNA contains a 20-nucleotide sequence that matches the target DNA. Cas9 binds the sgRNA and scans the genome for the matching sequence adjacent to a PAM sequence. Upon finding the target, Cas9 creates a double-strand break. Cells repair this via NHEJ (error-prone, leading to indels) or HDR (precise, requires a repair template)."
+    },
+    {
+      "id": "bio-005",
+      "category": "biology",
+      "difficulty": "hard",
+      "question": "What is the role of the sodium-potassium pump in neurons?",
+      "expected_answer": "The sodium-potassium pump maintains the resting membrane potential of neurons by actively transporting 3 sodium ions out and 2 potassium ions in for each ATP molecule consumed. This creates the electrochemical gradient needed for action potential generation.",
+      "relevant_context": "The Na+/K+-ATPase pump is an active transport protein found in the plasma membrane of neurons. For every ATP hydrolyzed, it moves three Na+ ions out of the cell and two K+ ions into the cell. This creates a negative resting membrane potential (approximately -70 mV) by maintaining a higher concentration of Na+ outside and K+ inside. The resulting electrochemical gradient is essential for action potential propagation."
+    },
+    {
       "id": "cs-001",
       "category": "computer_science",
+      "difficulty": "easy",
       "question": "What is the time complexity of binary search?",
       "expected_answer": "Binary search has O(log n) time complexity. It works by repeatedly dividing the search interval in half, eliminating half of the remaining elements at each step.",
       "relevant_context": "Binary search is an efficient algorithm for finding an item in a sorted array. It works by comparing the target value to the middle element. If they are not equal, the half in which the target cannot lie is eliminated. The time complexity is O(log n) where n is the number of elements."
@@ -33,6 +53,7 @@
     {
       "id": "cs-002",
       "category": "computer_science",
+      "difficulty": "medium",
       "question": "What is a hash table and how does it handle collisions?",
       "expected_answer": "A hash table is a data structure that maps keys to values using a hash function. Collisions occur when two keys hash to the same index. Common collision resolution strategies include chaining (linked lists at each bucket) and open addressing (probing for the next empty slot).",
       "relevant_context": "Hash tables provide O(1) average-case lookup by computing an index from the key using a hash function. When two different keys produce the same hash value (a collision), the table must resolve it. Chaining stores colliding entries in a linked list at that bucket. Open addressing probes subsequent slots using linear probing, quadratic probing, or double hashing."
@@ -40,13 +61,31 @@
     {
       "id": "cs-003",
       "category": "computer_science",
+      "difficulty": "easy",
       "question": "Explain the difference between a stack and a queue.",
       "expected_answer": "A stack follows Last-In-First-Out (LIFO) order where the last element added is the first removed. A queue follows First-In-First-Out (FIFO) order where the first element added is the first removed.",
       "relevant_context": "A stack is a linear data structure that follows the LIFO (Last In, First Out) principle. Elements are added and removed from the top. A queue follows the FIFO (First In, First Out) principle where elements are added at the rear and removed from the front."
     },
     {
+      "id": "cs-004",
+      "category": "computer_science",
+      "difficulty": "hard",
+      "question": "What is the CAP theorem and what trade-offs does it impose on distributed systems?",
+      "expected_answer": "The CAP theorem states that a distributed system can guarantee at most two of three properties: Consistency (every read receives the most recent write), Availability (every request receives a response), and Partition tolerance (the system continues to operate despite network partitions). In practice, partitions cannot be avoided, so designers must choose between consistency and availability during a partition.",
+      "relevant_context": "Proposed by Eric Brewer, the CAP theorem (also called Brewer's theorem) states that it is impossible for a distributed data store to simultaneously provide Consistency, Availability, and Partition tolerance. Consistency means every node returns the same, most-recent data. Availability means every request receives a non-error response. Partition tolerance means the system continues to operate when network partitions occur. Since network partitions are unavoidable in real systems, architects must choose CA, CP, or AP designs depending on their requirements."
+    },
+    {
+      "id": "cs-005",
+      "category": "computer_science",
+      "difficulty": "medium",
+      "question": "What is the difference between process and thread?",
+      "expected_answer": "A process is an independent program in execution with its own memory space. A thread is a unit of execution within a process that shares the process's memory. Multiple threads in the same process can communicate directly but must synchronize access to shared resources to avoid race conditions.",
+      "relevant_context": "A process is an instance of a running program with its own isolated memory address space, file handles, and system resources. A thread is a lightweight unit of execution that exists within a process. Threads within the same process share the heap, global variables, and file descriptors, but each thread has its own stack and registers. Context switching between threads is cheaper than between processes, but shared memory access requires synchronization mechanisms like mutexes or semaphores."
+    },
+    {
       "id": "hist-001",
       "category": "history",
+      "difficulty": "medium",
       "question": "What were the main causes of World War I?",
       "expected_answer": "The main causes of World War I include militarism, alliances, imperialism, and nationalism (often abbreviated as MAIN). The immediate trigger was the assassination of Archduke Franz Ferdinand of Austria-Hungary in 1914.",
       "relevant_context": "The causes of World War I are complex and interconnected. Historians often cite four main factors: Militarism (arms race between European powers), Alliances (the Triple Alliance and Triple Entente), Imperialism (competition for colonies), and Nationalism (ethnic tensions in multi-national empires). The assassination of Archduke Franz Ferdinand on June 28, 1914, served as the immediate catalyst."
@@ -54,13 +93,31 @@
     {
       "id": "hist-002",
       "category": "history",
+      "difficulty": "medium",
       "question": "What was the significance of the Treaty of Versailles?",
       "expected_answer": "The Treaty of Versailles ended World War I and imposed severe penalties on Germany including territorial losses, military restrictions, and war reparations. Many historians argue these harsh terms contributed to the conditions that led to World War II.",
       "relevant_context": "The Treaty of Versailles, signed in 1919, officially ended World War I. Germany was forced to accept sole responsibility for causing the war (the War Guilt Clause), pay 132 billion gold marks in reparations, limit its army to 100,000 troops, and cede territories including Alsace-Lorraine to France. The harsh terms created economic hardship and resentment in Germany."
     },
     {
+      "id": "hist-003",
+      "category": "history",
+      "difficulty": "easy",
+      "question": "When did the Berlin Wall fall and what did it signify?",
+      "expected_answer": "The Berlin Wall fell on November 9, 1989. It signified the end of the Cold War division of Germany and Europe, leading to German reunification in 1990 and symbolizing the collapse of communist regimes across Eastern Europe.",
+      "relevant_context": "The Berlin Wall, built in 1961, physically divided East and West Berlin for 28 years. On November 9, 1989, the East German government announced that citizens could cross freely. Crowds gathered and began dismantling the wall. The fall is widely regarded as the defining moment in the end of the Cold War, leading to the formal reunification of Germany on October 3, 1990."
+    },
+    {
+      "id": "hist-004",
+      "category": "history",
+      "difficulty": "hard",
+      "question": "What were the key economic and social factors that drove the French Revolution?",
+      "expected_answer": "The French Revolution was driven by fiscal crisis (France was effectively bankrupt from wars and royal spending), social inequality (the Third Estate bore the tax burden while nobility and clergy were exempt), Enlightenment ideas challenging divine right, and food shortages that caused widespread unrest among common people.",
+      "relevant_context": "The French Revolution (1789–1799) had multiple root causes. Financially, France faced near-bankruptcy from the Seven Years' War and support for American independence. The tax system was deeply inequitable — the First and Second Estates (clergy and nobility) were largely exempt while the Third Estate (bourgeoisie, urban workers, peasants) bore the burden. Enlightenment philosophy challenged the legitimacy of monarchy and aristocracy. Crop failures in 1788 led to bread shortages, and the price of bread reached 90% of a laborer's daily wage by 1789."
+    },
+    {
       "id": "chem-001",
       "category": "chemistry",
+      "difficulty": "medium",
       "question": "What is the difference between covalent and ionic bonds?",
       "expected_answer": "Covalent bonds involve sharing electrons between atoms, typically between nonmetals. Ionic bonds involve the transfer of electrons from one atom to another, typically between a metal and a nonmetal, creating oppositely charged ions that attract each other.",
       "relevant_context": "Chemical bonds form when atoms interact to achieve a more stable electron configuration. In covalent bonding, atoms share one or more pairs of electrons. This typically occurs between nonmetal atoms with similar electronegativities. In ionic bonding, one atom transfers electrons to another, creating positively charged cations and negatively charged anions. The electrostatic attraction between these ions forms the bond."
@@ -68,13 +125,31 @@
     {
       "id": "chem-002",
       "category": "chemistry",
+      "difficulty": "medium",
       "question": "What is Le Chatelier's principle?",
       "expected_answer": "Le Chatelier's principle states that if a system at equilibrium is disturbed by a change in concentration, temperature, or pressure, the system will shift to counteract the disturbance and restore a new equilibrium.",
       "relevant_context": "Le Chatelier's principle is a fundamental concept in chemical equilibrium. It states that when a system at equilibrium is subjected to a stress (change in concentration, pressure, or temperature), the system will adjust to partially oppose the change and establish a new equilibrium position."
     },
     {
+      "id": "chem-003",
+      "category": "chemistry",
+      "difficulty": "easy",
+      "question": "What is the difference between acids and bases?",
+      "expected_answer": "Acids are substances that donate hydrogen ions (H+) or protons in solution, resulting in a pH below 7. Bases accept hydrogen ions or donate hydroxide ions (OH-), resulting in a pH above 7. When acids and bases react, they neutralize each other to form water and a salt.",
+      "relevant_context": "According to the Brønsted-Lowry definition, an acid is a proton donor and a base is a proton acceptor. In aqueous solution, acids increase the concentration of H+ ions (lowering pH below 7) while bases increase OH- concentration (raising pH above 7). Strong acids like HCl fully dissociate; weak acids like acetic acid partially dissociate. Neutralization reactions between acids and bases produce water and a salt."
+    },
+    {
+      "id": "chem-004",
+      "category": "chemistry",
+      "difficulty": "hard",
+      "question": "Explain how enzyme catalysis works and what factors affect enzyme activity.",
+      "expected_answer": "Enzymes are biological catalysts that lower the activation energy of reactions by binding substrates at their active site to form an enzyme-substrate complex. Enzyme activity is affected by temperature (optimal range, denaturation at high temps), pH (optimal pH varies by enzyme), substrate concentration (Michaelis-Menten kinetics), and inhibitors (competitive and non-competitive).",
+      "relevant_context": "Enzymes are protein catalysts that accelerate biochemical reactions by lowering activation energy. The active site is a specific region with a complementary shape to the substrate (induced fit model). The enzyme-substrate complex forms, facilitating the reaction, then the enzyme releases the product unchanged. Activity is governed by temperature (most enzymes have a peak around 37°C in humans), pH (lysozyme works at pH 5, trypsin at pH 8), substrate concentration (described by the Michaelis-Menten equation with Km and Vmax), and inhibitors — competitive inhibitors bind the active site, non-competitive bind an allosteric site."
+    },
+    {
       "id": "math-001",
       "category": "mathematics",
+      "difficulty": "hard",
       "question": "What is the fundamental theorem of calculus?",
       "expected_answer": "The fundamental theorem of calculus connects differentiation and integration. It states that if F is an antiderivative of f on an interval, then the definite integral of f from a to b equals F(b) minus F(a).",
       "relevant_context": "The Fundamental Theorem of Calculus has two parts. The first part states that if f is continuous on [a,b] and F(x) = integral from a to x of f(t)dt, then F'(x) = f(x). The second part states that if F is any antiderivative of f, then the integral from a to b of f(x)dx = F(b) - F(a). This theorem establishes the inverse relationship between differentiation and integration."
@@ -82,13 +157,31 @@
     {
       "id": "math-002",
       "category": "mathematics",
+      "difficulty": "easy",
       "question": "What is the Pythagorean theorem?",
       "expected_answer": "The Pythagorean theorem states that in a right triangle, the square of the hypotenuse equals the sum of the squares of the other two sides: a squared plus b squared equals c squared.",
       "relevant_context": "The Pythagorean theorem is one of the most fundamental relations in Euclidean geometry. For a right triangle with legs of lengths a and b, and hypotenuse of length c, the theorem states: a^2 + b^2 = c^2. This can be proven geometrically by comparing areas of squares constructed on each side."
     },
     {
+      "id": "math-003",
+      "category": "mathematics",
+      "difficulty": "medium",
+      "question": "What is Bayes' theorem and how is it used?",
+      "expected_answer": "Bayes' theorem describes how to update the probability of a hypothesis given new evidence. It states that P(A|B) = P(B|A) × P(A) / P(B), where P(A|B) is the posterior probability, P(A) is the prior, and P(B|A) is the likelihood. It is used in statistics, machine learning, and medical diagnosis.",
+      "relevant_context": "Bayes' theorem provides a mathematical framework for updating beliefs based on new evidence. The formula P(A|B) = P(B|A) × P(A) / P(B) relates the conditional probability of A given B to the conditional probability of B given A. P(A) is called the prior probability, P(A|B) is the posterior probability, and P(B|A) is the likelihood. Applications include spam filtering, medical diagnostics, and Bayesian neural networks."
+    },
+    {
+      "id": "math-004",
+      "category": "mathematics",
+      "difficulty": "hard",
+      "question": "What is the significance of Euler's identity?",
+      "expected_answer": "Euler's identity e^(iπ) + 1 = 0 is considered the most beautiful equation in mathematics because it links five fundamental constants: e (base of natural logarithm), i (imaginary unit), π (pi), 1, and 0. It follows from Euler's formula e^(ix) = cos(x) + i·sin(x) evaluated at x = π.",
+      "relevant_context": "Euler's identity is the special case of Euler's formula e^(ix) = cos(x) + i·sin(x) when x = π. Substituting gives e^(iπ) = cos(π) + i·sin(π) = -1 + 0i = -1, so e^(iπ) + 1 = 0. The identity unites five fundamental mathematical constants: e (approximately 2.718, the base of natural logarithms), i (the square root of -1), π (approximately 3.14159), 1 (multiplicative identity), and 0 (additive identity). It is celebrated for revealing deep connections between exponential and trigonometric functions."
+    },
+    {
       "id": "phys-001",
       "category": "physics",
+      "difficulty": "easy",
       "question": "What is Newton's second law of motion?",
       "expected_answer": "Newton's second law states that the acceleration of an object is directly proportional to the net force acting on it and inversely proportional to its mass. It is expressed as F = ma (force equals mass times acceleration).",
       "relevant_context": "Newton's Second Law of Motion states that the rate of change of momentum of a body is directly proportional to the force applied and takes place in the direction in which the force acts. Mathematically, F = ma, where F is the net force applied, m is the mass of the object, and a is its acceleration."
@@ -96,51 +189,234 @@
     {
       "id": "phys-002",
       "category": "physics",
+      "difficulty": "easy",
       "question": "What is the difference between kinetic and potential energy?",
       "expected_answer": "Kinetic energy is the energy of motion, calculated as one-half times mass times velocity squared. Potential energy is stored energy due to position or configuration, such as gravitational potential energy which depends on height above a reference point.",
       "relevant_context": "Energy exists in two fundamental forms. Kinetic energy is the energy possessed by an object due to its motion, given by KE = 1/2 mv^2. Potential energy is stored energy due to an object's position or state. Gravitational potential energy is PE = mgh, where m is mass, g is gravitational acceleration, and h is height. Energy can be converted between these forms but the total is conserved."
     },
     {
+      "id": "phys-003",
+      "category": "physics",
+      "difficulty": "medium",
+      "question": "What is the special theory of relativity's key insight?",
+      "expected_answer": "Einstein's special theory of relativity (1905) postulates that the laws of physics are the same in all inertial frames and that the speed of light is constant for all observers. Key consequences include time dilation (moving clocks run slower), length contraction, and mass-energy equivalence expressed as E = mc².",
+      "relevant_context": "Einstein's 1905 special theory of relativity is built on two postulates: the laws of physics are identical in all inertial reference frames, and the speed of light in a vacuum is the same for all observers regardless of their motion. These postulates lead to counterintuitive consequences: time dilation (a moving clock ticks slower by factor γ = 1/√(1-v²/c²)), length contraction, and the famous mass-energy equivalence E = mc², which shows that mass is a form of energy."
+    },
+    {
+      "id": "phys-004",
+      "category": "physics",
+      "difficulty": "hard",
+      "question": "What is quantum entanglement?",
+      "expected_answer": "Quantum entanglement is a phenomenon where two or more particles become correlated such that measuring the quantum state of one particle instantly determines the state of the other, regardless of the distance between them. This correlation cannot be explained by classical physics and was described by Einstein as 'spooky action at a distance.'",
+      "relevant_context": "Quantum entanglement occurs when two particles interact such that the quantum state of each cannot be described independently. When one particle is measured and its state collapses, the entangled partner's state is immediately determined, even across vast distances. This non-local correlation violates Bell's inequalities, ruling out classical hidden variable explanations. Entanglement is a resource in quantum computing and quantum cryptography, and has been experimentally confirmed in photon, electron, and ion systems."
+    },
+    {
       "id": "econ-001",
       "category": "economics",
+      "difficulty": "easy",
       "question": "What is the law of supply and demand?",
       "expected_answer": "The law of supply and demand states that when demand for a good increases and supply remains constant, prices rise. When supply increases and demand remains constant, prices fall. The equilibrium price is where supply and demand curves intersect.",
       "relevant_context": "The law of supply and demand is a fundamental economic principle. Demand refers to how much of a product consumers are willing to buy at various prices. Supply refers to how much producers are willing to sell. When demand exceeds supply, prices tend to rise. When supply exceeds demand, prices tend to fall. The market equilibrium price occurs at the intersection of the supply and demand curves."
     },
     {
+      "id": "econ-002",
+      "category": "economics",
+      "difficulty": "medium",
+      "question": "What is GDP and what are its limitations as a measure of economic well-being?",
+      "expected_answer": "GDP (Gross Domestic Product) measures the total monetary value of all goods and services produced in a country in a given period. Its limitations include: it ignores income distribution, doesn't account for unpaid work (household labor, volunteering), excludes environmental degradation, and misses quality-of-life factors like health and education.",
+      "relevant_context": "Gross Domestic Product is the standard measure of economic output, calculated as the sum of consumer spending, investment, government expenditure, and net exports (C + I + G + NX). While useful as a measure of economic activity, GDP has significant limitations: it does not reflect inequality in income distribution, excludes non-market activities like household work and volunteering, counts pollution cleanup as positive output, and ignores depletion of natural resources. Alternative measures like HDI (Human Development Index) and the Genuine Progress Indicator attempt to address these gaps."
+    },
+    {
+      "id": "econ-003",
+      "category": "economics",
+      "difficulty": "hard",
+      "question": "What is the efficient market hypothesis and what are its three forms?",
+      "expected_answer": "The efficient market hypothesis (EMH) states that asset prices fully reflect all available information, making it impossible to consistently outperform the market. The three forms are: weak (prices reflect all past trading data), semi-strong (prices reflect all publicly available information), and strong (prices reflect all public and private information).",
+      "relevant_context": "Proposed by Eugene Fama, the Efficient Market Hypothesis holds that financial markets are informationally efficient — prices at any time reflect all available information. The weak form asserts that current prices incorporate all historical price and volume data, making technical analysis ineffective. The semi-strong form says prices reflect all publicly available information (financial statements, news), making fundamental analysis unable to generate excess returns. The strong form claims prices reflect all information including insider knowledge, making even insider trading unprofitable. Empirical anomalies like momentum effects and value premiums challenge the hypothesis."
+    },
+    {
       "id": "lit-001",
       "category": "literature",
+      "difficulty": "medium",
       "question": "What are the main themes in George Orwell's 1984?",
       "expected_answer": "The main themes in 1984 include totalitarianism and government control, surveillance and loss of privacy, manipulation of truth and history, psychological manipulation, and the destruction of individual freedom.",
       "relevant_context": "George Orwell's 1984 explores several interconnected themes. The novel depicts a totalitarian state (Oceania) where the Party maintains power through constant surveillance via telescreens, manipulation of historical records by the Ministry of Truth, psychological control through Newspeak (a language designed to limit thought), and the destruction of personal relationships and individuality. The concept of 'doublethink' illustrates how citizens accept contradictory beliefs."
     },
     {
+      "id": "lit-002",
+      "category": "literature",
+      "difficulty": "medium",
+      "question": "What is the significance of the green light in The Great Gatsby?",
+      "expected_answer": "The green light at the end of Daisy's dock symbolizes Gatsby's dreams and aspirations, particularly his desire to reunite with Daisy and recapture the past. More broadly, it represents the American Dream — the hope and promise of a better future that always remains just out of reach.",
+      "relevant_context": "In F. Scott Fitzgerald's The Great Gatsby, the green light across the bay from Gatsby's mansion is a recurring symbol. Gatsby gazes at it longingly, representing his yearning for Daisy Buchanan and the life he believes they could have together. Nick Carraway, in the novel's final lines, expands its meaning to the American Dream itself: 'So we beat on, boats against the current, borne back ceaselessly into the past.' The light represents hopes and dreams that seem attainable but remain perpetually elusive."
+    },
+    {
       "id": "psych-001",
       "category": "psychology",
+      "difficulty": "medium",
       "question": "What is classical conditioning?",
       "expected_answer": "Classical conditioning is a learning process discovered by Ivan Pavlov where a neutral stimulus becomes associated with an unconditioned stimulus to produce a conditioned response. In Pavlov's experiment, a bell (neutral stimulus) was paired with food (unconditioned stimulus) until the bell alone produced salivation (conditioned response).",
       "relevant_context": "Classical conditioning, first described by Ivan Pavlov, is a form of associative learning. In his famous experiment, Pavlov noticed that dogs salivated not only when food was presented (unconditioned response) but also in response to stimuli associated with food. By repeatedly pairing a neutral stimulus (bell) with an unconditioned stimulus (food), the bell alone eventually triggered salivation — now called a conditioned response to a conditioned stimulus."
     },
     {
+      "id": "psych-002",
+      "category": "psychology",
+      "difficulty": "medium",
+      "question": "What is cognitive dissonance?",
+      "expected_answer": "Cognitive dissonance is the psychological discomfort experienced when a person holds two or more contradictory beliefs, or when their actions conflict with their beliefs. To reduce this discomfort, people change their beliefs, add new beliefs to reconcile the contradiction, or minimize the importance of the conflict.",
+      "relevant_context": "Leon Festinger introduced cognitive dissonance theory in 1957. It describes the mental discomfort that arises when a person holds conflicting cognitions (beliefs, attitudes, or knowledge) or when behavior contradicts beliefs. For example, a smoker who knows smoking is harmful experiences dissonance. To reduce it, they may quit smoking (behavior change), convince themselves the risks are exaggerated (belief change), or add a cognition like 'I exercise so it balances out' (rationalization). The theory has been influential in social psychology and consumer behavior research."
+    },
+    {
+      "id": "psych-003",
+      "category": "psychology",
+      "difficulty": "hard",
+      "question": "What is the difference between working memory and long-term memory?",
+      "expected_answer": "Working memory is a limited-capacity system that temporarily holds and manipulates information for immediate use, with a capacity of roughly 7±2 items and a duration of 15–30 seconds without rehearsal. Long-term memory is a relatively permanent system with essentially unlimited capacity, storing semantic, episodic, and procedural memories over years or a lifetime.",
+      "relevant_context": "Working memory (Baddeley's model, 1974) is a cognitive system that holds a small amount of information in an active, readily available state. It has limited capacity (Miller's magical number 7±2) and limited duration. It comprises the phonological loop (verbal information), visuospatial sketchpad (visual/spatial info), and central executive (attention control). Long-term memory stores vast amounts of information indefinitely. It includes declarative memory (explicit: episodic memories of events, semantic knowledge of facts) and non-declarative memory (implicit: procedural skills, priming, conditioning). Information transfers from working to long-term memory through encoding processes like elaborative rehearsal."
+    },
+    {
       "id": "env-001",
       "category": "environmental_science",
+      "difficulty": "easy",
       "question": "What is the greenhouse effect?",
       "expected_answer": "The greenhouse effect is a natural process where certain gases in Earth's atmosphere trap heat from the sun, warming the surface. Greenhouse gases like carbon dioxide, methane, and water vapor allow sunlight to pass through but absorb and re-emit infrared radiation, keeping Earth warm enough to support life.",
       "relevant_context": "The greenhouse effect is essential for life on Earth. Solar radiation passes through the atmosphere and warms the Earth's surface. The surface emits infrared (heat) radiation back toward space. Greenhouse gases (CO2, CH4, N2O, water vapor) in the atmosphere absorb and re-emit this infrared radiation, trapping heat. Without this natural greenhouse effect, Earth's average temperature would be about -18C instead of the current 15C."
     },
     {
+      "id": "env-002",
+      "category": "environmental_science",
+      "difficulty": "medium",
+      "question": "What is the nitrogen cycle and why is it important?",
+      "expected_answer": "The nitrogen cycle is the biogeochemical process by which nitrogen moves through ecosystems. Nitrogen fixation converts atmospheric N2 to ammonia, nitrification converts ammonia to nitrates, assimilation incorporates nitrates into plants, and denitrification returns nitrogen to the atmosphere. It is crucial because nitrogen is an essential component of proteins and nucleic acids.",
+      "relevant_context": "The nitrogen cycle describes the transformation of nitrogen through various forms in the environment. Nitrogen fixation by bacteria (Rhizobium in legume roots, cyanobacteria) converts atmospheric N2 to ammonium (NH4+). Nitrification by Nitrosomonas and Nitrobacter converts ammonium to nitrite and then nitrate. Plants assimilate nitrate and ammonium to build proteins and nucleic acids. Decomposers release ammonium from organic matter (ammonification). Denitrifying bacteria in anaerobic soils convert nitrate back to N2 gas. Human activities have significantly disrupted the cycle via synthetic fertilizers and combustion."
+    },
+    {
       "id": "phil-001",
       "category": "philosophy",
+      "difficulty": "medium",
       "question": "What is Plato's allegory of the cave?",
       "expected_answer": "Plato's allegory of the cave describes prisoners chained in a cave who can only see shadows on the wall, which they believe to be reality. When one prisoner escapes and sees the real world, he realizes the shadows were mere illusions. The allegory represents the journey from ignorance to philosophical enlightenment.",
       "relevant_context": "In Plato's Republic (Book VII), he presents the Allegory of the Cave. Prisoners are chained facing a cave wall, seeing only shadows cast by objects behind them, illuminated by a fire. These shadows constitute their entire reality. If a prisoner were freed and turned to see the fire and objects, he would initially be blinded and confused. Upon leaving the cave and seeing the sun (representing the Form of the Good), he would understand true reality versus mere appearances."
     },
     {
+      "id": "phil-002",
+      "category": "philosophy",
+      "difficulty": "hard",
+      "question": "What is Kant's categorical imperative?",
+      "expected_answer": "Kant's categorical imperative is the supreme moral principle of his deontological ethics. Its primary formulation states: 'Act only according to that maxim whereby you can at the same time will that it should become a universal law.' A second formulation commands treating humanity always as an end in itself, never merely as a means.",
+      "relevant_context": "Immanuel Kant's categorical imperative is the central concept in his moral philosophy (Groundwork for the Metaphysics of Morals, 1785). Unlike hypothetical imperatives (if-then commands), categorical imperatives apply universally regardless of desires. The first formulation (Universal Law Formula): 'Act only according to that maxim by which you can at the same time will that it should become a universal law.' The second formulation (Humanity Formula): 'Act so that you treat humanity, whether in your own person or in that of another, always as an end and never as a means only.' A third formulation describes acting as a legislating member of a kingdom of ends."
+    },
+    {
       "id": "med-001",
       "category": "medicine",
+      "difficulty": "easy",
       "question": "How do antibiotics work?",
       "expected_answer": "Antibiotics work by either killing bacteria (bactericidal) or preventing their growth (bacteriostatic). They target specific bacterial structures or processes such as cell wall synthesis, protein synthesis, or DNA replication that differ from human cells.",
       "relevant_context": "Antibiotics are medications that fight bacterial infections. Bactericidal antibiotics (like penicillin) kill bacteria directly, often by disrupting cell wall synthesis. Bacteriostatic antibiotics (like tetracycline) inhibit bacterial growth by blocking protein synthesis at the ribosome. Because bacterial ribosomes (70S) differ from human ribosomes (80S), antibiotics can target bacteria selectively. Antibiotics are ineffective against viruses."
+    },
+    {
+      "id": "med-002",
+      "category": "medicine",
+      "difficulty": "medium",
+      "question": "What is the mechanism of action of mRNA vaccines?",
+      "expected_answer": "mRNA vaccines deliver messenger RNA encoding a pathogen protein (e.g., the SARS-CoV-2 spike protein) into cells. The body's ribosomes translate the mRNA into protein, which the immune system recognizes as foreign and mounts a response against. The mRNA is temporary and does not integrate into DNA.",
+      "relevant_context": "mRNA vaccines (like Pfizer-BioNTech and Moderna COVID-19 vaccines) work by delivering lipid nanoparticle-encapsulated mRNA into cells. Host ribosomes translate the mRNA into the target antigen (e.g., SARS-CoV-2 spike protein). The immune system recognizes the antigen, activating B and T cells to generate antibodies and immune memory. The mRNA degrades within days and never enters the cell nucleus, so it cannot alter DNA. This platform allows rapid vaccine development because only the mRNA sequence needs to change to target new pathogens."
+    },
+    {
+      "id": "med-003",
+      "category": "medicine",
+      "difficulty": "hard",
+      "question": "What is the renin-angiotensin-aldosterone system (RAAS) and how do ACE inhibitors affect it?",
+      "expected_answer": "RAAS regulates blood pressure and fluid balance. Renin (from kidneys) converts angiotensinogen to angiotensin I, which ACE converts to angiotensin II. Angiotensin II causes vasoconstriction and stimulates aldosterone release (promoting sodium and water retention). ACE inhibitors block this conversion, reducing angiotensin II levels, causing vasodilation and lower blood pressure.",
+      "relevant_context": "The RAAS is a hormonal cascade regulating blood pressure and electrolyte balance. The kidney releases renin in response to low blood pressure or low sodium. Renin cleaves angiotensinogen (from liver) to angiotensin I. Angiotensin-converting enzyme (ACE, primarily in lungs) converts angiotensin I to angiotensin II, a potent vasoconstrictor that also stimulates adrenal cortex to release aldosterone. Aldosterone promotes Na+ and water reabsorption in the kidney, increasing blood volume and pressure. ACE inhibitors (e.g., lisinopril, enalapril) block ACE, reducing angiotensin II and aldosterone, thereby lowering blood pressure and reducing cardiac workload — making them first-line treatments for hypertension and heart failure."
+    },
+    {
+      "id": "stat-001",
+      "category": "statistics",
+      "difficulty": "easy",
+      "question": "What is the difference between mean, median, and mode?",
+      "expected_answer": "The mean is the arithmetic average calculated by summing all values and dividing by the count. The median is the middle value when data is sorted. The mode is the most frequently occurring value. The median is preferred over mean when data contains outliers because outliers skew the mean.",
+      "relevant_context": "Measures of central tendency summarize a dataset with a single representative value. The mean (arithmetic average) is the sum of all values divided by n, making it sensitive to extreme outliers. The median is the middle observation when data is ordered (or the average of the two middle values for even n), making it robust to outliers. The mode is the most frequently occurring value — a dataset may be unimodal, bimodal, or multimodal. For skewed distributions (e.g., income data), the median better represents the 'typical' value than the mean."
+    },
+    {
+      "id": "stat-002",
+      "category": "statistics",
+      "difficulty": "medium",
+      "question": "What is the p-value in hypothesis testing and what does it mean?",
+      "expected_answer": "The p-value is the probability of observing a test statistic as extreme as or more extreme than the one observed, assuming the null hypothesis is true. A small p-value (typically < 0.05) provides evidence against the null hypothesis. It does not measure the probability that the null hypothesis is true or the size of an effect.",
+      "relevant_context": "In frequentist hypothesis testing, the p-value is defined as the probability of obtaining results at least as extreme as the observed data, given that the null hypothesis is true (P(data|H0)). It is not the probability that H0 is true (P(H0|data)), a common misconception. If p < α (significance level, typically 0.05), we reject H0. A low p-value indicates statistical significance, but not necessarily practical significance — with large samples, trivially small effects can yield p < 0.05. Common criticisms include p-hacking, arbitrary α cutoffs, and the failure to communicate effect sizes."
+    },
+    {
+      "id": "stat-003",
+      "category": "statistics",
+      "difficulty": "hard",
+      "question": "What is the central limit theorem and why is it important?",
+      "expected_answer": "The central limit theorem states that the sampling distribution of the sample mean approaches a normal distribution as sample size increases, regardless of the shape of the population distribution. This is important because it justifies using normal-distribution-based statistical tests even when the underlying data is not normally distributed.",
+      "relevant_context": "The Central Limit Theorem (CLT) states that for independent, identically distributed random variables with finite mean μ and variance σ², the distribution of the standardized sample mean converges to a standard normal distribution as n → ∞. Formally, (X̄ - μ) / (σ/√n) → N(0,1). In practice, n ≥ 30 is usually sufficient. The CLT is foundational because it explains why many natural phenomena follow a normal distribution (sums of many small independent effects) and justifies normal-approximation-based confidence intervals and hypothesis tests regardless of the underlying distribution."
+    },
+    {
+      "id": "cs-ml-001",
+      "category": "machine_learning",
+      "difficulty": "easy",
+      "question": "What is the difference between supervised and unsupervised learning?",
+      "expected_answer": "Supervised learning trains a model on labeled data (input-output pairs) to predict outputs for new inputs. Examples include classification and regression. Unsupervised learning finds patterns in unlabeled data without predefined outputs. Examples include clustering and dimensionality reduction.",
+      "relevant_context": "In supervised learning, the training dataset consists of input features and corresponding target labels. The model learns a mapping function that generalizes to unseen data. Common algorithms include linear regression, decision trees, SVM, and neural networks. In unsupervised learning, only input features are provided — no labels. The algorithm must discover inherent structure in the data. K-means clustering groups similar data points; PCA reduces dimensionality by finding principal components; autoencoders learn compact representations."
+    },
+    {
+      "id": "cs-ml-002",
+      "category": "machine_learning",
+      "difficulty": "medium",
+      "question": "What is gradient descent and how does it optimize neural networks?",
+      "expected_answer": "Gradient descent is an optimization algorithm that iteratively adjusts model parameters to minimize a loss function. It computes the gradient (partial derivatives) of the loss with respect to each parameter and moves parameters in the opposite direction of the gradient. In neural networks, backpropagation efficiently computes these gradients layer by layer.",
+      "relevant_context": "Gradient descent minimizes an objective function J(θ) by iteratively updating parameters: θ = θ - α∇J(θ), where α is the learning rate. In neural networks, the loss is computed on a forward pass; backpropagation uses the chain rule to compute gradients of the loss with respect to each weight efficiently. Variants include stochastic gradient descent (SGD, one sample at a time), mini-batch SGD (common in practice), and adaptive methods like Adam, which adjust the learning rate per parameter. The learning rate is a critical hyperparameter — too large causes divergence, too small causes slow convergence."
+    },
+    {
+      "id": "cs-ml-003",
+      "category": "machine_learning",
+      "difficulty": "hard",
+      "question": "What is the attention mechanism in transformers?",
+      "expected_answer": "The attention mechanism allows a model to weigh the importance of different input tokens when processing each token. Scaled dot-product attention computes Query, Key, and Value matrices from the input, then computes attention scores as softmax(QK^T / √d_k)V. Multi-head attention runs this in parallel multiple times with different projections to capture different relationships.",
+      "relevant_context": "The transformer's self-attention mechanism (Vaswani et al., 2017) computes attention as: Attention(Q,K,V) = softmax(QK^T / √d_k)V. Input embeddings are projected into query (Q), key (K), and value (V) matrices via learned weight matrices. The dot product QK^T measures compatibility between positions; dividing by √d_k (key dimension) prevents gradient vanishing with large d_k. Softmax normalizes to produce attention weights summing to 1. The output is a weighted sum of values. Multi-head attention applies this h times in parallel with different W_Q, W_K, W_V projections, then concatenates and projects the outputs, capturing different types of relationships (syntactic, semantic, positional) simultaneously."
+    },
+    {
+      "id": "econ-macro-001",
+      "category": "economics",
+      "difficulty": "medium",
+      "question": "What is monetary policy and how do central banks use interest rates to control inflation?",
+      "expected_answer": "Monetary policy is the process by which a central bank controls the money supply and interest rates to achieve macroeconomic objectives. To combat inflation, central banks raise interest rates, which increases borrowing costs, reduces consumer spending and business investment, slowing the economy and reducing price pressures.",
+      "relevant_context": "Central banks (like the Federal Reserve, ECB) use monetary policy tools to manage inflation and employment. The primary tool is the policy interest rate (federal funds rate in the US). Raising interest rates increases the cost of borrowing for banks, which pass costs to consumers and businesses. Higher rates reduce credit demand, slow investment and consumption, reduce aggregate demand, and ultimately lower inflationary pressure. Quantitative easing (QE) is an unconventional tool where central banks buy assets to inject money into the economy when rates are near zero."
+    },
+    {
+      "id": "sociology-001",
+      "category": "sociology",
+      "difficulty": "easy",
+      "question": "What is social stratification?",
+      "expected_answer": "Social stratification is the hierarchical arrangement of individuals in a society into layers or classes based on wealth, income, occupation, education, or social status. Systems of stratification include caste systems (hereditary, rigid), class systems (based on economic position, more fluid), and meritocracies (based on achievement).",
+      "relevant_context": "Social stratification refers to a society's categorization of people into socioeconomic strata based on factors like wealth, income, education, and social status. It is a characteristic of society rather than of individuals. Four principal systems exist: slavery (ownership of people), caste (hereditary, endogamous, as in traditional India), estate/feudal (nobility, clergy, commoners), and class (modern, based on economic position with some mobility). Sociologists debate whether modern societies are meritocratic or whether structural barriers perpetuate inherited advantage."
+    },
+    {
+      "id": "sociology-002",
+      "category": "sociology",
+      "difficulty": "medium",
+      "question": "What is Durkheim's concept of anomie?",
+      "expected_answer": "Anomie is a concept developed by Émile Durkheim to describe a condition of normlessness or breakdown of social norms, typically during rapid social change. Individuals lose a sense of moral guidance and social cohesion, which Durkheim linked to higher rates of suicide. Robert Merton later extended it to explain deviant behavior when legitimate means to achieve cultural goals are unavailable.",
+      "relevant_context": "Émile Durkheim introduced anomie in The Division of Labor in Society (1893) and elaborated it in Suicide (1897). Anomie describes a state where societal norms are weakened or unclear, leaving individuals without moral regulation. During rapid industrialization, traditional community bonds weaken faster than new norms emerge. Durkheim showed statistically that anomic suicide rates rose during economic upheaval. Robert Merton's strain theory (1938) reformulated anomie as the gap between culturally endorsed goals (e.g., wealth) and legitimate means — those blocked from legitimate paths may turn to deviance."
+    },
+    {
+      "id": "cs-networks-001",
+      "category": "computer_science",
+      "difficulty": "medium",
+      "question": "What is TCP/IP and how does the TCP three-way handshake work?",
+      "expected_answer": "TCP/IP is the fundamental communication protocol suite of the Internet. TCP ensures reliable, ordered delivery. The three-way handshake establishes a connection: the client sends SYN, the server responds with SYN-ACK, and the client replies with ACK. This synchronizes sequence numbers before data transfer begins.",
+      "relevant_context": "TCP/IP is the protocol stack underlying the Internet. IP provides packet addressing and routing; TCP adds reliable, ordered delivery on top of IP. To establish a TCP connection, the three-way handshake occurs: (1) Client sends a SYN segment with its initial sequence number (ISN). (2) Server responds with SYN-ACK, acknowledging the client's ISN and sending its own ISN. (3) Client sends ACK, acknowledging the server's ISN. After this exchange, both sides have synchronized sequence numbers and the connection is established. TCP uses sequence numbers, acknowledgments, retransmission, and flow control (sliding window) to ensure reliable delivery."
+    },
+    {
+      "id": "bio-genetics-001",
+      "category": "biology",
+      "difficulty": "medium",
+      "question": "What is Mendelian inheritance and what are dominant and recessive alleles?",
+      "expected_answer": "Mendelian inheritance describes how traits are passed from parents to offspring through genes. Each individual has two alleles for each gene (one from each parent). A dominant allele masks the phenotype of a recessive allele when both are present (heterozygous). A recessive trait is only expressed when an individual carries two copies of the recessive allele (homozygous recessive).",
+      "relevant_context": "Gregor Mendel's laws of inheritance (1866) established the foundation of genetics. The Law of Segregation states that each organism carries two alleles for each trait, and these separate during gamete formation. The Law of Independent Assortment states that alleles for different traits are inherited independently. Dominant alleles (uppercase, e.g., A) are expressed in both AA and Aa genotypes. Recessive alleles (lowercase, e.g., a) are only expressed in the aa genotype. Punnett squares predict offspring genotype ratios. Incomplete dominance and codominance are exceptions where heterozygotes show blended or mixed phenotypes."
     }
   ]
 }

@@ -2,57 +2,21 @@
 
 import asyncio
 import logging
-from datetime import datetime, timedelta
 from typing import Optional
 
-import bcrypt
 import httpx
 import jwt
-from jwt import PyJWKClient, PyJWTError
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel
+from jwt import PyJWKClient, PyJWTError
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from api.config import settings
 from models.database import get_db
-from models.user import User, SubscriptionTier
+from models.user import SubscriptionTier, User
 
 logger = logging.getLogger(__name__)
-
-# ---------------------------------------------------------------------------
-# Password hashing utilities (kept for test compatibility — Clerk owns auth
-# in production; the password_hash column has been removed from the User model)
-# ---------------------------------------------------------------------------
-
-
-def hash_password(password: str) -> str:
-    """Hash a password using bcrypt."""
-    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
-
-
-def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verify a password against its hash."""
-    return bcrypt.checkpw(plain_password.encode(), hashed_password.encode())
-
-
-def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
-    """Create a JWT access token (used internally/for testing)."""
-    to_encode = data.copy()
-    expire = datetime.utcnow() + (
-        expires_delta or timedelta(minutes=settings.access_token_expire_minutes)
-    )
-    to_encode.update({"exp": expire, "type": "access"})
-    return jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
-
-
-def create_refresh_token(data: dict) -> str:
-    """Create a JWT refresh token (used internally/for testing)."""
-    to_encode = data.copy()
-    expire = datetime.utcnow() + timedelta(days=settings.refresh_token_expire_days)
-    to_encode.update({"exp": expire, "type": "refresh"})
-    return jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
-
 
 # HTTP Bearer scheme for token extraction
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -63,23 +27,37 @@ router = APIRouter(prefix="/auth", tags=["authentication"])
 # ---------------------------------------------------------------------------
 # JWKS management via PyJWKClient
 # Handles caching, key rotation, and RSA key construction internally.
-# Singleton — created once on first authenticated request.
+# Initialized during application lifespan startup so misconfiguration is
+# caught at boot time rather than on the first authenticated request.
 # ---------------------------------------------------------------------------
-_jwks_client: Optional[PyJWKClient] = None
+
+
+class _JWKSHolder:
+    """Container for the PyJWKClient singleton; avoids module-level `global` mutation."""
+
+    client: Optional[PyJWKClient] = None
+
+
+_jwks_holder = _JWKSHolder()
+
+
+def init_jwks_client() -> None:
+    """Create and cache the PyJWKClient. Called once from the lifespan handler."""
+    if not settings.clerk_jwks_url:
+        logger.warning("CLERK_JWKS_URL not configured — authenticated endpoints will return 503")
+        return
+    _jwks_holder.client = PyJWKClient(settings.clerk_jwks_url, cache_keys=True, lifespan=3600)
+    logger.info("JWKS client initialised for %s", settings.clerk_jwks_url)
 
 
 def _get_jwks_client() -> PyJWKClient:
-    """Return the singleton PyJWKClient, initialised from settings."""
-    global _jwks_client
-    if _jwks_client is None:
-        if not settings.clerk_jwks_url:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="CLERK_JWKS_URL is not configured",
-            )
-        # lifespan=3600: re-fetches JWKS at most once per hour
-        _jwks_client = PyJWKClient(settings.clerk_jwks_url, cache_keys=True, lifespan=3600)
-    return _jwks_client
+    """Return the initialized PyJWKClient."""
+    if _jwks_holder.client is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication service not initialized",
+        )
+    return _jwks_holder.client
 
 
 def get_storage_limit(tier: SubscriptionTier) -> int:
@@ -174,8 +152,8 @@ async def _fetch_clerk_user_email(clerk_user_id: str) -> Optional[str]:
                 return addr.get("email_address")
         if email_addresses:
             return email_addresses[0].get("email_address")
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Could not fetch Clerk user email for %s: %s", clerk_user_id, exc)
     return None
 
 
@@ -249,8 +227,7 @@ class UserResponse(BaseModel):
     storage_used: int
     storage_limit: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 @router.get("/me", response_model=UserResponse)

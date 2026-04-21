@@ -7,11 +7,10 @@ already stubbed in conftest.py at module level.
 
 import io
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
-from models.document import Document, FileType, ProcessingStatus, ChunkingStrategy
-
+from models.document import ChunkingStrategy, Document, FileType, ProcessingStatus
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -23,10 +22,10 @@ def _make_doc(db_session, user, title="Lecture Notes", status=ProcessingStatus.C
         user_id=user.user_id,
         title=title,
         file_type=FileType.PDF,
-        s3_uri=f"supabase://documents/{user.user_id}/{uuid.uuid4()}/file.pdf",
+        storage_uri=f"supabase://documents/{user.user_id}/{uuid.uuid4()}/file.pdf",
         file_size=1024,
         processing_status=status,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(doc)
     db_session.commit()
@@ -49,13 +48,13 @@ def test_list_documents_returns_200_with_array(client, db_session, test_user):
 
 
 def test_list_documents_returns_only_current_user_docs(client, db_session, test_user):
-    from models.user import User, SubscriptionTier
+    from models.user import SubscriptionTier, User
 
     other = User(
         email="other@example.com",
         subscription_tier=SubscriptionTier.FREE,
         storage_used=0,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(other)
     db_session.commit()
@@ -72,7 +71,7 @@ def test_list_documents_returns_only_current_user_docs(client, db_session, test_
 
 def test_list_documents_excludes_soft_deleted(client, db_session, test_user):
     doc = _make_doc(db_session, test_user, title="Deleted Doc")
-    doc.deleted_at = datetime.utcnow()
+    doc.deleted_at = datetime.now(timezone.utc)
     db_session.commit()
 
     response = client.get("/documents")
@@ -140,13 +139,13 @@ def test_get_document_status_returns_404_for_nonexistent(client):
 
 
 def test_get_document_status_returns_404_for_other_user_doc(client, db_session, test_user):
-    from models.user import User, SubscriptionTier
+    from models.user import SubscriptionTier, User
 
     other = User(
         email="other2@example.com",
         subscription_tier=SubscriptionTier.FREE,
         storage_used=0,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(other)
     db_session.commit()
@@ -297,7 +296,7 @@ def test_delete_document_returns_404_for_nonexistent(client):
 
 def test_reprocess_document_returns_202_for_failed_document(client, db_session, test_user):
     doc = _make_doc(db_session, test_user, title="Failed Doc", status=ProcessingStatus.FAILED)
-    doc.s3_uri = f"supabase://documents/{test_user.user_id}/{doc.document_id}/file.pdf"
+    doc.storage_uri = f"supabase://documents/{test_user.user_id}/{doc.document_id}/file.pdf"
     db_session.commit()
 
     response = client.post(f"/documents/{doc.document_id}/reprocess")
@@ -370,7 +369,7 @@ def test_get_document_chunks_returns_empty_list_when_no_chunks(client, db_sessio
 
 def test_get_download_url_returns_signed_url(client, db_session, test_user):
     doc = _make_doc(db_session, test_user, title="Download Test")
-    doc.s3_uri = f"supabase://documents/{test_user.user_id}/{doc.document_id}/file.pdf"
+    doc.storage_uri = f"supabase://documents/{test_user.user_id}/{doc.document_id}/file.pdf"
     db_session.commit()
 
     response = client.get(f"/documents/{doc.document_id}/download-url")
@@ -449,17 +448,19 @@ def test_validate_file_type_accepts_png():
 def test_process_document_background_handles_exception(db_session):
     """_process_document_background should not raise; it logs the error."""
     from unittest.mock import MagicMock, patch
+
     from api.documents import _process_document_background
 
     with (
-        patch("api.documents.process_document_message", side_effect=Exception("DB down")),
-        patch("api.documents.SessionLocal") as mock_session_cls,
+        patch("api.documents.upload.process_document_message", side_effect=Exception("DB down")),
+        patch("api.documents.upload.SessionLocal") as mock_session_cls,
     ):
         mock_db = MagicMock()
-        mock_session_cls.return_value = mock_db
+        # context manager protocol: SessionLocal() is used as `with SessionLocal() as db:`
+        mock_session_cls.return_value.__enter__ = MagicMock(return_value=mock_db)
+        mock_session_cls.return_value.__exit__ = MagicMock(return_value=False)
         # Should not raise
         _process_document_background({"document_id": "test-id"})
-        mock_db.close.assert_called()
 
 
 # ---------------------------------------------------------------------------
@@ -488,11 +489,11 @@ def test_upload_document_returns_409_when_duplicate_file(client, db_session, tes
         user_id=test_user.user_id,
         title="Existing Document",
         file_type=FileType.TEXT,
-        s3_uri=f"supabase://documents/{test_user.user_id}/existing/file.txt",
+        storage_uri=f"supabase://documents/{test_user.user_id}/existing/file.txt",
         file_size=len(content),
         file_hash=file_hash,
         processing_status=ProcessingStatus.COMPLETED,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(existing)
     db_session.commit()
@@ -551,8 +552,8 @@ def test_recover_document_returns_200_for_soft_deleted_document(client, db_sessi
     from datetime import timedelta
 
     doc = _make_doc(db_session, test_user, title="Recoverable")
-    doc.deleted_at = datetime.utcnow() - timedelta(days=1)
-    doc.permanent_delete_at = datetime.utcnow() + timedelta(days=29)
+    doc.deleted_at = datetime.now(timezone.utc) - timedelta(days=1)
+    doc.permanent_delete_at = datetime.now(timezone.utc) + timedelta(days=29)
     doc.file_size = 1024
     # User has room for recovery
     test_user.storage_used = 0
@@ -566,8 +567,8 @@ def test_recover_document_returns_410_when_recovery_period_expired(client, db_se
     from datetime import timedelta
 
     doc = _make_doc(db_session, test_user, title="Expired Recovery")
-    doc.deleted_at = datetime.utcnow() - timedelta(days=31)
-    doc.permanent_delete_at = datetime.utcnow() - timedelta(days=1)
+    doc.deleted_at = datetime.now(timezone.utc) - timedelta(days=31)
+    doc.permanent_delete_at = datetime.now(timezone.utc) - timedelta(days=1)
     doc.file_size = 1024
     db_session.commit()
 
@@ -580,8 +581,8 @@ def test_recover_document_returns_413_when_storage_quota_exceeded(client, db_ses
     from datetime import timedelta
 
     doc = _make_doc(db_session, test_user, title="Quota Test")
-    doc.deleted_at = datetime.utcnow() - timedelta(days=1)
-    doc.permanent_delete_at = datetime.utcnow() + timedelta(days=29)
+    doc.deleted_at = datetime.now(timezone.utc) - timedelta(days=1)
+    doc.permanent_delete_at = datetime.now(timezone.utc) + timedelta(days=29)
     doc.file_size = 10 * 1024 * 1024  # 10 MB
 
     # Set user storage to just under limit so document would push it over
@@ -632,7 +633,7 @@ def test_upload_logs_cache_invalidation_when_entries_cleared(client):
     mock_cache = MagicMock()
     mock_cache.invalidate_user_cache.return_value = 5  # 5 entries cleared
 
-    with patch("api.documents.get_semantic_cache_manager", return_value=mock_cache):
+    with patch("api.documents.upload.get_semantic_cache_manager", return_value=mock_cache):
         response = client.post(
             "/documents/upload",
             files={"file": ("notes.txt", b"Some study content", "text/plain")},
@@ -650,7 +651,9 @@ def test_upload_logs_cache_invalidation_when_entries_cleared(client):
 
 def test_upload_succeeds_even_when_queue_backend_raises(client):
     """Queue backend publish error is non-fatal; upload still returns 202."""
-    with patch("api.documents._publish_to_queue_backend", side_effect=RuntimeError("queue down")):
+    with patch(
+        "api.documents.upload._publish_to_queue_backend", side_effect=RuntimeError("queue down")
+    ):
         response = client.post(
             "/documents/upload",
             files={"file": ("essay.txt", b"Essay content here", "text/plain")},
@@ -668,7 +671,7 @@ def test_download_url_returns_500_when_storage_raises(client, db_session, test_u
     """Storage.get_signed_url raising → 500 response (lines 774-776)."""
     doc = _make_doc(db_session, test_user, title="Signable Doc")
 
-    with patch("api.documents.get_storage_client") as mock_storage_factory:
+    with patch("api.documents.crud.get_storage_client") as mock_storage_factory:
         mock_storage = MagicMock()
         mock_storage.get_signed_url.side_effect = RuntimeError("storage down")
         mock_storage_factory.return_value = mock_storage

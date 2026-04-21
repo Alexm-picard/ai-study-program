@@ -1,0 +1,92 @@
+name: Nightly Load Test
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      target_host:
+        description: "Backend host to load test"
+        required: false
+        default: "https://studyforesight-api.onrender.com"
+
+jobs:
+  load-test:
+    name: Locust Load Test
+    runs-on: ubuntu-latest
+
+    env:
+      # workflow_dispatch sets this via input; scheduled runs use the default
+      LOAD_TEST_HOST: ${{ github.event.inputs.target_host || 'https://studyforesight-api.onrender.com' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Locust
+        run: pip install "locust>=2.20.0"
+
+      - name: Run load test (100 users, 2 min)
+        env:
+          LOCUST_AUTH_TOKEN: ${{ secrets.LOCUST_AUTH_TOKEN }}
+        run: |
+          locust \
+            --locustfile tests/load/locustfile.py \
+            --host "$LOAD_TEST_HOST" \
+            --users 100 \
+            --spawn-rate 10 \
+            --run-time 2m \
+            --headless \
+            --only-summary \
+            --csv /tmp/locust_results \
+            2>&1 | tee /tmp/locust_output.txt
+          echo "--- Locust output ---"
+          cat /tmp/locust_output.txt
+
+      - name: SLA gate — p95 < 800 ms, error rate < 1%
+        run: |
+          python - <<'EOF'
+          import sys
+          import csv
+
+          stats_file = "/tmp/locust_results_stats.csv"
+          try:
+              with open(stats_file, newline="") as f:
+                  rows = list(csv.DictReader(f))
+          except FileNotFoundError:
+              print("ERROR: locust stats CSV not found — did the test run?")
+              sys.exit(1)
+
+          failed = []
+          for row in rows:
+              if row.get("Name") != "Aggregated":
+                  continue
+              p95 = float(row.get("95%", 0) or 0)
+              requests = float(row.get("Request Count", 1) or 1)
+              failures = float(row.get("Failure Count", 0) or 0)
+              error_pct = (failures / requests) * 100
+
+              if p95 > 800:
+                  failed.append(f"p95 latency {p95:.0f}ms exceeds 800ms budget")
+              if error_pct > 1:
+                  failed.append(f"Error rate {error_pct:.1f}% exceeds 1% budget")
+
+          if failed:
+              print("FAIL:")
+              for msg in failed:
+                  print(f"  {msg}")
+              sys.exit(1)
+          print("PASS — p95 and error rate within SLA")
+          EOF
+
+      - name: Upload load test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-test-results-${{ github.run_number }}
+          path: /tmp/locust_results*.csv
+          retention-days: 30

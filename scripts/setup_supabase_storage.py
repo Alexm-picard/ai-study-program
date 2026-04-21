@@ -8,8 +8,10 @@ Run this once during initial setup:
 import os
 import sys
 from pathlib import Path
+
 from dotenv import load_dotenv
-from supabase import create_client, Client
+
+from supabase import Client, create_client
 
 load_dotenv(dotenv_path=Path(__file__).resolve().parent.parent / ".env")
 

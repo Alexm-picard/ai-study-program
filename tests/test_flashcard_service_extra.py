@@ -9,9 +9,7 @@ test session to keep operations in-memory.
 import uuid
 from unittest.mock import patch
 
-
 from services.flashcard_service import FlashcardService, get_flashcard_service
-
 
 # ---------------------------------------------------------------------------
 # get_flashcard (via injected session to cover that branch)

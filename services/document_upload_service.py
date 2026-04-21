@@ -9,17 +9,18 @@ delegates to this service.
 import hashlib
 import logging
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 from uuid import uuid4
 
+from sqlalchemy import update as sa_update
 from sqlalchemy.orm import Session
 
 from api.config import settings
-from api.security import sanitize_input, sanitize_filename
-from models.document import Document, FileType, ProcessingStatus, ChunkingStrategy
-from models.user import User, SubscriptionTier
-from services.storage_client import get_storage_client, StorageUploadError
+from api.security import sanitize_filename, sanitize_input
+from models.document import ChunkingStrategy, Document, FileType, ProcessingStatus
+from models.user import SubscriptionTier, User
+from services.storage_client import StorageUploadError, get_storage_client
 
 logger = logging.getLogger(__name__)
 
@@ -192,17 +193,28 @@ class DocumentUploadService:
             user_id=user.user_id,
             title=validated.sanitized_title,
             file_type=validated.file_type,
-            s3_uri=storage_uri,
+            storage_uri=storage_uri,
             file_size=validated.file_size,
             file_hash=validated.file_hash,
             processing_status=ProcessingStatus.PENDING,
             chunking_strategy=chunking_strategy,
-            created_at=datetime.utcnow(),
+            created_at=datetime.now(timezone.utc),
         )
         db.add(document)
 
-        # Update user storage usage
-        user.storage_used += validated.file_size
+        # Atomic quota increment — WHERE clause prevents exceeding the limit under concurrency
+        result = db.execute(
+            sa_update(User)
+            .where(
+                User.user_id == user.user_id,
+                User.storage_used + validated.file_size <= User.storage_limit,
+            )
+            .values(storage_used=User.storage_used + validated.file_size)
+            .execution_options(synchronize_session="fetch")
+        )
+        if result.rowcount == 0:
+            db.rollback()
+            raise UploadValidationError(detail="Storage quota exceeded", status_code=413)
         db.commit()
         db.refresh(document)
 

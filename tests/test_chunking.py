@@ -8,8 +8,7 @@ is needed.  Tests cover all three strategies plus edge cases.
 import pytest
 
 from models.document import ChunkingStrategy
-from workers.chunking import TextChunker, ChunkData
-
+from workers.chunking import ChunkData, TextChunker
 
 # ---------------------------------------------------------------------------
 # Fixtures

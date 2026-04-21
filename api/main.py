@@ -1,33 +1,81 @@
 """Main FastAPI application entry point."""
 
 import logging
+from contextlib import asynccontextmanager
+
+# Configure structured logging before any other import that might emit logs.
+from api.logging_config import configure_logging
+
+configure_logging()
 
 import sentry_sdk
-from sentry_sdk.integrations.fastapi import FastApiIntegration
-from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
-
-from fastapi import FastAPI, Depends, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sentry_sdk.integrations.fastapi import FastApiIntegration
+from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
 from sqlalchemy import text
+
+from api.auth import init_jwks_client
+from api.auth import router as auth_router
+from api.config import settings
+from api.correlation import CorrelationIDFilter, CorrelationIDMiddleware
+from api.documents import router as documents_router
+from api.editor_collab import collab_router
+from api.editor_documents import router as editor_documents_router
+from api.errors import AppException
+from api.google_drive import oauth_router as google_drive_oauth_router
+from api.google_drive import router as google_drive_router
+from api.internal import router as internal_router
+from api.internal_network import require_internal_network
+from api.middleware import (
+    JWTContextMiddleware,
+    RateLimitMiddleware,
+    TraceMiddleware,
+)
+from api.preferences import router as preferences_router
+from api.preview import router as preview_router
+from api.rate_limiting import register_limiter
+from api.security_headers import SecurityHeadersMiddleware
+from api.study import router as study_router
+from api.study_packs import router as study_packs_router
+from api.support import router as support_router
+from api.user import router as user_router
+from api.webhooks import router as webhooks_router
 
 logger = logging.getLogger(__name__)
 
-from api.config import settings
-from api.auth import router as auth_router, get_current_user
-from api.documents import router as documents_router
-from api.preferences import router as preferences_router
-from api.study import router as study_router
-from api.google_drive import (
-    router as google_drive_router,
-    oauth_router as google_drive_oauth_router,
-)  # noqa: F401
-from api.user import router as user_router
-from api.internal import router as internal_router
-from api.webhooks import router as webhooks_router
-from api.middleware import RateLimitMiddleware, MetricsMiddleware
-from services.monitoring import get_metrics_collector
-from services.alerting import get_alerting_service
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan: startup → yield → shutdown.
+
+    On startup: log that the service is ready.
+    On shutdown: close the database connection pool and flush metrics so
+    in-flight data is not lost when the container receives SIGTERM.
+    """
+    logger.info("StudyForesight starting up")
+    if settings.environment == "production" and not settings.internal_api_secret:
+        raise RuntimeError("INTERNAL_API_SECRET must be set in production")
+    init_jwks_client()
+    from api.telemetry import configure_telemetry
+
+    configure_telemetry(app)
+    yield
+    # ------------------------------------------------------------------ #
+    # Shutdown: release resources gracefully before the process exits.    #
+    # ------------------------------------------------------------------ #
+    logger.info("StudyForesight shutting down — closing database pool")
+    try:
+        from models.database import engine
+
+        engine.dispose()
+        logger.info("Database connection pool closed")
+    except Exception as exc:
+        logger.warning("Failed to close database pool: %s", exc)
+
+    logger.info("Shutdown complete")
+
 
 # Initialise Sentry (no-op when SENTRY_DSN is empty)
 if settings.sentry_dsn:
@@ -47,6 +95,7 @@ app = FastAPI(
     title="StudyForesight",
     description="StudyForesight — AI-powered study platform with spaced repetition and document RAG",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 # CORS origins are read from settings so they can be overridden per-environment
@@ -60,8 +109,6 @@ app.add_middleware(
 )
 
 # Correlation ID middleware — outermost so every request gets an ID
-from api.correlation import CorrelationIDMiddleware, CorrelationIDFilter
-
 app.add_middleware(CorrelationIDMiddleware)
 
 # Inject request_id into all log records via root logger filter.
@@ -70,11 +117,28 @@ app.add_middleware(CorrelationIDMiddleware)
 _corr_filter = CorrelationIDFilter()
 logging.root.addFilter(_corr_filter)
 
-# Add metrics middleware (first to capture all requests)
-app.add_middleware(MetricsMiddleware)
+# Decode and verify JWT once per request; downstream rate limiter reads state
+app.add_middleware(JWTContextMiddleware)
 
 # Add rate limiting middleware
 app.add_middleware(RateLimitMiddleware)
+
+# Add request-scoped tracing middleware (records per-stage pipeline timings)
+app.add_middleware(TraceMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
+
+# Wire slowapi limiter (no-op when slowapi is not installed)
+register_limiter(app)
+
+
+# AppException handler — translates domain errors to typed HTTP responses.
+@app.exception_handler(AppException)
+async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
+    request_id = getattr(request.state, "request_id", None)
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail, "request_id": request_id},
+    )
 
 
 # Global exception handler — catches any unhandled exception and returns a
@@ -100,12 +164,6 @@ app.include_router(google_drive_oauth_router)
 app.include_router(user_router)
 app.include_router(internal_router)
 app.include_router(webhooks_router)
-from api.support import router as support_router  # noqa: E402
-from api.preview import router as preview_router  # noqa: E402
-from api.study_packs import router as study_packs_router  # noqa: E402
-from api.editor_documents import router as editor_documents_router  # noqa: E402
-from api.editor_collab import collab_router  # noqa: E402
-
 app.include_router(support_router)
 app.include_router(preview_router)
 app.include_router(study_packs_router)
@@ -125,97 +183,137 @@ async def health() -> dict[str, str]:
     return {"status": "healthy"}
 
 
+# Cache readiness results for 60 s so probes are free between refreshes.
+_readiness_cache: dict = {}
+_READINESS_TTL = 60.0
+
+
 @app.get("/ready")
 async def readiness() -> dict:
-    """Readiness probe — validates database and Redis connectivity.
+    """Readiness probe — validates all service dependencies.
 
-    Returns 200 with all checks passing, or 503 with details on which
-    dependency is unreachable.  Use this endpoint for load balancer and
-    container orchestrator readiness checks.
+    Results are cached for 60 seconds so Kubernetes/ECS probes don't trigger
+    paid external calls on every tick. The embedding check validates credential
+    existence only (no live HTTP call) to avoid burning Cloudflare quota.
+
+    Checks are categorised as ``required`` (database) or ``optional`` (Redis,
+    embedding, storage). Returns 503 only when a required check fails.
+
+    Response shape::
+
+        {
+            "status": "ready" | "degraded" | "unavailable",
+            "checks": {"<name>": {"ok": bool, "required": bool, "latency_ms": float}}
+        }
     """
-    checks: dict[str, bool] = {}
+    import asyncio
+    import time as _time
 
-    # Database check
-    try:
+    now = _time.monotonic()
+    cached = _readiness_cache.get("result")
+    if cached and (now - _readiness_cache.get("ts", 0)) < _READINESS_TTL:
+        return cached
+
+    from api.config import settings as _settings
+
+    CheckResult = dict  # {"ok": bool, "required": bool, "latency_ms": float}
+
+    async def _timed(coro, required: bool) -> CheckResult:
+        t0 = _time.monotonic()
+        try:
+            ok = await asyncio.wait_for(coro, timeout=3.0)
+            return {
+                "ok": bool(ok),
+                "required": required,
+                "latency_ms": round((_time.monotonic() - t0) * 1000, 1),
+            }
+        except asyncio.TimeoutError:
+            return {"ok": False, "required": required, "latency_ms": 3000.0}
+        except Exception:
+            return {
+                "ok": False,
+                "required": required,
+                "latency_ms": round((_time.monotonic() - t0) * 1000, 1),
+            }
+
+    async def _check_database() -> bool:
         from models.database import SessionLocal
 
         db = SessionLocal()
         try:
             db.execute(text("SELECT 1"))
-            checks["database"] = True
+            return True
         finally:
             db.close()
-    except Exception:
-        checks["database"] = False
 
-    # Redis check
-    try:
-        import redis
+    async def _check_redis() -> bool:
+        if not _settings.upstash_redis_url:
+            return True  # not configured — skip
+        import redis as _redis
 
-        from api.config import settings as _settings
+        r = _redis.from_url(_settings.upstash_redis_url, socket_timeout=2)
+        r.ping()
+        return True
 
-        if _settings.upstash_redis_url:
-            r = redis.from_url(_settings.upstash_redis_url, socket_timeout=2)
-            r.ping()
-            checks["redis"] = True
-        else:
-            checks["redis"] = True  # Not configured — skip
-    except Exception:
-        checks["redis"] = False
+    async def _check_embedding() -> bool:
+        # Credential existence only — no live HTTP call to avoid burning quota.
+        return bool(_settings.cloudflare_account_id and _settings.cloudflare_api_token)
 
-    # Embedding service check (lightweight — just validates credentials exist)
-    try:
-        from api.config import settings as _settings
+    async def _check_storage() -> bool:
+        supabase_url = getattr(_settings, "supabase_url", None)
+        supabase_key = getattr(_settings, "supabase_service_role_key", None)
+        if not supabase_url:
+            return True  # not configured — skip
+        import httpx
 
-        checks["embedding_service"] = bool(
-            _settings.cloudflare_account_id and _settings.cloudflare_api_token
-        )
-    except Exception:
-        checks["embedding_service"] = False
+        bucket = getattr(_settings, "supabase_bucket", "documents")
+        url = f"{supabase_url.rstrip('/')}/storage/v1/bucket/{bucket}"
+        headers = {}
+        if supabase_key:
+            headers["apikey"] = supabase_key
+        async with httpx.AsyncClient(timeout=2.5) as client:
+            resp = await client.head(url, headers=headers)
+            return resp.status_code < 500
 
-    all_healthy = all(checks.values())
-    status_str = "ready" if all_healthy else "degraded"
-    status_code = 200 if all_healthy else 503
+    results = await asyncio.gather(
+        _timed(_check_database(), required=True),
+        _timed(_check_redis(), required=False),
+        _timed(_check_embedding(), required=False),
+        _timed(_check_storage(), required=False),
+    )
+    check_names = ["database", "redis", "embedding_service", "storage"]
+    checks: dict[str, CheckResult] = dict(zip(check_names, results, strict=False))
+
+    required_ok = all(v["ok"] for v in checks.values() if v["required"])
+    optional_ok = all(v["ok"] for v in checks.values() if not v["required"])
+
+    if not required_ok:
+        status_str = "unavailable"
+        status_code = 503
+    elif not optional_ok:
+        status_str = "degraded"
+        status_code = 200
+    else:
+        status_str = "ready"
+        status_code = 200
+
+    payload = {"status": status_str, "checks": checks}
+    # Cache successful + degraded results; don't cache unavailable so a
+    # transient DB blip doesn't poison the probe for a full minute.
+    if status_code != 503:
+        _readiness_cache["result"] = JSONResponse(status_code=status_code, content=payload)
+        _readiness_cache["ts"] = _time.monotonic()
 
     return JSONResponse(
         status_code=status_code,
-        content={"status": status_str, "checks": checks},
+        content=payload,
     )
 
 
-# FIX: Added authentication dependency to /metrics and /alerts — previously
-# these were completely public, leaking internal system performance data.
-@app.get("/metrics")
-async def metrics(_current_user=Depends(get_current_user)) -> dict:
-    """
-    Metrics endpoint (authenticated).
+@app.get("/metrics", include_in_schema=False, dependencies=[Depends(require_internal_network)])
+async def metrics():
+    """Prometheus text-format metrics (internal IPs only — see METRICS_ALLOWED_IPS)."""
+    from fastapi.responses import Response
+    from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-    Returns all collected metrics including:
-    - API endpoint latency (P50, P95, P99)
-    - Cache hit rate
-    - Document processing success rate
-    - Error rates
-    """
-    collector = get_metrics_collector()
-    return collector.get_all_metrics()
-
-
-@app.get("/alerts")
-async def alerts(_current_user=Depends(get_current_user)) -> dict:
-    """
-    Alerts endpoint (authenticated).
-
-    Checks all alert conditions and returns triggered alerts:
-    - API latency P95 > 5 seconds
-    - Error rate > 1%
-    - Cache hit rate < 30%
-    - Database connection pool > 80%
-    """
-    alerting = get_alerting_service()
-    triggered_alerts = alerting.check_all_alerts()
-
-    return {
-        "alerts": [alert.to_dict() for alert in triggered_alerts],
-        "count": len(triggered_alerts),
-        "timestamp": triggered_alerts[0].timestamp.isoformat() if triggered_alerts else None,
-    }
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)

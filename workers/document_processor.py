@@ -5,21 +5,22 @@ This module provides the main document processing pipeline that orchestrates
 text extraction, chunking, embedding generation, and storage.
 """
 
-from datetime import datetime
-from typing import Dict, Any, Optional
+import logging
+from datetime import datetime, timezone
+from typing import Any, Optional
 from uuid import UUID, uuid4
+
 from sqlalchemy.orm import Session
 
-from models.document import Document, ProcessingStatus
 from models.chunk import Chunk
+from models.document import Document, ProcessingStatus
 from models.user import User
-from workers.idempotency import IdempotencyStore, ProcessingState
-from workers.text_extraction import TextExtractor, TextExtractionError
-from workers.chunking import TextChunker
-from workers.embeddings import EmbeddingGenerator, EmbeddingGenerationError
-from services.monitoring import get_metrics_collector
 from services.email_service import send_document_processed_email
-import logging
+from services.monitoring import get_metrics_collector
+from workers.chunking import TextChunker
+from workers.embeddings import EmbeddingGenerationError, EmbeddingGenerator
+from workers.idempotency import IdempotencyStore, ProcessingState
+from workers.text_extraction import TextExtractionError, TextExtractor
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +67,7 @@ class DocumentProcessor:
         self.embedding_generator = embedding_generator or EmbeddingGenerator()
         self.max_retries = max_retries
 
-    def process_document(self, message: Dict[str, Any]) -> Dict[str, Any]:
+    def process_document(self, message: dict[str, Any]) -> dict[str, Any]:
         """
         Process a document through the complete pipeline.
 
@@ -74,7 +75,7 @@ class DocumentProcessor:
             message: SQS message containing:
                 - document_id: UUID of the document
                 - user_id: UUID of the user
-                - s3_uri: S3 URI of the document
+                - storage_uri: Storage URI of the document (field name in message: s3_uri for legacy compat)
                 - file_type: Type of the file
                 - processing_id: Unique idempotency key
 
@@ -159,7 +160,7 @@ class DocumentProcessor:
             # Step 7: Update document status to COMPLETED
             document.processing_status = ProcessingStatus.COMPLETED
             document.total_chunks = len(embedded_chunks)
-            document.processed_at = datetime.utcnow()
+            document.processed_at = datetime.now(timezone.utc)
             document.error_message = None
             self.db.commit()
 
@@ -314,7 +315,7 @@ class DocumentProcessor:
         Runs after text extraction.  Errors are caught and stored as
         preview_status="failed" so they never abort the main pipeline.
         """
-        from workers.preview_generator import generate_preview, FILE_TYPE_TO_MIME
+        from workers.preview_generator import FILE_TYPE_TO_MIME, generate_preview
 
         document.preview_status = "processing"
         self.db.commit()
@@ -352,7 +353,7 @@ class DocumentProcessor:
             return None
 
 
-def process_document_message(message: Dict[str, Any], db_session: Session) -> Dict[str, Any]:
+def process_document_message(message: dict[str, Any], db_session: Session) -> dict[str, Any]:
     """
     Process a document from a queue message.
 

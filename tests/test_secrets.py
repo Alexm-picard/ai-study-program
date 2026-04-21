@@ -4,10 +4,10 @@ Unit tests for api/secrets.py — SecretsManager.
 These tests import the real module directly (the conftest stubs it out).
 """
 
+import importlib
 import os
 import sys
-import importlib
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 

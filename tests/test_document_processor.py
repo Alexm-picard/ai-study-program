@@ -6,8 +6,8 @@ chunker, embedding generator) are mocked. The DB session is also mocked.
 These tests import the real module, bypassing the conftest stub.
 """
 
-import sys
 import importlib
+import sys
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 

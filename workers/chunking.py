@@ -13,10 +13,11 @@ Strategies:
   sentence embeddings diverge.  Produces chunks that respect topical coherence.
 """
 
-import re
 import logging
-from typing import Callable, List, Dict, Any
+import re
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 import tiktoken
 
@@ -26,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 # Type alias for the embedding function injected into semantic chunking.
 # Accepts a list of texts, returns a list of float-vectors.
-EmbeddingFn = Callable[[List[str]], List[List[float]]]
+EmbeddingFn = Callable[[list[str]], list[list[float]]]
 
 
 @dataclass
@@ -36,7 +37,7 @@ class ChunkData:
     content: str
     chunk_index: int
     token_count: int
-    metadata: Dict[str, Any]
+    metadata: dict[str, Any]
 
 
 class TextChunker:
@@ -56,7 +57,7 @@ class TextChunker:
         text: str,
         strategy: ChunkingStrategy,
         embedding_fn: EmbeddingFn | None = None,
-    ) -> List[ChunkData]:
+    ) -> list[ChunkData]:
         """
         Chunk text using the specified strategy.
 
@@ -92,7 +93,7 @@ class TextChunker:
 
     def _chunk_fixed_size(
         self, text: str, chunk_size: int = 500, overlap: int = 50
-    ) -> List[ChunkData]:
+    ) -> list[ChunkData]:
         """
         Chunk text using fixed-size strategy with overlap.
 
@@ -139,7 +140,7 @@ class TextChunker:
 
     def _chunk_sliding_window(
         self, text: str, window_size: int = 400, stride: int = 200
-    ) -> List[ChunkData]:
+    ) -> list[ChunkData]:
         """
         Chunk text using sliding window strategy.
 
@@ -200,7 +201,7 @@ class TextChunker:
 
         return chunks
 
-    def _chunk_semantic_paragraph(self, text: str) -> List[ChunkData]:
+    def _chunk_semantic_paragraph(self, text: str) -> list[ChunkData]:
         """
         Chunk text by paragraph boundaries.
 
@@ -254,7 +255,7 @@ class TextChunker:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _split_sentences(text: str) -> List[str]:
+    def _split_sentences(text: str) -> list[str]:
         """Split text into sentences using regex boundary detection.
 
         Handles common abbreviations (Mr., Dr., etc.) and decimal numbers
@@ -292,11 +293,11 @@ class TextChunker:
         return sentences
 
     @staticmethod
-    def _cosine_similarity(a: List[float], b: List[float]) -> float:
+    def _cosine_similarity(a: list[float], b: list[float]) -> float:
         """Compute cosine similarity between two vectors."""
         import math
 
-        dot = sum(x * y for x, y in zip(a, b))
+        dot = sum(x * y for x, y in zip(a, b, strict=False))
         norm_a = math.sqrt(sum(x * x for x in a))
         norm_b = math.sqrt(sum(x * x for x in b))
         if norm_a == 0 or norm_b == 0:
@@ -309,7 +310,7 @@ class TextChunker:
         embedding_fn: EmbeddingFn,
         min_chunk_tokens: int = 100,
         max_chunk_tokens: int = 500,
-    ) -> List[ChunkData]:
+    ) -> list[ChunkData]:
         """Chunk text by detecting topic boundaries via embedding similarity.
 
         Algorithm:
@@ -352,7 +353,7 @@ class TextChunker:
         embeddings = embedding_fn(sentences)
 
         # Step 3: Compute consecutive cosine similarities
-        similarities: List[float] = []
+        similarities: list[float] = []
         for i in range(len(embeddings) - 1):
             sim = self._cosine_similarity(embeddings[i], embeddings[i + 1])
             similarities.append(sim)
@@ -378,7 +379,7 @@ class TextChunker:
         )
 
         # Step 5: Group sentences into chunks at breakpoints
-        raw_groups: List[List[str]] = []
+        raw_groups: list[list[str]] = []
         prev = 0
         for bp in breakpoints:
             group = sentences[prev:bp]
@@ -390,7 +391,7 @@ class TextChunker:
             raw_groups.append(sentences[prev:])
 
         # Step 6: Enforce size limits
-        chunks: List[ChunkData] = []
+        chunks: list[ChunkData] = []
         chunk_index = 0
 
         for group in raw_groups:

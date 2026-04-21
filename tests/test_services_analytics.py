@@ -8,7 +8,6 @@ remove the stub, import the real module, then restore.
 import sys
 from unittest.mock import MagicMock, patch
 
-
 # Remove conftest stub so we can import the real module
 _analytics_stub = sys.modules.pop("services.analytics", None)
 

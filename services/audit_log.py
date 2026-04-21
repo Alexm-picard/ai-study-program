@@ -1,77 +1,13 @@
 """Audit logging service for security and compliance."""
 
 import logging
-from typing import Dict, Optional, Any
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from typing import Any, Optional
 from uuid import UUID
-from enum import Enum
 
-# FIX: Removed unused get_db import (sessions are now opened via SessionLocal
-# directly inside each method to ensure proper cleanup via finally blocks).
-from sqlalchemy import Column, String, DateTime, JSON, Integer
-from sqlalchemy.dialects.postgresql import UUID as PGUUID
-from models.database import Base
-
+from services.audit_models import AuditEventType, AuditLog  # noqa: F401 — re-exported
 
 logger = logging.getLogger(__name__)
-
-
-class AuditEventType(Enum):
-    """Types of audit events."""
-
-    # Authentication events
-    LOGIN_SUCCESS = "login_success"
-    LOGIN_FAILURE = "login_failure"
-    LOGOUT = "logout"
-    TOKEN_REFRESH = "token_refresh"
-    PASSWORD_CHANGE = "password_change"
-
-    # Document events
-    DOCUMENT_UPLOAD = "document_upload"
-    DOCUMENT_DELETE = "document_delete"
-    DOCUMENT_DOWNLOAD = "document_download"
-
-    # API key events
-    API_KEY_CREATE = "api_key_create"
-    API_KEY_USE = "api_key_use"
-    API_KEY_REVOKE = "api_key_revoke"
-
-    # Access events
-    UNAUTHORIZED_ACCESS = "unauthorized_access"
-    RATE_LIMIT_EXCEEDED = "rate_limit_exceeded"
-
-    # Data management events
-    DATA_EXPORT = "data_export"
-    ACCOUNT_DELETE = "account_delete"
-    DOCUMENT_RECOVERY = "document_recovery"
-
-
-class AuditLog(Base):
-    """Audit log database model."""
-
-    __tablename__ = "audit_logs"
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    event_type = Column(String(50), nullable=False, index=True)
-    user_id = Column(PGUUID(as_uuid=True), nullable=True, index=True)
-    ip_address = Column(String(45), nullable=True)  # IPv6 max length
-    user_agent = Column(String(500), nullable=True)
-    event_data = Column(JSON, nullable=True)
-    timestamp = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
-    success = Column(String(10), nullable=False)  # "success" or "failure"
-
-    def to_dict(self) -> Dict:
-        """Convert audit log to dictionary."""
-        return {
-            "id": self.id,
-            "event_type": self.event_type,
-            "user_id": str(self.user_id) if self.user_id else None,
-            "ip_address": self.ip_address,
-            "user_agent": self.user_agent,
-            "event_data": self.event_data,
-            "timestamp": self.timestamp.isoformat(),
-            "success": self.success,
-        }
 
 
 class AuditLogger:
@@ -95,7 +31,7 @@ class AuditLogger:
         user_id: Optional[UUID] = None,
         ip_address: Optional[str] = None,
         user_agent: Optional[str] = None,
-        event_data: Optional[Dict[str, Any]] = None,
+        event_data: Optional[dict[str, Any]] = None,
         success: bool = True,
     ) -> None:
         """
@@ -109,9 +45,6 @@ class AuditLogger:
             event_data: Additional event data
             success: Whether the event was successful
         """
-        # FIX: Previously used next(get_db()) which leaked the session because
-        # the generator's finally clause (db.close()) was never reached.
-        # Using the generator as a context manager via SessionLocal directly.
         try:
             from models.database import SessionLocal
 
@@ -123,7 +56,7 @@ class AuditLogger:
                     ip_address=ip_address,
                     user_agent=user_agent,
                     event_data=event_data or {},
-                    timestamp=datetime.utcnow(),
+                    timestamp=datetime.now(timezone.utc),
                     success="success" if success else "failure",
                 )
                 db.add(audit_log)
@@ -140,7 +73,7 @@ class AuditLogger:
                 logger.warning(log_message)
 
         except Exception as e:
-            logger.error(f"Failed to write audit log: {e}")
+            logger.error("Failed to write audit log: %s", e)
             # Don't raise - audit logging failures shouldn't break the application
 
     def log_authentication(
@@ -345,7 +278,7 @@ class AuditLogger:
             success=True,
         )
 
-    def get_user_audit_logs(self, user_id: UUID, limit: int = 100, offset: int = 0) -> list[Dict]:
+    def get_user_audit_logs(self, user_id: UUID, limit: int = 100, offset: int = 0) -> list[dict]:
         """
         Get audit logs for a specific user.
 
@@ -357,7 +290,6 @@ class AuditLogger:
         Returns:
             List of audit log dictionaries
         """
-        # FIX: Session leak — same pattern as log_event; using SessionLocal directly.
         try:
             from models.database import SessionLocal
 
@@ -376,10 +308,10 @@ class AuditLogger:
                 db.close()
 
         except Exception as e:
-            logger.error(f"Failed to retrieve audit logs: {e}")
+            logger.error("Failed to retrieve audit logs: %s", e)
             return []
 
-    def get_recent_failed_logins(self, minutes: int = 60, limit: int = 100) -> list[Dict]:
+    def get_recent_failed_logins(self, minutes: int = 60, limit: int = 100) -> list[dict]:
         """
         Get recent failed login attempts.
 
@@ -390,13 +322,12 @@ class AuditLogger:
         Returns:
             List of failed login audit logs
         """
-        # FIX: Session leak — same pattern as log_event; using SessionLocal directly.
         try:
             from models.database import SessionLocal
 
             db = SessionLocal()
             try:
-                cutoff_time = datetime.utcnow() - timedelta(minutes=minutes)
+                cutoff_time = datetime.now(timezone.utc) - timedelta(minutes=minutes)
                 logs = (
                     db.query(AuditLog)
                     .filter(
@@ -413,7 +344,7 @@ class AuditLogger:
                 db.close()
 
         except Exception as e:
-            logger.error(f"Failed to retrieve failed login logs: {e}")
+            logger.error("Failed to retrieve failed login logs: %s", e)
             return []
 
 

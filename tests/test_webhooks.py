@@ -8,7 +8,6 @@ at the sys.modules level (already done in conftest via svix stub).
 import json
 from unittest.mock import MagicMock, patch
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -175,6 +174,7 @@ def test_clerk_webhook_returns_400_on_invalid_signature(client):
 
 def test_clerk_webhook_creates_user_on_user_created_event(client, db_session):
     import sys
+
     from api.config import settings
     from models.user import User
 
@@ -215,6 +215,7 @@ def test_clerk_webhook_creates_user_on_user_created_event(client, db_session):
 def test_clerk_webhook_skips_user_creation_when_already_exists(client, db_session, test_user):
     """If clerk_user_id already exists, we skip creation and still return 200."""
     import sys
+
     from api.config import settings
 
     original_secret = settings.clerk_webhook_secret
@@ -248,6 +249,7 @@ def test_clerk_webhook_skips_user_creation_when_already_exists(client, db_sessio
 def test_clerk_webhook_handles_unhandled_event_type(client, db_session):
     """Unknown event types are handled gracefully → 200."""
     import sys
+
     from api.config import settings
 
     original_secret = settings.clerk_webhook_secret
@@ -277,6 +279,7 @@ def test_clerk_webhook_handles_unhandled_event_type(client, db_session):
 def test_clerk_webhook_skips_user_creation_when_email_missing(client, db_session):
     """If email_addresses is empty, skip user creation → 200."""
     import sys
+
     from api.config import settings
 
     original_secret = settings.clerk_webhook_secret
@@ -324,6 +327,7 @@ def test_clerk_webhook_returns_error_on_unexpected_verify_exception(client):
     response, confirming the endpoint does not return 200.
     """
     import sys
+
     from api.config import settings
 
     original_secret = settings.clerk_webhook_secret
@@ -359,6 +363,7 @@ def test_clerk_webhook_returns_error_on_unexpected_verify_exception(client):
 def test_clerk_webhook_skips_creation_when_id_is_missing(client, db_session):
     """user.created event with no 'id' field skips user creation → still 200."""
     import sys
+
     from api.config import settings
 
     original_secret = settings.clerk_webhook_secret
@@ -399,6 +404,7 @@ def test_clerk_webhook_skips_creation_when_id_is_missing(client, db_session):
 def test_clerk_webhook_uses_first_email_when_primary_id_has_no_match(client, db_session):
     """When primary_email_address_id doesn't match any entry, fallback to first address."""
     import sys
+
     from api.config import settings
 
     original_secret = settings.clerk_webhook_secret
@@ -443,6 +449,7 @@ def test_clerk_webhook_uses_first_email_when_primary_id_has_no_match(client, db_
 def test_clerk_webhook_handles_db_commit_failure_gracefully(client, db_session):
     """If DB commit fails when creating user, we rollback and still return 200."""
     import sys
+
     from api.config import settings
 
     original_secret = settings.clerk_webhook_secret

@@ -19,6 +19,8 @@ import type {
   EditorDocSummary,
   CoachTurn,
   CoachResponse,
+  GapReport,
+  DifficultyLevel,
 } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
@@ -419,6 +421,23 @@ class ApiClient {
     const base = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000')
       .replace(/^http/, 'ws');
     return `${base}/collab/${docId}?token=${encodeURIComponent(token)}`;
+  }
+
+  // Knowledge gap detection
+  async getGapReport(): Promise<GapReport> {
+    const response = await this.client.get('/study/gaps');
+    return response.data;
+  }
+
+  // Adaptive difficulty level
+  async getDifficultyLevel(): Promise<DifficultyLevel> {
+    const response = await this.client.get('/study/difficulty');
+    return response.data;
+  }
+
+  /** Generic GET — exposes the authenticated axios instance for ad-hoc requests. */
+  get<T = unknown>(url: string, config?: Parameters<AxiosInstance['get']>[1]): Promise<{ data: T }> {
+    return this.client.get<T>(url, config);
   }
 
 }

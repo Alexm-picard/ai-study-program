@@ -20,17 +20,19 @@ Pinecone vector format:
     }
 """
 
-import time
+import logging
 import math
-import requests
-from typing import List
+import time
 from dataclasses import dataclass
+from typing import Optional
+
+import requests
+
 from api.config import settings
 from workers.retry_utils import (
-    get_embedding_circuit_breaker,
     CircuitBreakerError,
+    get_embedding_circuit_breaker,
 )
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +42,7 @@ class EmbeddedChunk:
     """Data class for a chunk with its embedding."""
 
     content: str
-    embedding: List[float]
+    embedding: list[float]
     chunk_index: int
     token_count: int
     metadata: dict
@@ -100,9 +102,9 @@ class EmbeddingGenerator:
 
     def generate_embeddings(
         self,
-        chunks: List[dict],
+        chunks: list[dict],
         max_retries: int = 3,
-    ) -> List[EmbeddedChunk]:
+    ) -> list[EmbeddedChunk]:
         """
         Generate embeddings for a list of chunks with batching and retry logic.
 
@@ -119,7 +121,7 @@ class EmbeddingGenerator:
         if not chunks:
             return []
 
-        embedded_chunks: List[EmbeddedChunk] = []
+        embedded_chunks: list[EmbeddedChunk] = []
 
         for i in range(0, len(chunks), self.batch_size):
             batch = chunks[i : i + self.batch_size]
@@ -128,7 +130,7 @@ class EmbeddingGenerator:
 
         return embedded_chunks
 
-    def generate_single_embedding(self, text: str) -> List[float]:
+    def generate_single_embedding(self, text: str) -> list[float]:
         """
         Generate embedding for a single text string.
 
@@ -155,11 +157,11 @@ class EmbeddingGenerator:
 
     def _generate_batch_with_retry(
         self,
-        batch: List[dict],
+        batch: list[dict],
         max_retries: int,
-    ) -> List[EmbeddedChunk]:
+    ) -> list[EmbeddedChunk]:
         """Generate embeddings for a batch with exponential backoff retry."""
-        last_error = None
+        last_error: Optional[Exception] = None
 
         for attempt in range(max_retries):
             try:
@@ -226,7 +228,7 @@ class EmbeddingGenerator:
 
         raise EmbeddingGenerationError(f"Unexpected error: {last_error}")
 
-    def _generate_batch(self, batch: List[dict]) -> List[EmbeddedChunk]:
+    def _generate_batch(self, batch: list[dict]) -> list[EmbeddedChunk]:
         """Call Cloudflare Workers AI for a single batch of texts."""
         texts = [chunk["content"] for chunk in batch]
 
@@ -264,8 +266,8 @@ class EmbeddingGenerator:
                 f"Mismatch in batch size: expected {len(batch)}, got {len(embeddings_data)}"
             )
 
-        embedded_chunks: List[EmbeddedChunk] = []
-        for chunk, embedding_array in zip(batch, embeddings_data):
+        embedded_chunks: list[EmbeddedChunk] = []
+        for chunk, embedding_array in zip(batch, embeddings_data, strict=False):
             embedding = (
                 embedding_array
                 if isinstance(embedding_array, list)
@@ -284,7 +286,7 @@ class EmbeddingGenerator:
 
         return embedded_chunks
 
-    def _validate_embedding(self, embedding: List[float]) -> None:
+    def _validate_embedding(self, embedding: list[float]) -> None:
         """Validate embedding dimension and normalization."""
         if len(embedding) != 1024:
             raise EmbeddingGenerationError(

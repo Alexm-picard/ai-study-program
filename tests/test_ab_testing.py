@@ -2,7 +2,6 @@
 
 from unittest.mock import MagicMock, patch
 
-
 # ---------------------------------------------------------------------------
 # assign_variant
 # ---------------------------------------------------------------------------
@@ -10,7 +9,7 @@ from unittest.mock import MagicMock, patch
 
 def test_assign_variant_returns_valid_variant():
     """assign_variant returns one of the registered variants."""
-    from services.ab_testing import ExperimentManager, CHUNKING_EXPERIMENT
+    from services.ab_testing import CHUNKING_EXPERIMENT, ExperimentManager
 
     mgr = ExperimentManager()
     variant = mgr.assign_variant("user_abc", CHUNKING_EXPERIMENT)
@@ -19,7 +18,7 @@ def test_assign_variant_returns_valid_variant():
 
 def test_assign_variant_deterministic():
     """Same (user_id, experiment) always returns the same variant."""
-    from services.ab_testing import ExperimentManager, CHUNKING_EXPERIMENT
+    from services.ab_testing import CHUNKING_EXPERIMENT, ExperimentManager
 
     mgr = ExperimentManager()
     v1 = mgr.assign_variant("user_xyz", CHUNKING_EXPERIMENT)
@@ -29,7 +28,7 @@ def test_assign_variant_deterministic():
 
 def test_assign_variant_different_users_may_differ():
     """Different users can receive different variants (hash spread)."""
-    from services.ab_testing import ExperimentManager, CHUNKING_EXPERIMENT
+    from services.ab_testing import CHUNKING_EXPERIMENT, ExperimentManager
 
     mgr = ExperimentManager()
     variants = {mgr.assign_variant(f"user_{i}", CHUNKING_EXPERIMENT) for i in range(30)}
@@ -139,7 +138,7 @@ def test_get_experiment_manager_returns_singleton():
     # Reset singleton so the test is hermetic
     ab_mod._experiment_manager = None
 
-    from services.ab_testing import get_experiment_manager, ExperimentManager
+    from services.ab_testing import ExperimentManager, get_experiment_manager
 
     m1 = get_experiment_manager()
     m2 = get_experiment_manager()

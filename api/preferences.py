@@ -1,7 +1,7 @@
 """User preferences endpoints."""
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -14,7 +14,6 @@ from api.auth import get_current_user
 from models.database import get_db
 from models.user import User
 from models.user_preferences import UserPreferences
-
 
 router = APIRouter(prefix="/user", tags=["preferences"])
 
@@ -101,7 +100,7 @@ async def update_preferences(
         for field, value in update_data.items():
             setattr(prefs, field, value)
 
-        prefs.updated_at = datetime.utcnow()
+        prefs.updated_at = datetime.now(timezone.utc)
 
         db.commit()
         db.refresh(prefs)

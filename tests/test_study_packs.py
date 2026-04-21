@@ -1,8 +1,7 @@
 """Tests for api/study_packs.py endpoints."""
 
 import uuid
-from datetime import datetime
-
+from datetime import datetime, timezone
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -19,7 +18,9 @@ def _create_pack(client, name="Test Pack", description=None):
 def _add_membership(db_session, pack_id, user_id, role="member"):
     from models.study_pack import PackMembership
 
-    m = PackMembership(pack_id=pack_id, user_id=user_id, role=role, joined_at=datetime.utcnow())
+    m = PackMembership(
+        pack_id=pack_id, user_id=user_id, role=role, joined_at=datetime.now(timezone.utc)
+    )
     db_session.add(m)
     db_session.commit()
     return m
@@ -35,7 +36,7 @@ def _add_second_user(db_session):
         subscription_tier=SubscriptionTier.FREE,
         storage_used=0,
         storage_limit=1024 * 1024,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(u)
     db_session.commit()
@@ -120,7 +121,7 @@ def test_get_pack_returns_403_for_non_member(client, db_session, test_user):
         name="Other's Pack",
         invite_code="OTHERX",
         owner_user_id=other_user.user_id,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(pack)
     db_session.flush()
@@ -144,7 +145,7 @@ def test_join_pack_returns_200(client, db_session, test_user):
         name="Join Me",
         invite_code="JOINME",
         owner_user_id=other_user.user_id,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(pack)
     db_session.flush()
@@ -166,7 +167,7 @@ def test_join_pack_case_insensitive_code(client, db_session, test_user):
         name="Case Pack",
         invite_code="UPPER1",
         owner_user_id=other_user.user_id,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(pack)
     db_session.flush()
@@ -204,7 +205,7 @@ def test_leave_pack_returns_200_for_member(client, db_session, test_user):
         name="Leave Pack",
         invite_code="LEAVE1",
         owner_user_id=other_user.user_id,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(pack)
     db_session.flush()
@@ -253,7 +254,7 @@ def test_delete_pack_returns_403_for_non_owner(client, db_session, test_user):
         name="Other Pack",
         invite_code="OTHER2",
         owner_user_id=other_user.user_id,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(pack)
     db_session.flush()
@@ -291,7 +292,7 @@ def test_refresh_streak_returns_403_for_non_member(client, db_session, test_user
         name="Other Streak",
         invite_code="STRK12",
         owner_user_id=other_user.user_id,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(pack)
     db_session.commit()
@@ -334,7 +335,7 @@ def test_update_pack_returns_403_for_non_owner(client, db_session, test_user):
         name="Not Mine",
         invite_code="NOTMN1",
         owner_user_id=other_user.user_id,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(pack)
     db_session.flush()

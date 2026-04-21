@@ -1,116 +1,153 @@
-"""Security utilities for input validation and sanitization."""
+"""Security utilities for input validation and sanitization.
 
-import bleach
+Two distinct concerns live here:
+
+1. ``sanitize_display_text`` / ``sanitize_input`` — strips HTML for text that
+   is stored in the DB *and rendered in the UI* (flashcard Q/A, document
+   titles, usernames). Prevents stored-XSS.
+
+2. ``validate_prompt`` — used exclusively on text that feeds an LLM. Does
+   *not* strip characters (bleach mangles legitimate chemistry/code queries
+   such as ``<protein>`` or ``O(n²)``). Instead it enforces length limits,
+   trims whitespace, rejects empty strings, and logs every prompt so abuse
+   can be reviewed. Prompt-injection mitigation lives in the system-prompt
+   template (``services/rag/prompts.py``), not here.
+"""
+
+import logging
+import re
 from typing import Optional
 
+import bleach
 
-# Allowed HTML tags for sanitization (very restrictive for security)
-ALLOWED_TAGS = []  # No HTML tags allowed
-ALLOWED_ATTRIBUTES = {}  # No attributes allowed
+logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Display-context sanitization (prevents stored XSS in UI-rendered text)
+# ---------------------------------------------------------------------------
+
+_ALLOWED_TAGS: list = []
+_ALLOWED_ATTRIBUTES: dict = {}
 
 
-def sanitize_input(text: str, max_length: Optional[int] = None) -> str:
-    """
-    Sanitize user input to prevent XSS attacks.
+def sanitize_display_text(text: str, max_length: Optional[int] = None) -> str:
+    """Strip HTML tags and truncate text that will be rendered in the UI.
 
-    This function:
-    - Removes all HTML tags
-    - Escapes special characters
-    - Optionally truncates to max_length
-
-    Args:
-        text: Input text to sanitize
-        max_length: Optional maximum length to truncate to
-
-    Returns:
-        Sanitized text safe for storage and display
-
-    Requirements: 12.9
+    Use this for: document titles, flashcard questions/answers, usernames.
+    Do NOT use this for LLM prompt text — use ``validate_prompt`` instead.
     """
     if not text:
         return text
 
-    # Remove all HTML tags and escape special characters
     sanitized = bleach.clean(
         text,
-        tags=ALLOWED_TAGS,
-        attributes=ALLOWED_ATTRIBUTES,
-        strip=True,  # Strip disallowed tags instead of escaping
+        tags=_ALLOWED_TAGS,
+        attributes=_ALLOWED_ATTRIBUTES,
+        strip=True,
     )
 
-    # Truncate if max_length specified
     if max_length and len(sanitized) > max_length:
         sanitized = sanitized[:max_length]
 
     return sanitized
 
 
+# Backwards-compatible alias used by non-LLM call sites (document titles, etc.)
+def sanitize_input(text: str, max_length: Optional[int] = None) -> str:
+    """Alias for ``sanitize_display_text``. Prefer the explicit name in new code."""
+    return sanitize_display_text(text, max_length)
+
+
+# ---------------------------------------------------------------------------
+# LLM prompt validation (does NOT alter content)
+# ---------------------------------------------------------------------------
+
+# Characters that look like prompt-injection attempts — not stripped (that
+# would break legitimate content) but logged so ops can review patterns.
+_INJECTION_PATTERNS = re.compile(
+    r"(ignore (previous|above|all) instructions?|"
+    r"you are now|act as|disregard your|forget your|"
+    r"system prompt|<\|im_start\||<\|im_end\||"
+    r"\[INST\]|\[/INST\]|<<SYS>>|<</SYS>>)",
+    re.IGNORECASE,
+)
+
+
+def validate_prompt(text: str, max_length: int = 1000) -> str:
+    """Validate and return text destined for an LLM prompt.
+
+    Guarantees:
+    - Non-empty after stripping leading/trailing whitespace.
+    - At most ``max_length`` characters (hard truncation).
+    - Suspicious injection patterns are logged (not blocked — the system
+      prompt instructs the model to refuse out-of-scope commands).
+
+    Raises ``ValueError`` if the result would be empty.
+    """
+    if not text:
+        raise ValueError("Prompt must not be empty")
+
+    cleaned = text.strip()
+
+    if not cleaned:
+        raise ValueError("Prompt must not be empty after stripping whitespace")
+
+    if len(cleaned) > max_length:
+        logger.warning("Prompt truncated from %d to %d characters", len(cleaned), max_length)
+        cleaned = cleaned[:max_length]
+
+    if _INJECTION_PATTERNS.search(cleaned):
+        logger.warning(
+            "Potential prompt-injection pattern detected in user input (first 120 chars): %s",
+            cleaned[:120],
+        )
+
+    return cleaned
+
+
+# ---------------------------------------------------------------------------
+# File validation
+# ---------------------------------------------------------------------------
+
+
 def validate_file_content(content: bytes, file_type: str) -> bool:
-    """
-    Validate file content for security.
-
-    Performs basic validation to ensure file content matches expected type.
-
-    Args:
-        content: File content bytes
-        file_type: Expected file type
-
-    Returns:
-        True if content appears valid, False otherwise
-
-    Requirements: 12.8, 14.4
-    """
-    if not content:
+    """Basic magic-number validation that file content matches its declared type."""
+    if not content or len(content) < 10:
         return False
 
-    # Check file size is reasonable (not empty, not suspiciously small)
-    if len(content) < 10:
-        return False
-
-    # Basic magic number validation for common file types
-    magic_numbers = {
+    magic_numbers: dict = {
         "PDF": b"%PDF",
-        "IMAGE": [b"\xff\xd8\xff", b"\x89PNG"],  # JPEG, PNG
-        "AUDIO": [b"ID3", b"RIFF"],  # MP3, WAV
+        "IMAGE": [b"\xff\xd8\xff", b"\x89PNG"],
+        "AUDIO": [b"ID3", b"RIFF"],
     }
 
     if file_type in magic_numbers:
         expected = magic_numbers[file_type]
         if isinstance(expected, list):
-            # Check if content starts with any of the expected magic numbers
             if not any(content.startswith(magic) for magic in expected):
                 return False
         else:
-            # Check if content starts with the expected magic number
             if not content.startswith(expected):
                 return False
 
     return True
 
 
+# ---------------------------------------------------------------------------
+# Filename sanitization (path-traversal prevention)
+# ---------------------------------------------------------------------------
+
+
 def sanitize_filename(filename: str) -> str:
-    """
-    Sanitize filename to prevent path traversal attacks.
-
-    Args:
-        filename: Original filename
-
-    Returns:
-        Sanitized filename safe for storage
-    """
+    """Remove path-traversal characters and enforce length limits."""
     if not filename:
         return "unnamed"
 
-    # Remove path separators and special characters
     sanitized = filename.replace("/", "_").replace("\\", "_")
     sanitized = sanitized.replace("..", "_")
-
-    # Remove any null bytes
     sanitized = sanitized.replace("\x00", "")
 
-    # Limit length
     if len(sanitized) > 255:
-        # Keep extension if present
         parts = sanitized.rsplit(".", 1)
         if len(parts) == 2:
             name, ext = parts

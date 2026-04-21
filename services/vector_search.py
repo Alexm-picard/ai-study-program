@@ -5,10 +5,13 @@ This module provides vector similarity search functionality with cosine similari
 user-scoped filtering for data isolation, and HNSW indexing for performance.
 """
 
-from typing import List, Optional
+from typing import Optional
 from uuid import UUID
+
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+
+from services.pgvector_utils import parse_embedding_text
 
 
 class VectorSearchResult:
@@ -23,7 +26,7 @@ class VectorSearchResult:
         chunk_index: int,
         similarity: float,
         chunk_metadata: Optional[dict] = None,
-        embedding: Optional[List[float]] = None,
+        embedding: Optional[list[float]] = None,
     ):
         self.chunk_id = chunk_id
         self.document_id = document_id
@@ -39,13 +42,13 @@ class VectorSearchResult:
 
 
 def vector_search(
-    query_embedding: List[float],
+    query_embedding: list[float],
     user_id: UUID,
     db: Session,
     top_k: int = 10,
     similarity_threshold: float = 0.7,
     document_id: Optional[UUID] = None,
-) -> List[VectorSearchResult]:
+) -> list[VectorSearchResult]:
     """
     Execute vector similarity search with user-scoped filtering.
 
@@ -94,28 +97,32 @@ def vector_search(
     # 1. Partition pruning: user_id filter leverages hash partitioning
     # 2. Index scan: HNSW index on embedding for fast ANN search
     # 3. Composite index: user_id + document_id for document-scoped queries
+    # CTE computes the distance operator once per row, then the outer query
+    # filters and reorders using the pre-computed value — no double evaluation.
     if document_id:
         query = text(
             """
+            WITH distances AS (
+                SELECT
+                    chunk_id, document_id, user_id, content,
+                    chunk_index, chunk_metadata, embedding,
+                    (embedding <=> :query_embedding) AS dist
+                FROM chunks
+                WHERE user_id = :user_id
+                    AND document_id = :document_id
+                    AND embedding IS NOT NULL
+            )
             SELECT
-                chunk_id,
-                document_id,
-                user_id,
-                content,
-                chunk_index,
-                chunk_metadata,
+                chunk_id, document_id, user_id, content,
+                chunk_index, chunk_metadata,
                 embedding::text AS embedding_text,
-                1 - (embedding <=> :query_embedding) AS similarity
-            FROM chunks
-            WHERE user_id = :user_id
-                AND document_id = :document_id
-                AND embedding IS NOT NULL
-                AND 1 - (embedding <=> :query_embedding) >= :similarity_threshold
-            ORDER BY embedding <=> :query_embedding
+                1 - dist AS similarity
+            FROM distances
+            WHERE 1 - dist >= :similarity_threshold
+            ORDER BY dist
             LIMIT :top_k
         """
         )
-
         params = {
             "query_embedding": f"[{','.join(map(str, query_embedding))}]",
             "user_id": str(user_id),
@@ -126,24 +133,26 @@ def vector_search(
     else:
         query = text(
             """
+            WITH distances AS (
+                SELECT
+                    chunk_id, document_id, user_id, content,
+                    chunk_index, chunk_metadata, embedding,
+                    (embedding <=> :query_embedding) AS dist
+                FROM chunks
+                WHERE user_id = :user_id
+                    AND embedding IS NOT NULL
+            )
             SELECT
-                chunk_id,
-                document_id,
-                user_id,
-                content,
-                chunk_index,
-                chunk_metadata,
+                chunk_id, document_id, user_id, content,
+                chunk_index, chunk_metadata,
                 embedding::text AS embedding_text,
-                1 - (embedding <=> :query_embedding) AS similarity
-            FROM chunks
-            WHERE user_id = :user_id
-                AND embedding IS NOT NULL
-                AND 1 - (embedding <=> :query_embedding) >= :similarity_threshold
-            ORDER BY embedding <=> :query_embedding
+                1 - dist AS similarity
+            FROM distances
+            WHERE 1 - dist >= :similarity_threshold
+            ORDER BY dist
             LIMIT :top_k
         """
         )
-
         params = {
             "query_embedding": f"[{','.join(map(str, query_embedding))}]",
             "user_id": str(user_id),
@@ -156,13 +165,9 @@ def vector_search(
     # Convert results to VectorSearchResult objects
     search_results = []
     for row in results:
-        # Parse pgvector text representation: "[0.1,0.2,...]" → list[float]
-        embedding = None
-        if hasattr(row, "embedding_text") and row.embedding_text:
-            try:
-                embedding = [float(x) for x in row.embedding_text.strip("[]").split(",")]
-            except (ValueError, AttributeError):
-                embedding = None
+        embedding = parse_embedding_text(
+            row.embedding_text if hasattr(row, "embedding_text") else None
+        )
 
         search_results.append(
             VectorSearchResult(
@@ -180,224 +185,13 @@ def vector_search(
     return search_results
 
 
-def create_hnsw_index(db: Session) -> None:
-    """
-    Create HNSW index on chunks.embedding for fast approximate nearest neighbor search.
-
-    HNSW (Hierarchical Navigable Small World) provides fast approximate search
-    with good recall. This should be run during database initialization.
-
-    Args:
-        db: Database session
-    """
-    # Create HNSW index with cosine distance
-    # m=16 is the number of connections per layer (default)
-    # ef_construction=64 is the size of the dynamic candidate list (default)
-    index_query = text(
-        """
-        CREATE INDEX IF NOT EXISTS chunks_embedding_hnsw_idx
-        ON chunks
-        USING hnsw (embedding vector_cosine_ops)
-        WITH (m = 16, ef_construction = 64);
-    """
-    )
-
-    db.execute(index_query)
-    db.commit()
-
-
-def create_user_index(db: Session) -> None:
-    """
-    Create B-tree index on user_id for efficient filtering.
-
-    This index is crucial for data isolation performance.
-
-    Args:
-        db: Database session
-    """
-    index_query = text(
-        """
-        CREATE INDEX IF NOT EXISTS chunks_user_id_idx
-        ON chunks (user_id);
-    """
-    )
-
-    db.execute(index_query)
-    db.commit()
-
-
-def get_query_plan(
-    query_embedding: List[float],
-    user_id: UUID,
-    db: Session,
-    top_k: int = 10,
-    similarity_threshold: float = 0.7,
-) -> str:
-    """
-    Get the query execution plan for vector search.
-
-    Useful for debugging and optimizing query performance.
-
-    Args:
-        query_embedding: 1024-dimensional query embedding vector
-        user_id: User ID for data isolation
-        db: Database session
-        top_k: Maximum number of results to return
-        similarity_threshold: Minimum cosine similarity threshold
-
-    Returns:
-        Query execution plan as string
-    """
-    embedding_str = f"[{','.join(map(str, query_embedding))}]"
-
-    explain_query = text(
-        """
-        EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)
-        SELECT
-            chunk_id,
-            document_id,
-            user_id,
-            content,
-            chunk_index,
-            chunk_metadata,
-            1 - (embedding <=> :query_embedding) AS similarity
-        FROM chunks
-        WHERE user_id = :user_id
-            AND embedding IS NOT NULL
-            AND 1 - (embedding <=> :query_embedding) >= :similarity_threshold
-        ORDER BY embedding <=> :query_embedding
-        LIMIT :top_k
-    """
-    )
-
-    result = db.execute(
-        explain_query,
-        {
-            "query_embedding": embedding_str,
-            "user_id": str(user_id),
-            "similarity_threshold": similarity_threshold,
-            "top_k": top_k,
-        },
-    )
-
-    plan_lines = [row[0] for row in result]
-    return "\n".join(plan_lines)
-
-
-def get_partition_info(db: Session) -> dict:
-    """
-    Get information about chunks table partitions.
-
-    Returns partition statistics including row counts and sizes.
-
-    Args:
-        db: Database session
-
-    Returns:
-        Dictionary with partition information
-    """
-    query = text(
-        """
-        SELECT
-            schemaname,
-            tablename,
-            pg_size_pretty(pg_total_relation_size(schemaname||'.'||tablename)) AS size,
-            n_live_tup AS row_count
-        FROM pg_stat_user_tables
-        WHERE tablename LIKE 'chunks_partition_%' OR tablename = 'chunks'
-        ORDER BY tablename;
-    """
-    )
-
-    results = db.execute(query).fetchall()
-
-    partitions = []
-    for row in results:
-        partitions.append(
-            {
-                "schema": row.schemaname,
-                "table": row.tablename,
-                "size": row.size,
-                "row_count": row.row_count,
-            }
-        )
-
-    return {"partitions": partitions}
-
-
-def refresh_query_stats(db: Session) -> None:
-    """
-    Refresh the materialized view for query statistics.
-
-    This should be called periodically (e.g., daily) to update
-    query performance monitoring data.
-
-    Args:
-        db: Database session
-    """
-    db.execute(text("REFRESH MATERIALIZED VIEW CONCURRENTLY chunks_query_stats;"))
-    db.commit()
-
-
-def get_user_chunk_stats(user_id: UUID, db: Session) -> dict:
-    """
-    Get chunk statistics for a specific user.
-
-    Useful for understanding user data distribution and query performance.
-
-    Args:
-        user_id: User ID
-        db: Database session
-
-    Returns:
-        Dictionary with user chunk statistics
-    """
-    query = text(
-        """
-        SELECT
-            chunk_count,
-            avg_token_count,
-            last_chunk_created
-        FROM chunks_query_stats
-        WHERE user_id = :user_id;
-    """
-    )
-
-    result = db.execute(query, {"user_id": str(user_id)}).fetchone()
-
-    if result:
-        return {
-            "user_id": str(user_id),
-            "chunk_count": result.chunk_count,
-            "avg_token_count": float(result.avg_token_count),
-            "last_chunk_created": (
-                result.last_chunk_created.isoformat() if result.last_chunk_created else None
-            ),
-        }
-    else:
-        return {
-            "user_id": str(user_id),
-            "chunk_count": 0,
-            "avg_token_count": 0.0,
-            "last_chunk_created": None,
-        }
-
-
-def optimize_table_statistics(db: Session) -> None:
-    """
-    Update table statistics for query planner optimization.
-
-    This should be run after bulk inserts or significant data changes
-    to ensure the query planner has accurate statistics.
-
-    Args:
-        db: Database session
-    """
-    # Analyze chunks table and all partitions
-    db.execute(text("ANALYZE chunks;"))
-    db.commit()
-
-    # Update statistics for related tables
-    db.execute(text("ANALYZE documents;"))
-    db.execute(text("ANALYZE users;"))
-    db.commit()
+# Re-exports for scripts that import admin helpers from this module.
+from services.vector_search_admin import (  # noqa: E402,F401
+    create_hnsw_index,
+    create_user_index,
+    get_partition_info,
+    get_query_plan,
+    get_user_chunk_stats,
+    optimize_table_statistics,
+    refresh_query_stats,
+)

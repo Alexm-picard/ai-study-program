@@ -1,26 +1,24 @@
 """User data management endpoints."""
 
-from datetime import datetime, timedelta
-from typing import List, Optional
+import logging
+from datetime import datetime, timedelta, timezone
+from typing import Optional
 from uuid import UUID
 
-import logging
-
-from fastapi import APIRouter, Depends, HTTPException, status, Request
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
 from api.auth import get_current_user
-from models.database import get_db
-from models.user import User
-from models.document import Document
 from models.chunk import Chunk
-from models.study_session import StudySession
+from models.database import get_db
+from models.document import Document
 from models.flashcard import Flashcard
-from services.audit_log import get_audit_logger, AuditEventType
-
+from models.study_session import StudySession
+from models.user import User
+from services.audit_log import AuditEventType, get_audit_logger
 
 # Router for user endpoints
 router = APIRouter(prefix="/user", tags=["user"])
@@ -38,8 +36,7 @@ class ChunkExport(BaseModel):
     metadata: Optional[dict]
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class DocumentExport(BaseModel):
@@ -53,10 +50,9 @@ class DocumentExport(BaseModel):
     total_chunks: int
     created_at: datetime
     processed_at: Optional[datetime]
-    chunks: List[ChunkExport]
+    chunks: list[ChunkExport]
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class FlashcardExport(BaseModel):
@@ -83,10 +79,9 @@ class StudySessionExport(BaseModel):
     questions_asked: int
     flashcards_reviewed: int
     average_confidence: float
-    topics_discussed: Optional[List[str]]
+    topics_discussed: Optional[list[str]]
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class UserDataExport(BaseModel):
@@ -98,9 +93,9 @@ class UserDataExport(BaseModel):
     storage_used: int
     storage_limit: int
     created_at: datetime
-    documents: List[DocumentExport]
-    flashcards: List[FlashcardExport]
-    study_sessions: List[StudySessionExport]
+    documents: list[DocumentExport]
+    flashcards: list[FlashcardExport]
+    study_sessions: list[StudySessionExport]
     export_date: datetime
 
 
@@ -192,7 +187,7 @@ async def export_user_data(
                 )
             )
     except Exception as e:
-        # FIX: Replaced print() with logger. Roll back any aborted transaction state.
+        # Roll back any aborted transaction state.
         logger.error("Failed to export flashcards: %s", e)
         db.rollback()
 
@@ -241,7 +236,7 @@ async def export_user_data(
         documents=documents_export,
         flashcards=flashcards_export,
         study_sessions=study_sessions_export,
-        export_date=datetime.utcnow(),
+        export_date=datetime.now(timezone.utc),
     )
 
 
@@ -281,7 +276,7 @@ async def delete_account(
         )
 
     # Set deletion timestamps
-    deleted_at = datetime.utcnow()
+    deleted_at = datetime.now(timezone.utc)
     permanent_delete_at = deleted_at + timedelta(days=30)
 
     # Soft delete user account
@@ -344,7 +339,10 @@ async def recover_account(
         )
 
     # Check if recovery period has expired
-    if datetime.utcnow() > current_user.permanent_delete_at:
+    permanent_delete_at = current_user.permanent_delete_at
+    if permanent_delete_at is not None and permanent_delete_at.tzinfo is None:
+        permanent_delete_at = permanent_delete_at.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) > permanent_delete_at:
         raise HTTPException(
             status_code=status.HTTP_410_GONE,
             detail="Recovery period has expired. Account data has been permanently deleted.",

@@ -10,10 +10,9 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
-from api.main import app
 from api.config import settings
+from api.main import app
 from models.database import get_db
-
 
 # ---------------------------------------------------------------------------
 # Helper — client without auth override (internal endpoint doesn't use auth)
@@ -69,7 +68,7 @@ def test_process_document_returns_200_with_correct_secret(internal_client):
     response = internal_client.post(
         "/internal/process-document",
         json=_VALID_PAYLOAD,
-        headers={"X-Internal-Secret": settings.secret_key},
+        headers={"X-Internal-Secret": settings.internal_api_secret},
     )
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
@@ -83,7 +82,7 @@ def test_process_document_returns_500_when_processor_raises(internal_client):
         response = internal_client.post(
             "/internal/process-document",
             json=_VALID_PAYLOAD,
-            headers={"X-Internal-Secret": settings.secret_key},
+            headers={"X-Internal-Secret": settings.internal_api_secret},
         )
     assert response.status_code == 500
     assert "Document processing failed" in response.json()["detail"]

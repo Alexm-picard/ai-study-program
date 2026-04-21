@@ -1,6 +1,5 @@
 """
-Tests for api/middleware.py — RateLimitMiddleware, AuthenticationMiddleware,
-MetricsMiddleware.
+Tests for api/middleware.py — RateLimitMiddleware, MetricsMiddleware.
 
 The real Redis client is already patched to raise in conftest.py, so the
 RateLimitMiddleware starts with redis_client=None and skips rate limiting.
@@ -15,11 +14,8 @@ from fastapi.testclient import TestClient
 from starlette.responses import PlainTextResponse
 
 from api.middleware import (
-    AuthenticationMiddleware,
-    MetricsMiddleware,
     RateLimitMiddleware,
 )
-
 
 # ---------------------------------------------------------------------------
 # Minimal test app that we can add middleware to without affecting the main app
@@ -121,42 +117,46 @@ def test_rate_limit_check_rate_limit_returns_false_when_at_limit():
     mock_redis.zrange.return_value = []
 
     mw = RLM.__new__(RLM)
-    mw.rate_limit = 100
-    mw.window_seconds = 60
+    mw._ENDPOINT_TIERS = {"default": (100, 60)}
     mw.redis_client = mock_redis
 
-    result = mw._check_rate_limit("user_test")
-    assert result is False
+    allowed, remaining, reset_ts = mw._check_rate_limit("user_test", "default", 100, 60)
+    assert allowed is False
+    assert remaining == 0
 
 
-def test_get_retry_after_returns_default_on_redis_error():
+def test_rate_limit_check_rate_limit_adds_remaining_header():
+    """_check_rate_limit returns (True, remaining, reset) when under limit."""
     from api.middleware import RateLimitMiddleware as RLM
 
     mock_redis = MagicMock()
-    mock_redis.zrange.side_effect = Exception("Redis down")
+    mock_redis.zremrangebyscore.return_value = None
+    mock_redis.zcard.return_value = 5  # 5 of 100 used
+    mock_redis.zadd.return_value = 1
+    mock_redis.expire.return_value = True
 
     mw = RLM.__new__(RLM)
-    mw.rate_limit = 100
-    mw.window_seconds = 60
+    mw._ENDPOINT_TIERS = {"default": (100, 60)}
     mw.redis_client = mock_redis
 
-    result = mw._get_retry_after("user_test")
-    assert result == 60
+    allowed, remaining, reset_ts = mw._check_rate_limit("user_test", "default", 100, 60)
+    assert allowed is True
+    assert remaining == 94  # 100 - 5 - 1
 
 
-def test_get_retry_after_returns_one_when_no_entries():
+def test_rate_limit_redis_failure_falls_back_to_local():
+    """When Redis raises, _check_rate_limit falls back to local limiter."""
     from api.middleware import RateLimitMiddleware as RLM
 
     mock_redis = MagicMock()
-    mock_redis.zrange.return_value = []
+    mock_redis.zremrangebyscore.side_effect = Exception("Redis down")
 
     mw = RLM.__new__(RLM)
-    mw.rate_limit = 100
-    mw.window_seconds = 60
+    mw._ENDPOINT_TIERS = {"default": (100, 60)}
     mw.redis_client = mock_redis
 
-    result = mw._get_retry_after("user_test")
-    assert result == 1
+    allowed, remaining, reset_ts = mw._check_rate_limit("user_local_test", "default", 100, 60)
+    assert allowed is True  # local fallback allows the request
 
 
 # ---------------------------------------------------------------------------
@@ -165,7 +165,9 @@ def test_get_retry_after_returns_one_when_no_entries():
 
 
 def test_rate_limit_middleware_extracts_user_id_from_valid_token():
-    """When a valid Clerk token is present, the sub claim is used as identifier."""
+    """JWTContextMiddleware sets request.state; RateLimitMiddleware reads it."""
+    from api.middleware import JWTContextMiddleware
+
     mock_redis = MagicMock()
     mock_redis.zremrangebyscore.return_value = None
     mock_redis.zcard.return_value = 0
@@ -174,19 +176,19 @@ def test_rate_limit_middleware_extracts_user_id_from_valid_token():
 
     app = _make_app()
     app.add_middleware(RateLimitMiddleware, redis_client=mock_redis)
+    app.add_middleware(JWTContextMiddleware)
     c = TestClient(app, raise_server_exceptions=False)
 
-    with patch("api.middleware.validate_clerk_token", return_value={"sub": "user_extracted"}):
+    with patch("api.middleware._validate_clerk_token_sync", return_value={"sub": "user_extracted"}):
         response = c.get("/ping", headers={"Authorization": "Bearer sometoken"})
 
     assert response.status_code == 200
-    # zadd was called with the rate_limit key that uses the user sub
     call_args = mock_redis.zadd.call_args_list
     assert any("user_extracted" in str(args) for args in call_args)
 
 
 def test_rate_limit_middleware_falls_back_to_ip_when_token_invalid():
-    """If token validation fails, the middleware falls back to IP as identifier."""
+    """Without JWTContextMiddleware setting state, rate limiter falls back to IP."""
     mock_redis = MagicMock()
     mock_redis.zremrangebyscore.return_value = None
     mock_redis.zcard.return_value = 0
@@ -197,212 +199,5 @@ def test_rate_limit_middleware_falls_back_to_ip_when_token_invalid():
     app.add_middleware(RateLimitMiddleware, redis_client=mock_redis)
     c = TestClient(app, raise_server_exceptions=False)
 
-    with patch("api.middleware.validate_clerk_token", side_effect=Exception("bad token")):
-        response = c.get("/ping", headers={"Authorization": "Bearer badtoken"})
-
+    response = c.get("/ping", headers={"Authorization": "Bearer badtoken"})
     assert response.status_code == 200
-
-
-# ---------------------------------------------------------------------------
-# AuthenticationMiddleware — test via the dispatch method directly
-#
-# NOTE: AuthenticationMiddleware.PUBLIC_PATHS includes "/" and the dispatch
-# uses str.startswith(), so every path (which begins with "/") is treated as
-# public — this is a bug in the production code, but we test the actual
-# behaviour here rather than the intended behaviour.
-# ---------------------------------------------------------------------------
-
-
-def test_auth_middleware_skips_public_paths():
-    """Health endpoint is in PUBLIC_PATHS; dispatch should pass it through."""
-    from unittest.mock import AsyncMock, MagicMock
-    from starlette.requests import Request
-
-    mw = AuthenticationMiddleware.__new__(AuthenticationMiddleware)
-
-    scope = {
-        "type": "http",
-        "method": "GET",
-        "path": "/health",
-        "headers": [],
-        "query_string": b"",
-        "server": ("testserver", 80),
-    }
-    request = Request(scope)
-    mock_response = MagicMock()
-    call_next = AsyncMock(return_value=mock_response)
-
-    import asyncio
-
-    result = asyncio.get_event_loop().run_until_complete(mw.dispatch(request, call_next))
-    assert result is mock_response
-    call_next.assert_awaited_once()
-
-
-def test_auth_middleware_returns_401_for_missing_bearer_token():
-    """When Authorization header is missing (and path is NOT public), dispatch returns 401."""
-    from unittest.mock import AsyncMock
-    from starlette.requests import Request
-
-    mw = AuthenticationMiddleware.__new__(AuthenticationMiddleware)
-
-    # Override PUBLIC_PATHS to something that does NOT match /ping
-    original_paths = AuthenticationMiddleware.PUBLIC_PATHS
-    AuthenticationMiddleware.PUBLIC_PATHS = ["/health"]
-    try:
-        scope = {
-            "type": "http",
-            "method": "GET",
-            "path": "/ping",
-            "headers": [],
-            "query_string": b"",
-            "server": ("testserver", 80),
-        }
-        request = Request(scope)
-        call_next = AsyncMock()
-
-        import asyncio
-
-        result = asyncio.get_event_loop().run_until_complete(mw.dispatch(request, call_next))
-        assert result.status_code == 401
-        call_next.assert_not_awaited()
-    finally:
-        AuthenticationMiddleware.PUBLIC_PATHS = original_paths
-
-
-def test_auth_middleware_returns_401_for_invalid_token():
-    """When token validation raises, dispatch returns 401."""
-    from unittest.mock import AsyncMock
-    from starlette.requests import Request
-
-    mw = AuthenticationMiddleware.__new__(AuthenticationMiddleware)
-
-    original_paths = AuthenticationMiddleware.PUBLIC_PATHS
-    AuthenticationMiddleware.PUBLIC_PATHS = ["/health"]
-    try:
-        scope = {
-            "type": "http",
-            "method": "GET",
-            "path": "/ping",
-            "headers": [(b"authorization", b"Bearer badtoken")],
-            "query_string": b"",
-            "server": ("testserver", 80),
-        }
-        request = Request(scope)
-        call_next = AsyncMock()
-
-        import asyncio
-
-        with patch("api.middleware.validate_clerk_token", side_effect=Exception("bad token")):
-            result = asyncio.get_event_loop().run_until_complete(mw.dispatch(request, call_next))
-        assert result.status_code == 401
-    finally:
-        AuthenticationMiddleware.PUBLIC_PATHS = original_paths
-
-
-def test_auth_middleware_passes_through_for_valid_token():
-    """When token is valid, request.state.user_id is set and call_next is called."""
-    from unittest.mock import AsyncMock, MagicMock
-    from starlette.requests import Request
-
-    mw = AuthenticationMiddleware.__new__(AuthenticationMiddleware)
-
-    original_paths = AuthenticationMiddleware.PUBLIC_PATHS
-    AuthenticationMiddleware.PUBLIC_PATHS = ["/health"]
-    try:
-        scope = {
-            "type": "http",
-            "method": "GET",
-            "path": "/ping",
-            "headers": [(b"authorization", b"Bearer goodtoken")],
-            "query_string": b"",
-            "server": ("testserver", 80),
-        }
-        request = Request(scope)
-        mock_response = MagicMock()
-        call_next = AsyncMock(return_value=mock_response)
-
-        import asyncio
-
-        with (
-            patch("api.middleware.validate_clerk_token", return_value={"sub": "user_aaa"}),
-            patch("api.middleware.sentry_sdk.set_user"),
-        ):
-            result = asyncio.get_event_loop().run_until_complete(mw.dispatch(request, call_next))
-        assert result is mock_response
-        assert request.state.user_id == "user_aaa"
-    finally:
-        AuthenticationMiddleware.PUBLIC_PATHS = original_paths
-
-
-def test_auth_middleware_returns_401_when_sub_claim_missing():
-    """When the JWT has no 'sub' claim, dispatch returns 401."""
-    from unittest.mock import AsyncMock
-    from starlette.requests import Request
-
-    mw = AuthenticationMiddleware.__new__(AuthenticationMiddleware)
-
-    original_paths = AuthenticationMiddleware.PUBLIC_PATHS
-    AuthenticationMiddleware.PUBLIC_PATHS = ["/health"]
-    try:
-        scope = {
-            "type": "http",
-            "method": "GET",
-            "path": "/ping",
-            "headers": [(b"authorization", b"Bearer nosubtoken")],
-            "query_string": b"",
-            "server": ("testserver", 80),
-        }
-        request = Request(scope)
-        call_next = AsyncMock()
-
-        import asyncio
-
-        with patch("api.middleware.validate_clerk_token", return_value={}):
-            result = asyncio.get_event_loop().run_until_complete(mw.dispatch(request, call_next))
-        assert result.status_code == 401
-    finally:
-        AuthenticationMiddleware.PUBLIC_PATHS = original_paths
-
-
-# ---------------------------------------------------------------------------
-# MetricsMiddleware
-# ---------------------------------------------------------------------------
-
-
-def test_metrics_middleware_records_latency_and_request():
-    mock_metrics = MagicMock()
-
-    app = _make_app()
-    app.add_middleware(MetricsMiddleware)
-    c = TestClient(app, raise_server_exceptions=False)
-
-    with patch("api.middleware.get_metrics_collector", return_value=mock_metrics):
-        response = c.get("/ping")
-
-    assert response.status_code == 200
-    mock_metrics.record_latency.assert_called_once()
-    mock_metrics.record_request.assert_called_once()
-
-
-def test_metrics_middleware_records_error_for_5xx_responses():
-    """Metrics middleware must mark is_error=True for 5xx status codes."""
-    mock_metrics = MagicMock()
-
-    app = FastAPI()
-
-    @app.get("/fail")
-    def fail():
-        from starlette.responses import Response
-
-        return Response(content="error", status_code=500)
-
-    app.add_middleware(MetricsMiddleware)
-    c = TestClient(app, raise_server_exceptions=False)
-
-    with patch("api.middleware.get_metrics_collector", return_value=mock_metrics):
-        response = c.get("/fail")
-
-    assert response.status_code == 500
-    call_kwargs = mock_metrics.record_request.call_args[1]
-    assert call_kwargs["is_error"] is True

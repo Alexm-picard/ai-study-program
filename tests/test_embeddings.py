@@ -6,9 +6,9 @@ on the requests module. The circuit breaker is exercised directly.
 These tests import the real module, bypassing the conftest stub.
 """
 
+import importlib
 import math
 import sys
-import importlib
 from unittest.mock import MagicMock, patch
 
 import pytest

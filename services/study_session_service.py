@@ -6,8 +6,8 @@ dedicated service layer.
 """
 
 import logging
-from datetime import datetime
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
@@ -45,7 +45,7 @@ class StudySessionService:
         if not active_session:
             active_session = StudySession(
                 user_id=user_id,
-                start_time=datetime.utcnow(),
+                start_time=datetime.now(timezone.utc),
                 questions_asked=0,
                 flashcards_reviewed=0,
                 average_confidence=0.0,

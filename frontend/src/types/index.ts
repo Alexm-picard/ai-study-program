@@ -192,3 +192,24 @@ export interface CoachResponse {
   reply: string;
   suggestions: string[];
 }
+
+export interface WeakTopic {
+  documentId: string;
+  documentTitle: string;
+  cardCount: number;
+  avgEasinessFactor: number;
+  sampleQuestions: string[];
+}
+
+export interface GapReport {
+  userId: string;
+  weakTopics: WeakTopic[];
+  totalCardsAnalyzed: number;
+  strugglingCardCount: number;
+}
+
+export interface DifficultyLevel {
+  level: 'beginner' | 'intermediate' | 'advanced';
+  avgEasinessFactor: number;
+  reviewedCards: number;
+}

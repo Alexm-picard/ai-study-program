@@ -1,15 +1,16 @@
 """Monitoring and metrics collection service."""
 
 import logging
-import time
-from typing import Dict, List, Optional
-from dataclasses import dataclass, field
-from datetime import datetime
-from collections import defaultdict
-from threading import Lock
 import statistics
+import time
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from threading import Lock
+from typing import Optional
 
 from redis import Redis
+
 from api.config import settings
 
 logger = logging.getLogger(__name__)
@@ -22,7 +23,7 @@ class LatencyMetrics:
     p50: float = 0.0
     p95: float = 0.0
     p99: float = 0.0
-    samples: List[float] = field(default_factory=list)
+    samples: list[float] = field(default_factory=list)
 
     def update(self, latency: float):
         """Add a latency sample and recalculate percentiles."""
@@ -133,7 +134,7 @@ class MetricsCollector:
 
         # In-memory metrics storage
         self._lock = Lock()
-        self._endpoint_latencies: Dict[str, LatencyMetrics] = defaultdict(LatencyMetrics)
+        self._endpoint_latencies: dict[str, LatencyMetrics] = defaultdict(LatencyMetrics)
         self._cache_metrics = CacheMetrics()
         self._processing_metrics = ProcessingMetrics()
         self._error_metrics = ErrorMetrics()
@@ -160,10 +161,9 @@ class MetricsCollector:
             self.redis_client.zremrangebyscore(key, 0, one_hour_ago)
             self.redis_client.expire(key, 7200)  # 2 hours TTL
         except Exception as e:
-            # FIX: Replaced print() with logger throughout this module.
             logger.warning("Failed to store latency metric in Redis: %s", e)
 
-    def get_latency_metrics(self, endpoint: str) -> Dict[str, float]:
+    def get_latency_metrics(self, endpoint: str) -> dict[str, float]:
         """
         Get latency metrics for an endpoint.
 
@@ -182,7 +182,7 @@ class MetricsCollector:
                 "sample_count": len(metrics.samples),
             }
 
-    def get_all_latency_metrics(self) -> Dict[str, Dict[str, float]]:
+    def get_all_latency_metrics(self) -> dict[str, dict[str, float]]:
         """Get latency metrics for all endpoints."""
         with self._lock:
             return {
@@ -217,7 +217,7 @@ class MetricsCollector:
         except Exception as e:
             logger.warning("Failed to store cache miss metric: %s", e)
 
-    def get_cache_metrics(self) -> Dict[str, float]:
+    def get_cache_metrics(self) -> dict[str, float]:
         """
         Get cache hit rate metrics.
 
@@ -253,7 +253,7 @@ class MetricsCollector:
         except Exception as e:
             logger.warning("Failed to store processing failure metric: %s", e)
 
-    def get_processing_metrics(self) -> Dict[str, float]:
+    def get_processing_metrics(self) -> dict[str, float]:
         """
         Get document processing metrics.
 
@@ -286,7 +286,7 @@ class MetricsCollector:
         except Exception as e:
             logger.warning("Failed to store request metric: %s", e)
 
-    def get_error_metrics(self) -> Dict[str, float]:
+    def get_error_metrics(self) -> dict[str, float]:
         """
         Get error rate metrics.
 
@@ -300,7 +300,7 @@ class MetricsCollector:
                 "error_rate": self._error_metrics.error_rate,
             }
 
-    def get_all_metrics(self) -> Dict:
+    def get_all_metrics(self) -> dict:
         """
         Get all metrics in a single call.
 
@@ -312,8 +312,15 @@ class MetricsCollector:
             "cache": self.get_cache_metrics(),
             "processing": self.get_processing_metrics(),
             "errors": self.get_error_metrics(),
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
         }
+
+    def flush(self) -> None:
+        """Flush metrics on shutdown (no-op for in-memory collector).
+
+        Override in a subclass that writes to an external system (e.g.
+        Prometheus push gateway) to ensure data is emitted before exit.
+        """
 
     def reset_metrics(self):
         """Reset all in-memory metrics (for testing)."""

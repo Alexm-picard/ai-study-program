@@ -12,7 +12,6 @@ from unittest.mock import MagicMock
 
 import pytest
 
-
 # ---------------------------------------------------------------------------
 # Load real monitoring module (bypasses the conftest stub)
 # ---------------------------------------------------------------------------

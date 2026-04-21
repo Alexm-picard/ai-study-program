@@ -1,8 +1,7 @@
 """Tests for services/adaptive_difficulty.py — compute_difficulty_level and difficulty_hint."""
 
 import uuid
-from datetime import datetime
-
+from datetime import datetime, timezone
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -10,7 +9,7 @@ from datetime import datetime
 
 
 def _add_user(db_session):
-    from models.user import User, SubscriptionTier
+    from models.user import SubscriptionTier, User
 
     user = User(
         user_id=uuid.uuid4(),
@@ -19,7 +18,7 @@ def _add_user(db_session):
         subscription_tier=SubscriptionTier.FREE,
         storage_used=0,
         storage_limit=1024 * 1024,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(user)
     db_session.commit()
@@ -36,8 +35,8 @@ def _add_flashcard(db_session, user_id, easiness_factor=2.5, repetitions=1):
         answer="A.",
         easiness_factor=easiness_factor,
         repetitions=repetitions,
-        next_review_time=datetime.utcnow(),
-        created_at=datetime.utcnow(),
+        next_review_time=datetime.now(timezone.utc),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(card)
     db_session.commit()
@@ -51,7 +50,7 @@ def _add_flashcard(db_session, user_id, easiness_factor=2.5, repetitions=1):
 
 def test_compute_difficulty_level_no_cards_returns_intermediate(db_session, test_user):
     """No reviewed cards → INTERMEDIATE (default for new users)."""
-    from services.adaptive_difficulty import compute_difficulty_level, DifficultyLevel
+    from services.adaptive_difficulty import DifficultyLevel, compute_difficulty_level
 
     level = compute_difficulty_level(test_user.user_id, db_session)
     assert level == DifficultyLevel.INTERMEDIATE
@@ -62,7 +61,7 @@ def test_compute_difficulty_level_too_few_cards_returns_intermediate(db_session,
     for _ in range(3):
         _add_flashcard(db_session, test_user.user_id, easiness_factor=3.0, repetitions=1)
 
-    from services.adaptive_difficulty import compute_difficulty_level, DifficultyLevel
+    from services.adaptive_difficulty import DifficultyLevel, compute_difficulty_level
 
     level = compute_difficulty_level(test_user.user_id, db_session)
     assert level == DifficultyLevel.INTERMEDIATE
@@ -73,7 +72,7 @@ def test_compute_difficulty_level_advanced(db_session, test_user):
     for _ in range(6):
         _add_flashcard(db_session, test_user.user_id, easiness_factor=3.0, repetitions=2)
 
-    from services.adaptive_difficulty import compute_difficulty_level, DifficultyLevel
+    from services.adaptive_difficulty import DifficultyLevel, compute_difficulty_level
 
     level = compute_difficulty_level(test_user.user_id, db_session)
     assert level == DifficultyLevel.ADVANCED
@@ -84,7 +83,7 @@ def test_compute_difficulty_level_intermediate(db_session, test_user):
     for _ in range(6):
         _add_flashcard(db_session, test_user.user_id, easiness_factor=2.2, repetitions=1)
 
-    from services.adaptive_difficulty import compute_difficulty_level, DifficultyLevel
+    from services.adaptive_difficulty import DifficultyLevel, compute_difficulty_level
 
     level = compute_difficulty_level(test_user.user_id, db_session)
     assert level == DifficultyLevel.INTERMEDIATE
@@ -95,7 +94,7 @@ def test_compute_difficulty_level_beginner(db_session, test_user):
     for _ in range(6):
         _add_flashcard(db_session, test_user.user_id, easiness_factor=1.5, repetitions=1)
 
-    from services.adaptive_difficulty import compute_difficulty_level, DifficultyLevel
+    from services.adaptive_difficulty import DifficultyLevel, compute_difficulty_level
 
     level = compute_difficulty_level(test_user.user_id, db_session)
     assert level == DifficultyLevel.BEGINNER
@@ -110,7 +109,7 @@ def test_compute_difficulty_level_excludes_unreviewed(db_session, test_user):
     for _ in range(6):
         _add_flashcard(db_session, test_user.user_id, easiness_factor=1.5, repetitions=1)
 
-    from services.adaptive_difficulty import compute_difficulty_level, DifficultyLevel
+    from services.adaptive_difficulty import DifficultyLevel, compute_difficulty_level
 
     level = compute_difficulty_level(test_user.user_id, db_session)
     assert level == DifficultyLevel.BEGINNER
@@ -122,7 +121,7 @@ def test_compute_difficulty_level_excludes_unreviewed(db_session, test_user):
 
 
 def test_difficulty_hint_beginner():
-    from services.adaptive_difficulty import difficulty_hint, DifficultyLevel
+    from services.adaptive_difficulty import DifficultyLevel, difficulty_hint
 
     hint = difficulty_hint(DifficultyLevel.BEGINNER)
     assert "beginner" in hint.lower()
@@ -131,7 +130,7 @@ def test_difficulty_hint_beginner():
 
 
 def test_difficulty_hint_intermediate():
-    from services.adaptive_difficulty import difficulty_hint, DifficultyLevel
+    from services.adaptive_difficulty import DifficultyLevel, difficulty_hint
 
     hint = difficulty_hint(DifficultyLevel.INTERMEDIATE)
     assert "intermediate" in hint.lower() or "foundational" in hint.lower()
@@ -139,7 +138,7 @@ def test_difficulty_hint_intermediate():
 
 
 def test_difficulty_hint_advanced():
-    from services.adaptive_difficulty import difficulty_hint, DifficultyLevel
+    from services.adaptive_difficulty import DifficultyLevel, difficulty_hint
 
     hint = difficulty_hint(DifficultyLevel.ADVANCED)
     assert "advanced" in hint.lower()
@@ -148,7 +147,7 @@ def test_difficulty_hint_advanced():
 
 def test_difficulty_hint_all_levels_distinct():
     """All three hints are different strings."""
-    from services.adaptive_difficulty import difficulty_hint, DifficultyLevel
+    from services.adaptive_difficulty import DifficultyLevel, difficulty_hint
 
     hints = {difficulty_hint(lvl) for lvl in DifficultyLevel}
     assert len(hints) == 3

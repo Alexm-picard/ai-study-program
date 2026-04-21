@@ -8,7 +8,7 @@ Usage:
     from workers.preview_generator import generate_preview, FILE_TYPE_TO_MIME
 
     mime = FILE_TYPE_TO_MIME.get(document.file_type.value, "application/octet-stream")
-    result = generate_preview(document.s3_uri, mime)
+    result = generate_preview(document.storage_uri, mime)
     # result == {"type": "image|html|text|audio|unsupported|error", "content": ..., "metadata": ...}
 """
 
@@ -38,7 +38,7 @@ def generate_preview(file_path: str, mime_type: str) -> dict[str, Any]:
     Download a document from storage and generate a preview artifact.
 
     Args:
-        file_path: Supabase Storage path (the s3_uri column on the Document model).
+        file_path: Supabase Storage path (the storage_uri column on the Document model).
         mime_type: MIME type of the file. Use FILE_TYPE_TO_MIME to map from
                    the FileType enum value stored on the document.
 
@@ -271,7 +271,7 @@ def _preview_storage_path(original_path: str, filename: str) -> str:
 def _upload_preview(path: str, data: bytes, content_type: str) -> None:
     """Upload preview bytes to Supabase Storage.  Non-fatal: logs on error."""
     try:
-        from services.storage_client import get_storage_client, StorageUploadError
+        from services.storage_client import StorageUploadError, get_storage_client
 
         storage = get_storage_client()
         try:

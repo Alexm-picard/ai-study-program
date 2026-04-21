@@ -1,0 +1,81 @@
+requests>=2.31.0
+fastapi>=0.115.0,<0.120.0
+python-json-logger>=2.0.0
+uvicorn[standard]>=0.27.0,<0.35.0
+starlette>=0.40.0,<1.0.0
+sqlalchemy>=2.0.25
+psycopg2-binary>=2.9.9
+alembic>=1.13.1
+pydantic>=2.11.0
+pydantic-settings>=2.1.0
+python-multipart>=0.0.6
+PyJWT[crypto]>=2.8.0
+httpx>=0.28.0
+python-dotenv>=1.0.0
+tiktoken>=0.5.2
+python-docx>=1.1.0
+pypdf>=4.0.0
+
+# Supabase (DB + Storage)
+supabase>=2.3.4
+
+# Clerk Authentication
+clerk-backend-api>=2.0.0
+svix>=1.21.0
+
+# pgvector — native Postgres vector similarity search (replaces Pinecone)
+pgvector>=0.3.0
+
+# Redis (Upstash / semantic cache)
+redis>=5.0.1
+
+# Resend Email
+resend>=0.7.2
+
+# PostHog Analytics
+posthog>=3.4.2
+
+# Sentry Error Tracking
+sentry-sdk[fastapi]>=1.40.6
+
+# Cloudflare Workers AI (HTTP calls via httpx, no extra SDK needed)
+
+# Google Drive integration
+google-auth>=2.27.0
+google-auth-oauthlib>=1.2.0
+google-auth-httplib2>=0.2.0
+google-api-python-client>=2.116.0
+cryptography>=42.0.0
+
+# OCR for IMAGE files (pure pip — no system packages needed)
+rapidocr-onnxruntime>=1.2.0
+Pillow>=10.0.0
+
+# Document preview generation
+PyMuPDF>=1.24.0
+mammoth>=1.6.0
+pydub>=0.25.0
+python-magic>=0.4.27
+
+# Security - Input sanitization
+bleach>=6.1.0
+
+# AWS SDK — SQS queue (free tier)
+boto3>=1.34.0
+
+# Rate limiting (replaces hand-rolled RateLimitMiddleware)
+slowapi>=0.1.9
+
+# Circuit breaker (replaces services/circuit_breaker.CircuitBreaker)
+pybreaker>=1.0.0
+
+# Observability — OpenTelemetry + Prometheus
+opentelemetry-sdk>=1.25.0
+opentelemetry-instrumentation-fastapi>=0.46b0
+opentelemetry-instrumentation-sqlalchemy>=0.46b0
+opentelemetry-exporter-otlp>=1.25.0
+prometheus-client>=0.20.0
+
+# Testing utilities
+fakeredis>=2.0.0
+numpy>=1.24.0

@@ -23,11 +23,11 @@ from sqlalchemy.orm import Session
 
 from models.database import get_db
 from services.vector_search import (
-    get_query_plan,
     get_partition_info,
-    refresh_query_stats,
+    get_query_plan,
     get_user_chunk_stats,
     optimize_table_statistics,
+    refresh_query_stats,
 )
 
 

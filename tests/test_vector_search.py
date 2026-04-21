@@ -6,8 +6,8 @@ the <=> operator). The test verifies the query construction logic and
 result mapping.
 """
 
-import sys
 import importlib
+import sys
 from unittest.mock import MagicMock
 from uuid import uuid4
 

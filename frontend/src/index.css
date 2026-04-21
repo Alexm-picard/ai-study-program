@@ -3,6 +3,63 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ─────────────────────────────────────────────────────────────────────────────
+   RETRO NOTEBOOK — semantic alias tokens (matches tailwind.config.js palette)
+   Use var(--color-paper), var(--color-ink), etc. in JS/CSS without coupling to
+   Tailwind class names.
+───────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  --color-paper: #faf9f0;
+  --color-paper-light: #fffef8;
+  --color-paper-dark: #f5f3e8;
+  --color-cream: #f8f7ee;
+  --color-cream-border: #e0d9c8;
+  --color-tan: #d4cdb8;
+  --color-ink: #1c1410;
+  --color-ink-mid: #3d2c22;
+  --color-muted: #8a7f6e;
+  --color-navy: #1a3a5c;
+  --color-sticky: #fef08a;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   RETRO NOTEBOOK — CSS custom properties (design tokens for JS consumption)
+   These mirror the tailwind.config.js retro palette so components can reference
+   var(--retro-*) without coupling to Tailwind class names.
+───────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  /* Colours */
+  --retro-cream:          #faf9f0;
+  --retro-graph-bg:       #f8f7ee;
+  --retro-ink:            #1c1410;
+  --retro-ink-light:      #3d2c22;
+  --retro-navy:           #1a3a5c;
+  --retro-marker:         #c0392b;
+  --retro-chalk-bg:       #1e3320;
+  --retro-chalk-bg-light: #243d29;
+  --retro-sticky-yellow:  #fef08a;
+  --retro-sticky-pink:    #fda4af;
+  --retro-sticky-blue:    #bae6fd;
+  --retro-paper-clip:     #94a3b8;
+  --retro-border:         #e0d9c8;
+  --retro-tape:           rgba(254,240,138,0.75);
+  --retro-rule-line:      rgba(147,197,253,0.4);
+  --retro-rule-margin:    rgba(239,68,68,0.35);
+  --retro-graph-line:     rgba(99,102,241,0.12);
+
+  /* Typography */
+  --font-kalam:   "'Kalam', cursive";
+  --font-patrick: "'Patrick Hand', cursive";
+
+  /* Shadows */
+  --shadow-retro:     2px 3px 8px rgba(0,0,0,0.08);
+  --shadow-retro-md:  3px 4px 12px rgba(0,0,0,0.1);
+  --shadow-sticky:    2px 3px 8px rgba(0,0,0,0.15), 0 1px 0 rgba(255,255,255,0.5) inset;
+  --shadow-stamp:     2px 3px 0 rgba(0,0,0,0.18);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
    DESIGN SYSTEM — Light mode tokens
    Aesthetic: Retro notebook / study journal — Kalam headings, Patrick Hand body
 ───────────────────────────────────────────────────────────────────────────── */
@@ -1219,4 +1276,13 @@ html:not(.dark) .landing-footer .hover\:text-zinc-300:hover { color: #18181b; }
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+}
+
+/* Hero CTA button — hover via CSS instead of JS DOM mutation */
+.cta-sticky {
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+.cta-sticky:hover {
+  transform: rotate(0deg) translateY(-3px) !important;
+  box-shadow: 4px 7px 0 rgba(0,0,0,0.22) !important;
 }

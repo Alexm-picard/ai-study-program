@@ -5,9 +5,9 @@ Redis is mocked using MagicMock. The real module is imported directly,
 bypassing the conftest stub.
 """
 
+import importlib
 import json
 import sys
-import importlib
 import time
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
@@ -572,13 +572,17 @@ class TestGetSemanticCacheManager:
 class TestSemanticCacheManagerInit:
     def test_creates_single_redis_instance_when_no_client_provided(self, mod):
         """When redis_client is None and use_cluster=False, creates redis.from_url client."""
+        import importlib
+
+        manager_mod = importlib.import_module("services.semantic_cache.manager")
+
         mock_secrets = MagicMock()
         mock_secrets.get_redis_config.return_value = {"url": "redis://localhost:6379/0"}
 
         mock_redis_from_url = MagicMock()
 
-        with patch.object(mod, "get_secrets_manager", return_value=mock_secrets):
-            with patch.object(mod.redis, "from_url", return_value=mock_redis_from_url):
+        with patch.object(manager_mod, "get_secrets_manager", return_value=mock_secrets):
+            with patch.object(manager_mod.redis, "from_url", return_value=mock_redis_from_url):
                 cache = mod.SemanticCacheManager(redis_client=None, use_cluster=False)
 
         assert cache.redis_client is mock_redis_from_url
@@ -586,6 +590,10 @@ class TestSemanticCacheManagerInit:
 
     def test_creates_cluster_instance_when_use_cluster_is_true(self, mod):
         """When redis_client is None and use_cluster=True, creates RedisCluster."""
+        import importlib
+
+        manager_mod = importlib.import_module("services.semantic_cache.manager")
+
         mock_secrets = MagicMock()
         cluster_nodes = [
             {"host": "localhost", "port": 7001},
@@ -595,8 +603,10 @@ class TestSemanticCacheManagerInit:
 
         mock_cluster_instance = MagicMock()
 
-        with patch.object(mod, "get_secrets_manager", return_value=mock_secrets):
-            with patch.object(mod, "RedisCluster", return_value=mock_cluster_instance) as mock_cls:
+        with patch.object(manager_mod, "get_secrets_manager", return_value=mock_secrets):
+            with patch.object(
+                manager_mod, "RedisCluster", return_value=mock_cluster_instance
+            ) as mock_cls:
                 cache = mod.SemanticCacheManager(redis_client=None, use_cluster=True)
 
         assert cache.redis_client is mock_cluster_instance
@@ -605,13 +615,19 @@ class TestSemanticCacheManagerInit:
 
     def test_creates_cluster_with_default_nodes_when_config_has_none(self, mod):
         """Cluster mode uses default localhost:7001-7003 when config has no cluster_nodes."""
+        import importlib
+
+        manager_mod = importlib.import_module("services.semantic_cache.manager")
+
         mock_secrets = MagicMock()
         mock_secrets.get_redis_config.return_value = {}  # no cluster_nodes key
 
         mock_cluster_instance = MagicMock()
 
-        with patch.object(mod, "get_secrets_manager", return_value=mock_secrets):
-            with patch.object(mod, "RedisCluster", return_value=mock_cluster_instance) as mock_cls:
+        with patch.object(manager_mod, "get_secrets_manager", return_value=mock_secrets):
+            with patch.object(
+                manager_mod, "RedisCluster", return_value=mock_cluster_instance
+            ) as mock_cls:
                 cache = mod.SemanticCacheManager(redis_client=None, use_cluster=True)
 
         call_kwargs = mock_cls.call_args[1]

@@ -7,18 +7,20 @@ construction, confidence calculation, cache serialization) is exercised
 without hitting real services.
 """
 
+import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from services.rag_engine import (
+_STUB_USER_ID = str(uuid.UUID("00000000-0000-0000-0000-000000000001"))
+
+from services.rag import (
     ChunkReference,
     RAGQueryEngine,
     RAGResponse,
     TutoringMode,
     get_rag_engine,
 )
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -42,7 +44,7 @@ def engine():
     for MagicMock() instances, the default cache mock returns _CacheMiss()
     (a plain object that is NOT a MagicMock instance).
     """
-    import services.rag_engine as rag_mod
+    import services.rag as rag_mod
 
     original = rag_mod._rag_engine_instance
     rag_mod._rag_engine_instance = None
@@ -61,9 +63,9 @@ def engine():
     mock_llm.generate_flashcards = AsyncMock(return_value=[{"question": "Q?", "answer": "A."}])
 
     with (
-        patch("services.rag_engine.get_embedding_generator", return_value=mock_embedding_gen),
-        patch("services.rag_engine.get_semantic_cache_manager", return_value=mock_cache),
-        patch("services.rag_engine.get_llm_service", return_value=mock_llm),
+        patch("services.rag.engine.get_embedding_generator", return_value=mock_embedding_gen),
+        patch("services.rag.engine.get_semantic_cache_manager", return_value=mock_cache),
+        patch("services.rag.engine.get_llm_service", return_value=mock_llm),
     ):
         e = RAGQueryEngine()
         e.embedding_generator = mock_embedding_gen
@@ -133,7 +135,7 @@ async def test_query_returns_cached_response_on_exact_match(engine):
     isinstance(result, CacheHit) == isinstance(result, MagicMock).  We use
     the real CacheHit imported in rag_engine to ensure the isinstance check works.
     """
-    from services.rag_engine import CacheHit
+    from services.semantic_cache import CacheHit
 
     cached_data = {
         "answer": "Cached answer",
@@ -146,7 +148,7 @@ async def test_query_returns_cached_response_on_exact_match(engine):
     engine.cache_manager.check_exact_match_cache.return_value = mock_hit
 
     mock_db = MagicMock()
-    response = await engine.query("What is Python?", user_id="user-1-stub", db=mock_db)
+    response = await engine.query("What is Python?", user_id=_STUB_USER_ID, db=mock_db)
 
     assert response.answer == "Cached answer"
     assert response.cached is True
@@ -162,7 +164,7 @@ async def test_query_returns_semantic_cache_response(engine):
     """
     Semantic cache hit path: exact match misses, semantic match succeeds.
     """
-    from services.rag_engine import CacheHit
+    from services.semantic_cache import CacheHit
 
     cached_data = {
         "answer": "Semantic cached answer",
@@ -179,7 +181,7 @@ async def test_query_returns_semantic_cache_response(engine):
     engine.cache_manager.check_cache.return_value = CacheHit(response=cached_data, similarity=0.97)
 
     mock_db = MagicMock()
-    response = await engine.query("What is Python?", user_id="user-1-stub", db=mock_db)
+    response = await engine.query("What is Python?", user_id=_STUB_USER_ID, db=mock_db)
 
     assert response.answer == "Semantic cached answer"
     assert response.cached is True
@@ -196,7 +198,7 @@ async def test_query_returns_no_info_response_when_pgvector_empty(engine):
 
     mock_db = MagicMock()
     valid_user_id = str(uuid.uuid4())
-    with patch("services.rag_engine.vector_search", return_value=[]):
+    with patch("services.rag.engine.vector_search", return_value=[]):
         response = await engine.query("What is Python?", user_id=valid_user_id, db=mock_db)
 
     assert "don't have enough information" in response.answer
@@ -220,7 +222,7 @@ async def test_query_runs_full_pipeline_when_pgvector_has_results(engine):
     mock_db = MagicMock()
     valid_user_id = str(uuid.uuid4())
 
-    with patch("services.rag_engine.vector_search", return_value=[result1, result2]):
+    with patch("services.rag.engine.vector_search", return_value=[result1, result2]):
         response = await engine.query("What is Python?", user_id=valid_user_id, db=mock_db)
 
     assert response.answer == "Full answer"
@@ -237,7 +239,7 @@ async def test_query_caches_response_after_llm_call(engine):
     mock_db = MagicMock()
     valid_user_id = str(uuid.uuid4())
 
-    with patch("services.rag_engine.vector_search", return_value=[result1]):
+    with patch("services.rag.engine.vector_search", return_value=[result1]):
         await engine.query("What is Python?", user_id=valid_user_id, db=mock_db)
 
     assert engine.cache_manager.store_cache.called
@@ -251,7 +253,7 @@ async def test_query_skips_cache_when_conversation_history_provided(engine):
     history = [{"role": "user", "content": "prev"}, {"role": "assistant", "content": "ans"}]
     valid_user_id = str(uuid.uuid4())
 
-    with patch("services.rag_engine.vector_search", return_value=[]):
+    with patch("services.rag.engine.vector_search", return_value=[]):
         await engine.query(
             "Follow-up?", user_id=valid_user_id, db=mock_db, conversation_history=history
         )
@@ -271,7 +273,7 @@ def test_pgvector_search_calls_vector_search_with_user_id(engine):
 
     user_uuid = uuid.uuid4()
     mock_db = MagicMock()
-    with patch("services.rag_engine.vector_search", return_value=[]) as mock_vs:
+    with patch("services.rag.engine.vector_search", return_value=[]) as mock_vs:
         engine._pgvector_search([0.1] * 1024, str(user_uuid), mock_db)
     mock_vs.assert_called_once()
     call_kwargs = mock_vs.call_args[1]
@@ -284,7 +286,7 @@ def test_pgvector_search_adds_document_id_filter_when_provided(engine):
     user_uuid = uuid.uuid4()
     doc_uuid = uuid.uuid4()
     mock_db = MagicMock()
-    with patch("services.rag_engine.vector_search", return_value=[]) as mock_vs:
+    with patch("services.rag.engine.vector_search", return_value=[]) as mock_vs:
         engine._pgvector_search([0.1] * 1024, str(user_uuid), mock_db, document_id=str(doc_uuid))
     call_kwargs = mock_vs.call_args[1]
     assert call_kwargs["document_id"] == doc_uuid
@@ -300,7 +302,7 @@ def test_pgvector_search_returns_empty_when_no_matches(engine):
     import uuid
 
     mock_db = MagicMock()
-    with patch("services.rag_engine.vector_search", return_value=[]):
+    with patch("services.rag.engine.vector_search", return_value=[]):
         results = engine._pgvector_search([0.1] * 1024, str(uuid.uuid4()), mock_db)
     assert results == []
 
@@ -505,7 +507,7 @@ def test_build_response_from_cache_deserializes_source_chunks(engine):
 
 
 def test_get_rag_engine_returns_same_instance():
-    import services.rag_engine as rag_mod
+    import services.rag as rag_mod
 
     original = rag_mod._rag_engine_instance
     rag_mod._rag_engine_instance = None

@@ -5,40 +5,66 @@ import logging
 import threading
 import time
 import uuid
-from typing import Callable, Optional
+from collections.abc import Callable
+from typing import Optional
 
-import sentry_sdk
 from fastapi import Request, Response, status
 from fastapi.responses import JSONResponse
-from starlette.middleware.base import BaseHTTPMiddleware
 from redis import Redis
+from starlette.middleware.base import BaseHTTPMiddleware
 
 logger = logging.getLogger(__name__)
+
+# Imported at module level so JWTContextMiddleware.dispatch can use it by name
+# and tests can patch api.middleware._validate_clerk_token_sync.
+from api.auth import _validate_clerk_token_sync  # noqa: F401,E402
 
 # ---------------------------------------------------------------------------
 # In-process fallback rate limiter used when Redis is unavailable.
 # Tracks (identifier → deque of timestamps) with a threading lock.
+# Bounded to _LOCAL_MAX_KEYS entries via LRU eviction to prevent unbounded
+# memory growth when many unique IPs are seen (e.g. during a DDoS).
 # ---------------------------------------------------------------------------
-_local_windows: dict[str, collections.deque] = collections.defaultdict(lambda: collections.deque())
+_LOCAL_MAX_KEYS = 10_000
+_local_windows: collections.OrderedDict[str, collections.deque] = collections.OrderedDict()
 _local_lock = threading.Lock()
 
+
 from api.config import settings
-from api.auth import validate_clerk_token
-from services.monitoring import get_metrics_collector
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """
-    Rate limiting middleware.
+    Per-user, per-endpoint-tier rate limiting middleware.
 
-    Enforces 100 requests per minute per user.
-    Returns 429 status when limit exceeded.
+    Endpoints are grouped into tiers with different limits:
+      - "upload"  : /documents/upload → 10 requests/hour
+      - "ai"      : /study/query, /study/chat/* → 60 requests/minute
+      - "default" : all other paths → 100 requests/minute (configurable via settings)
+
+    Premium users (flag stored in Redis key "premium:{user_id}") receive a 3×
+    multiplier on all tier limits.
+
+    Successful responses include X-RateLimit-Limit, X-RateLimit-Remaining, and
+    X-RateLimit-Reset headers.  Rejected requests also carry Retry-After.
     """
+
+    # (limit_per_window, window_seconds)
+    _ENDPOINT_TIERS: dict[str, tuple[int, int]] = {
+        "upload": (10, 3600),  # 10/hour
+        "ai": (60, 60),  # 60/minute
+        "default": (100, 60),  # 100/minute (overridden by settings below)
+    }
+
+    _UPLOAD_PATHS = {"/documents/upload"}
+    _AI_PATHS_PREFIXES = ("/study/query", "/study/chat")
 
     def __init__(self, app, redis_client: Optional[Redis] = None):
         super().__init__(app)
-        self.rate_limit = settings.rate_limit_per_minute
-        self.window_seconds = 60
+        # Allow settings override on the default tier
+        self._ENDPOINT_TIERS = dict(self._ENDPOINT_TIERS)
+        self._ENDPOINT_TIERS["default"] = (settings.rate_limit_per_minute, 60)
+
         if redis_client:
             self.redis_client = redis_client
         else:
@@ -48,224 +74,202 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 logger.warning("Redis unavailable, rate limiting disabled: %s", e)
                 self.redis_client = None
 
+    def _tier_for_path(self, path: str) -> str:
+        if path in self._UPLOAD_PATHS:
+            return "upload"
+        if any(path.startswith(p) for p in self._AI_PATHS_PREFIXES):
+            return "ai"
+        return "default"
+
+    def _is_premium(self, user_id: str) -> bool:
+        """Check Redis for the premium flag.  Fails open on any error."""
+        if not self.redis_client or not user_id:
+            return False
+        try:
+            return bool(self.redis_client.get(f"premium:{user_id}"))
+        except Exception:
+            return False
+
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
-        """Process request with rate limiting."""
-        # Skip rate limiting for health check and auth endpoints
-        if request.url.path in ["/health", "/", "/docs", "/openapi.json"]:
+        """Process request with per-user, per-tier rate limiting."""
+        # Skip rate limiting for health / docs / root
+        if request.url.path in {"/health", "/", "/docs", "/openapi.json", "/redoc"}:
             return await call_next(request)
 
-        # Extract Clerk user ID (sub claim) from JWT token if present
-        user_id = None
-        auth_header = request.headers.get("Authorization")
+        # JWTContextMiddleware runs first and sets request.state.clerk_user_id on success.
+        user_id: Optional[str] = getattr(request.state, "clerk_user_id", None)
 
-        if auth_header and auth_header.startswith("Bearer "):
-            token = auth_header.split(" ")[1]
-            try:
-                payload = validate_clerk_token(token)
-                user_id = payload.get("sub")
-            except Exception:
-                # Invalid token — let the endpoint handle authentication
-                pass
+        identifier = user_id or (request.client.host if request.client else "anon")
 
-        # Use IP address as fallback if no user ID
-        identifier = (
-            user_id if user_id else (request.client.host if request.client else "test-client")
-        )
+        tier = self._tier_for_path(request.url.path)
+        limit, window = self._ENDPOINT_TIERS[tier]
 
-        # Check rate limit — Redis if available, local fallback otherwise
-        if not self._check_rate_limit(identifier):
-            # Calculate retry-after time
-            retry_after = self._get_retry_after(identifier)
+        # Premium users get 3× the limit
+        if user_id and self._is_premium(user_id):
+            limit = limit * 3
 
+        allowed, remaining, reset_ts = self._check_rate_limit(identifier, tier, limit, window)
+
+        if not allowed:
+            retry_after = max(1, reset_ts - int(time.time()))
             return JSONResponse(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 content={
-                    "detail": "Rate limit exceeded. Maximum 100 requests per minute.",
+                    "detail": f"Rate limit exceeded. Retry after {retry_after}s.",
                     "retry_after": retry_after,
                 },
-                headers={"Retry-After": str(retry_after)},
+                headers={
+                    "Retry-After": str(retry_after),
+                    "X-RateLimit-Limit": str(limit),
+                    "X-RateLimit-Remaining": "0",
+                    "X-RateLimit-Reset": str(reset_ts),
+                },
             )
 
-        # Process request
         response = await call_next(request)
+
+        # Inject rate limit headers on successful response
+        response.headers["X-RateLimit-Limit"] = str(limit)
+        response.headers["X-RateLimit-Remaining"] = str(remaining)
+        response.headers["X-RateLimit-Reset"] = str(reset_ts)
+
         return response
 
-    def _check_rate_limit(self, identifier: str) -> bool:
-        """Check if request is within rate limit.
+    def _check_rate_limit(
+        self, identifier: str, tier: str, limit: int, window: int
+    ) -> tuple[bool, int, int]:
+        """
+        Check the sliding-window rate limit for (identifier, tier).
 
-        Tries Redis first (distributed, persistent).  Falls back to an
-        in-process sliding-window deque only when Redis was configured but
-        threw a runtime error, so rate limiting is never silently bypassed
-        on a live server.  When Redis was never configured (e.g. tests /
-        local dev), fail open to preserve the original behaviour.
-
-        Returns True if within limit, False if exceeded.
+        Returns (allowed, remaining, reset_unix_ts).
         """
         if self.redis_client:
             try:
-                return self._check_redis(identifier)
+                return self._check_redis(identifier, tier, limit, window)
             except Exception as e:
-                logger.warning(
-                    "Redis rate-limit check failed, falling back to local limiter: %s", e
-                )
-                return self._check_local(identifier)
+                logger.warning("Redis rate-limit check failed, falling back to local: %s", e)
+                return self._check_local(identifier, tier, limit, window)
 
         # Redis not configured — fail open
-        return True
+        return True, limit - 1, int(time.time()) + window
 
-    def _check_redis(self, identifier: str) -> bool:
-        """Sliding-window rate limit via Redis sorted set."""
-        key = f"rate_limit:{identifier}"
-        current_time = int(time.time())
-        window_start = current_time - self.window_seconds
+    def _check_redis(
+        self, identifier: str, tier: str, limit: int, window: int
+    ) -> tuple[bool, int, int]:
+        """Sliding-window rate limit via Redis sorted set, returning (allowed, remaining, reset)."""
+        key = f"rate_limit:{tier}:{identifier}"
+        now = int(time.time())
+        window_start = now - window
 
         self.redis_client.zremrangebyscore(key, 0, window_start)
         request_count = self.redis_client.zcard(key)
 
-        if request_count >= self.rate_limit:
-            return False
+        reset_ts = now + window
+        if request_count >= limit:
+            # Get oldest entry timestamp to compute actual reset time
+            oldest = self.redis_client.zrange(key, 0, 0, withscores=True)
+            if oldest:
+                reset_ts = int(oldest[0][1]) + window
+            return False, 0, reset_ts
 
-        member = f"{current_time}:{uuid.uuid4()}"
-        self.redis_client.zadd(key, {member: current_time})
-        self.redis_client.expire(key, self.window_seconds)
-        return True
+        member = f"{now}:{uuid.uuid4()}"
+        self.redis_client.zadd(key, {member: now})
+        self.redis_client.expire(key, window)
+        remaining = max(0, limit - request_count - 1)
+        return True, remaining, reset_ts
 
-    def _check_local(self, identifier: str) -> bool:
+    def _check_local(
+        self, identifier: str, tier: str, limit: int, window: int
+    ) -> tuple[bool, int, int]:
         """Sliding-window rate limit using an in-process deque (Redis fallback)."""
         now = time.time()
-        window_start = now - self.window_seconds
+        window_start = now - window
+        key = f"{tier}:{identifier}"
 
         with _local_lock:
-            dq = _local_windows[identifier]
-            # Evict timestamps outside the current window
+            # LRU-bounded lookup
+            if key in _local_windows:
+                _local_windows.move_to_end(key)
+                dq = _local_windows[key]
+            else:
+                if len(_local_windows) >= _LOCAL_MAX_KEYS:
+                    _local_windows.popitem(last=False)
+                dq = collections.deque()
+                _local_windows[key] = dq
+
             while dq and dq[0] <= window_start:
                 dq.popleft()
 
-            if len(dq) >= self.rate_limit:
-                return False
+            reset_ts = int(dq[0]) + window if dq else int(now) + window
+
+            if len(dq) >= limit:
+                return False, 0, reset_ts
 
             dq.append(now)
-        return True
+            remaining = max(0, limit - len(dq))
 
-    def _get_retry_after(self, identifier: str) -> int:
-        """Get seconds until the oldest request in the window expires."""
-        if self.redis_client:
-            try:
-                key = f"rate_limit:{identifier}"
-                oldest = self.redis_client.zrange(key, 0, 0, withscores=True)
-                if oldest:
-                    oldest_time = int(oldest[0][1])
-                    retry_after = self.window_seconds - (int(time.time()) - oldest_time)
-                    return max(1, retry_after)
-                return 1
-            except Exception:
-                pass
-
-        # Local fallback
-        with _local_lock:
-            dq = _local_windows.get(identifier)
-            if dq:
-                oldest_time = dq[0]
-                retry_after = self.window_seconds - (time.time() - oldest_time)
-                return max(1, int(retry_after))
-
-        return self.window_seconds
+        return True, remaining, int(now) + window
 
 
-class AuthenticationMiddleware(BaseHTTPMiddleware):
+class JWTContextMiddleware(BaseHTTPMiddleware):
     """
-    JWT authentication middleware.
+    Lightweight JWT context middleware.
 
-    Validates JWT tokens on protected endpoints.
-    Adds user context to request state.
+    Runs before RateLimitMiddleware so that a single JWKS verification is shared
+    by both rate limiting and the get_current_user dependency. Sets
+    ``request.state.clerk_user_id`` on success; silently skips on any failure so
+    unauthenticated routes are unaffected.
     """
 
-    # Endpoints that don't require authentication
-    PUBLIC_PATHS = [
-        "/",
-        "/health",
-        "/docs",
-        "/openapi.json",
-        "/redoc",
-        "/auth/webhooks",
-    ]
+    _SKIP = frozenset({"/health", "/ready", "/", "/docs", "/openapi.json", "/redoc"})
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
-        """Process request with authentication check."""
-        # Skip authentication for public paths
-        if any(request.url.path.startswith(path) for path in self.PUBLIC_PATHS):
+        if request.url.path not in self._SKIP:
+            auth_header = request.headers.get("Authorization", "")
+            if auth_header.startswith("Bearer "):
+                token = auth_header[7:]
+                try:
+                    import asyncio as _asyncio
+
+                    payload = await _asyncio.to_thread(_validate_clerk_token_sync, token)
+                    clerk_user_id = payload.get("sub")
+                    if clerk_user_id:
+                        request.state.clerk_user_id = clerk_user_id
+                except Exception as exc:
+                    logger.debug("JWTContextMiddleware: token invalid, skipping: %s", exc)
+        return await call_next(request)
+
+
+class TraceMiddleware(BaseHTTPMiddleware):
+    """
+    Per-request pipeline tracing middleware.
+
+    Records every request in a bounded in-memory ring buffer (1 000 entries).
+    The trace is keyed by X-Request-ID so it can be retrieved via
+    ``GET /internal/trace/{request_id}`` for debugging slow RAG queries.
+
+    Downstream code (e.g. RAGQueryEngine) can call
+    ``api.tracing.add_stage(request_id, name, ms)`` to annotate individual
+    pipeline steps with their wall-clock time.
+    """
+
+    # Skip health/metrics paths to avoid polluting the trace store.
+    _SKIP = frozenset({"/health", "/ready", "/metrics", "/favicon.ico"})
+
+    async def dispatch(self, request: Request, call_next: Callable) -> Response:
+        from api.correlation import request_id_var
+        from api.tracing import finish_trace, start_trace
+
+        path = request.url.path
+        if path in self._SKIP:
             return await call_next(request)
 
-        # Extract token from Authorization header
-        auth_header = request.headers.get("Authorization")
-
-        if not auth_header or not auth_header.startswith("Bearer "):
-            return JSONResponse(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                content={"detail": "Missing or invalid authorization header"},
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-
-        token = auth_header.split(" ")[1]
-
+        req_id = request_id_var.get("-")
+        start_trace(req_id, request.method, path)
         try:
-            # Validate Clerk JWT and extract sub claim as user_id
-            payload = validate_clerk_token(token)
-
-            user_id = payload.get("sub")
-
-            if not user_id:
-                raise ValueError("Missing sub claim in token")
-
-            # Store Clerk user ID (string like user_xxxx) in request state
-            request.state.user_id = user_id
-
-            # Set Sentry user context so errors are linked to the Clerk user
-            sentry_sdk.set_user({"id": user_id})
-
-        except Exception as e:
-            logger.debug("Could not validate credentials: %s", e)
-            return JSONResponse(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                content={"detail": "Could not validate credentials"},
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-
-        # Process request
-        response = await call_next(request)
-        return response
-
-
-class MetricsMiddleware(BaseHTTPMiddleware):
-    """
-    Metrics collection middleware.
-
-    Automatically records:
-    - Request latency (P50, P95, P99) for all endpoints
-    - Error rates (5xx responses)
-    - Request counts
-    """
-
-    async def dispatch(self, request: Request, call_next: Callable) -> Response:
-        """Process request and collect metrics."""
-        # Record start time
-        start_time = time.time()
-
-        # Process request
-        response = await call_next(request)
-
-        # Calculate latency in milliseconds
-        latency_ms = (time.time() - start_time) * 1000
-
-        # Get metrics collector
-        metrics = get_metrics_collector()
-
-        # Record latency for this endpoint
-        endpoint = request.url.path
-        metrics.record_latency(endpoint, latency_ms)
-
-        # Record error if 5xx status code
-        is_error = 500 <= response.status_code < 600
-        metrics.record_request(is_error=is_error)
-
-        return response
+            response = await call_next(request)
+            finish_trace(req_id, response.status_code)
+            return response
+        except Exception:
+            finish_trace(req_id, 500)
+            raise

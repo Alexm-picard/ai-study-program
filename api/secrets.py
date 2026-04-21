@@ -10,8 +10,9 @@ Supabase / Clerk / Pinecone / Upstash stack.
 """
 
 import os
-from typing import Optional
 from functools import lru_cache
+from typing import Optional
+
 from dotenv import load_dotenv
 
 # Load environment variables from .env file
@@ -21,9 +22,9 @@ load_dotenv()
 class SecretsManager:
     """Manages application secrets from environment variables."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.environment = os.getenv("ENVIRONMENT", "development")
-        self._secrets_cache: dict = {}
+        self._secrets_cache: dict[str, Optional[str]] = {}
 
     def get_secret(self, secret_name: str, default: Optional[str] = None) -> Optional[str]:
         """
@@ -39,7 +40,7 @@ class SecretsManager:
         if secret_name in self._secrets_cache:
             return self._secrets_cache[secret_name]
 
-        value = os.getenv(secret_name, default)
+        value: Optional[str] = os.getenv(secret_name, default)
         self._secrets_cache[secret_name] = value
         return value
 
@@ -52,7 +53,9 @@ class SecretsManager:
 
     def get_redis_url(self) -> str:
         """Get Redis connection URL."""
-        return self.get_secret("REDIS_URL", "redis://localhost:6379/0")
+        return (
+            self.get_secret("REDIS_URL", "redis://localhost:6379/0") or "redis://localhost:6379/0"
+        )
 
     def get_secret_key(self) -> str:
         """Get application secret key for JWT signing."""
@@ -64,7 +67,7 @@ class SecretsManager:
             import secrets
 
             return secrets.token_urlsafe(32)
-        return secret_key
+        return secret_key or ""
 
     def get_redis_config(self) -> dict:
         """Get Redis configuration."""
@@ -90,7 +93,7 @@ class SecretsManager:
 
 
 # Singleton instance
-@lru_cache()
+@lru_cache
 def get_secrets_manager() -> SecretsManager:
     """Get singleton instance of SecretsManager."""
     return SecretsManager()

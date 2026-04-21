@@ -6,7 +6,6 @@ struggles (low easiness factor or repeated failures), grouped by source document
 
 import logging
 from dataclasses import dataclass, field
-from typing import List
 from uuid import UUID
 
 from sqlalchemy import func
@@ -28,7 +27,7 @@ class WeakTopic:
     document_title: str
     card_count: int
     avg_easiness_factor: float
-    sample_questions: List[str]
+    sample_questions: list[str]
 
 
 @dataclass
@@ -36,7 +35,7 @@ class GapReport:
     """Aggregated gap report for a user."""
 
     user_id: str
-    weak_topics: List[WeakTopic] = field(default_factory=list)
+    weak_topics: list[WeakTopic] = field(default_factory=list)
     total_cards_analyzed: int = 0
     struggling_card_count: int = 0
 
@@ -57,9 +56,9 @@ def detect_gaps(user_id: UUID, db: Session, limit: int = 10) -> GapReport:
     Returns:
         GapReport summarising weak areas with sample questions.
     """
-    from models.flashcard import Flashcard
     from models.chunk import Chunk
     from models.document import Document
+    from models.flashcard import Flashcard
 
     total_cards = (
         db.query(func.count(Flashcard.card_id)).filter(Flashcard.user_id == user_id).scalar() or 0
@@ -98,7 +97,7 @@ def detect_gaps(user_id: UUID, db: Session, limit: int = 10) -> GapReport:
         or 0
     )
 
-    weak_topics: List[WeakTopic] = []
+    weak_topics: list[WeakTopic] = []
     for row in struggling:
         # Fetch up to 3 sample questions for this document
         sample_cards = (

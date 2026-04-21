@@ -5,12 +5,10 @@ All tests use the shared `client` fixture which injects a test user and
 overrides get_db and get_current_user.
 """
 
-from datetime import datetime, timedelta
-
+from datetime import datetime, timedelta, timezone
 
 from models.document import Document, FileType, ProcessingStatus
 from models.flashcard import Flashcard
-
 
 # ---------------------------------------------------------------------------
 # GET /user/export
@@ -33,10 +31,10 @@ def test_export_includes_documents(client, db_session, test_user):
         user_id=test_user.user_id,
         title="My Notes",
         file_type=FileType.TEXT,
-        s3_uri="supabase://bucket/path/file.txt",
+        storage_uri="supabase://bucket/path/file.txt",
         file_size=1234,
         processing_status=ProcessingStatus.COMPLETED,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(doc)
     db_session.commit()
@@ -53,11 +51,11 @@ def test_export_excludes_soft_deleted_documents(client, db_session, test_user):
         user_id=test_user.user_id,
         title="Deleted Doc",
         file_type=FileType.TEXT,
-        s3_uri="supabase://bucket/path/file.txt",
+        storage_uri="supabase://bucket/path/file.txt",
         file_size=500,
         processing_status=ProcessingStatus.PENDING,
-        deleted_at=datetime.utcnow(),
-        created_at=datetime.utcnow(),
+        deleted_at=datetime.now(timezone.utc),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(doc)
     db_session.commit()
@@ -76,7 +74,7 @@ def test_export_includes_flashcards(client, db_session, test_user):
         user_id=test_user.user_id,  # UUID works with SQLite backend
         question="Q?",
         answer="A.",
-        next_review_time=datetime.utcnow(),
+        next_review_time=datetime.now(timezone.utc),
     )
     db_session.add(card)
     db_session.commit()
@@ -120,9 +118,9 @@ def test_delete_account_soft_deletes_documents(client, db_session, test_user):
         user_id=test_user.user_id,
         title="Doc to delete",
         file_type=FileType.PDF,
-        s3_uri="supabase://bucket/path/file.pdf",
+        storage_uri="supabase://bucket/path/file.pdf",
         file_size=2048,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(doc)
     db_session.commit()
@@ -135,7 +133,7 @@ def test_delete_account_soft_deletes_documents(client, db_session, test_user):
 
 
 def test_delete_account_returns_400_when_already_deleted(client, db_session, test_user):
-    test_user.deleted_at = datetime.utcnow()
+    test_user.deleted_at = datetime.now(timezone.utc)
     db_session.commit()
 
     response = client.delete("/user/account")
@@ -150,8 +148,8 @@ def test_delete_account_returns_400_when_already_deleted(client, db_session, tes
 
 def test_recover_account_restores_user(client, db_session, test_user):
     # First delete it
-    test_user.deleted_at = datetime.utcnow()
-    test_user.permanent_delete_at = datetime.utcnow() + timedelta(days=30)
+    test_user.deleted_at = datetime.now(timezone.utc)
+    test_user.permanent_delete_at = datetime.now(timezone.utc) + timedelta(days=30)
     db_session.commit()
 
     response = client.post("/user/account/recover")
@@ -170,8 +168,8 @@ def test_recover_account_returns_400_when_not_deleted(client, test_user):
 
 
 def test_recover_account_returns_410_when_recovery_period_expired(client, db_session, test_user):
-    test_user.deleted_at = datetime.utcnow() - timedelta(days=31)
-    test_user.permanent_delete_at = datetime.utcnow() - timedelta(days=1)
+    test_user.deleted_at = datetime.now(timezone.utc) - timedelta(days=31)
+    test_user.permanent_delete_at = datetime.now(timezone.utc) - timedelta(days=1)
     db_session.commit()
 
     response = client.post("/user/account/recover")
@@ -179,7 +177,7 @@ def test_recover_account_returns_410_when_recovery_period_expired(client, db_ses
 
 
 def test_recover_account_also_restores_documents(client, db_session, test_user):
-    deleted_at = datetime.utcnow()
+    deleted_at = datetime.now(timezone.utc)
     test_user.deleted_at = deleted_at
     test_user.permanent_delete_at = deleted_at + timedelta(days=30)
     db_session.commit()
@@ -188,7 +186,7 @@ def test_recover_account_also_restores_documents(client, db_session, test_user):
         user_id=test_user.user_id,
         title="Doc to recover",
         file_type=FileType.TEXT,
-        s3_uri="supabase://bucket/path/file.txt",
+        storage_uri="supabase://bucket/path/file.txt",
         file_size=100,
         deleted_at=deleted_at,
         permanent_delete_at=deleted_at + timedelta(days=30),

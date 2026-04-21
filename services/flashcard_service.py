@@ -6,8 +6,8 @@ now stored in the `flashcards` table in Supabase Postgres via SQLAlchemy.
 
 import logging
 import uuid
-from datetime import datetime
-from typing import List, Optional, Union
+from datetime import datetime, timezone
+from typing import Optional, Union
 
 from sqlalchemy.orm import Session
 
@@ -61,26 +61,27 @@ class FlashcardService:
     def _find_duplicate(
         self, db: Session, user_id: Union[uuid.UUID, str], question: str
     ) -> Optional[Flashcard]:
-        """Check if user already has a flashcard with a similar question.
+        """Check if user already has a flashcard with an identical normalised question.
 
-        Loads the user's recent cards and compares normalized question text.
-        Uses in-memory comparison to avoid DB-specific text functions.
+        Uses a DB-level lower() comparison so only matching rows are loaded —
+        O(1) instead of loading up to 200 cards into memory.  The functional
+        index ix_flashcards_user_id_question_lower (added in migration
+        a1b2c3d4e5f6) makes this query fast at scale.
         """
+        from sqlalchemy import func
+
         norm_q = self._normalize_question(question)
         if not norm_q:
             return None
 
-        recent_cards = (
+        return (
             db.query(Flashcard)
-            .filter(Flashcard.user_id == user_id)
-            .order_by(Flashcard.created_at.desc())
-            .limit(200)
-            .all()
+            .filter(
+                Flashcard.user_id == user_id,
+                func.lower(Flashcard.question) == norm_q,
+            )
+            .first()
         )
-        for card in recent_cards:
-            if self._normalize_question(card.question) == norm_q:
-                return card
-        return None
 
     # ------------------------------------------------------------------
     # Public API
@@ -145,7 +146,7 @@ class FlashcardService:
             easiness_factor=adjusted_ef,
             interval=1,
             repetitions=0,
-            next_review_time=datetime.utcnow(),
+            next_review_time=datetime.now(timezone.utc),
         )
 
         db = self._get_db()
@@ -153,7 +154,7 @@ class FlashcardService:
             db.add(card)
             db.commit()
             db.refresh(card)
-            logger.info(f"Created flashcard {card.card_id} for user {user_id}")
+            logger.info("Created flashcard %s for user %s", card.card_id, user_id)
             return card
         except Exception:
             db.rollback()
@@ -177,7 +178,7 @@ class FlashcardService:
         finally:
             self._close_db(db)
 
-    def get_due_cards(self, user_id: Union[uuid.UUID, str], limit: int = 20) -> List[Flashcard]:
+    def get_due_cards(self, user_id: Union[uuid.UUID, str], limit: int = 20) -> list[Flashcard]:
         """
         Get flashcards due for review for a user.
 
@@ -194,7 +195,7 @@ class FlashcardService:
         Returns:
             List of due Flashcard instances ordered by next_review_time ASC.
         """
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         db = self._get_db()
         try:
             cards = (
@@ -207,7 +208,7 @@ class FlashcardService:
                 .limit(limit)
                 .all()
             )
-            logger.info(f"Found {len(cards)} due cards for user {user_id}")
+            logger.info("Found %s due cards for user %s", len(cards), user_id)
             return cards
         finally:
             self._close_db(db)
@@ -227,7 +228,7 @@ class FlashcardService:
             merged = db.merge(card)
             db.commit()
             db.refresh(merged)
-            logger.info(f"Updated flashcard {merged.card_id}")
+            logger.info("Updated flashcard %s", merged.card_id)
             return merged
         except Exception:
             db.rollback()
@@ -248,7 +249,7 @@ class FlashcardService:
             if card:
                 db.delete(card)
                 db.commit()
-                logger.info(f"Deleted flashcard {card_id}")
+                logger.info("Deleted flashcard %s", card_id)
         except Exception:
             db.rollback()
             raise
@@ -309,7 +310,7 @@ class FlashcardService:
             card.interval = updated_card.interval
             card.repetitions = updated_card.repetitions
             card.next_review_time = updated_card.next_review_time
-            card.last_reviewed_at = datetime.utcnow()
+            card.last_reviewed_at = datetime.now(timezone.utc)
 
             db.commit()
             db.refresh(card)
@@ -318,20 +319,6 @@ class FlashcardService:
                 f"Submitted review for card {card_id}: "
                 f"quality={quality_rating}, new_interval={card.interval} days"
             )
-
-            # Schedule a TTL-based review reminder in DynamoDB (non-fatal)
-            try:
-                from services.dynamodb_scheduler import get_dynamodb_scheduler
-
-                scheduler = get_dynamodb_scheduler()
-                scheduler.schedule_card(
-                    user_id=str(card.user_id),
-                    card_id=str(card.card_id),
-                    due_at=card.next_review_time,
-                    question_preview=card.question[:100] if card.question else "",
-                )
-            except Exception as _ddb_exc:
-                logger.debug("DynamoDB scheduling skipped: %s", _ddb_exc)
 
             return card
         except Exception:

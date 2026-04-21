@@ -1,7 +1,8 @@
 """Tests for workers/retry_utils.py — AsyncCircuitBreaker and async_retry_with_backoff."""
 
-import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
 
 from workers.retry_utils import (
     AsyncCircuitBreaker,
@@ -9,7 +10,6 @@ from workers.retry_utils import (
     CircuitState,
     async_retry_with_backoff,
 )
-
 
 # ---------------------------------------------------------------------------
 # AsyncCircuitBreaker
@@ -46,12 +46,12 @@ def test_async_cb_pre_check_raises_when_open():
 
 
 def test_async_cb_half_open_after_recovery_timeout():
-    from datetime import datetime, timedelta
+    from datetime import datetime, timedelta, timezone
 
     cb = AsyncCircuitBreaker(failure_threshold=1, recovery_timeout=1)
     cb.on_failure()
     # Simulate time passing
-    cb.last_failure_time = datetime.utcnow() - timedelta(seconds=5)
+    cb.last_failure_time = datetime.now(timezone.utc) - timedelta(seconds=5)
     cb.pre_check()  # should not raise, enters HALF_OPEN
     assert cb.state == CircuitState.HALF_OPEN
 

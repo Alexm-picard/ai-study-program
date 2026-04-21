@@ -8,8 +8,8 @@ PDF, images (via OCR), audio (via speech-to-text), plain text, and DOCX.
 import io
 import logging
 
-from docx import Document as DocxDocument
 import pypdf
+from docx import Document as DocxDocument
 
 from api.config import settings
 from models.document import FileType

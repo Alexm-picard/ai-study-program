@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import type { Flashcard } from '../types';
 import { Layout } from '../components/Layout';
@@ -51,51 +52,71 @@ const REVIEW_OPTIONS = [
 ];
 
 export const Flashcards = () => {
-  const [dueCards, setDueCards] = useState<Flashcard[]>([]);
+  const queryClient = useQueryClient();
   const [currentCardIndex, setCurrentCardIndex] = useState(0);
   const [showAnswer, setShowAnswer] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [startTime, setStartTime] = useState<number>(Date.now());
   const [sessionCount, setSessionCount] = useState(0); // cards reviewed in this session
+  const [sessionDone, setSessionDone] = useState(false);
+  const cardContainerRef = useRef<HTMLDivElement>(null);
 
-  const loadDueCards = useCallback(async () => {
-    setLoading(true);
-    try {
-      const cards = await api.getDueFlashcards(20);
-      setDueCards(cards);
+  const {
+    data: dueCards = [],
+    isLoading: loading,
+    isError,
+    refetch,
+  } = useQuery<Flashcard[]>({
+    queryKey: ['flashcards', 'due', 20],
+    queryFn: () => api.getDueFlashcards(20),
+  });
+
+  // Reset session state whenever a fresh batch of cards loads
+  useEffect(() => {
+    if (!loading && dueCards.length > 0) {
       setCurrentCardIndex(0);
       setShowAnswer(false);
       setStartTime(Date.now());
-    } catch {
-      setError('Failed to load flashcards');
-    } finally {
-      setLoading(false);
+      setSessionDone(false);
     }
-  }, []);
+  }, [loading, dueCards.length]);
 
+  // Move focus to the card container whenever the current card changes
   useEffect(() => {
-    loadDueCards();
-  }, [loadDueCards]);
+    cardContainerRef.current?.focus();
+  }, [currentCardIndex]);
+
+  const reviewMutation = useMutation({
+    mutationFn: ({ cardId, quality, responseTime }: { cardId: string; quality: number; responseTime: number }) =>
+      api.reviewFlashcard(cardId, { quality, responseTime }),
+    onSuccess: () => {
+      // Invalidate the due-cards query so the next refetch gets fresh SRS data
+      void queryClient.invalidateQueries({ queryKey: ['flashcards', 'due'] });
+      // Also invalidate the home page due-count query
+      void queryClient.invalidateQueries({ queryKey: ['flashcards'] });
+    },
+  });
+
+  const [reviewError, setReviewError] = useState('');
 
   const handleReview = useCallback(async (quality: number) => {
     if (currentCardIndex >= dueCards.length) return;
     const currentCard = dueCards[currentCardIndex];
     const responseTime = Math.floor((Date.now() - startTime) / 1000);
+    setReviewError('');
     try {
-      await api.reviewFlashcard(currentCard.cardId, { quality, responseTime });
+      await reviewMutation.mutateAsync({ cardId: currentCard.cardId, quality, responseTime });
       setSessionCount(c => c + 1);
       if (currentCardIndex < dueCards.length - 1) {
         setCurrentCardIndex(currentCardIndex + 1);
         setShowAnswer(false);
         setStartTime(Date.now());
       } else {
-        setDueCards([]);
+        setSessionDone(true);
       }
     } catch {
-      setError('Failed to submit review');
+      setReviewError('Failed to submit review');
     }
-  }, [currentCardIndex, dueCards, startTime]);
+  }, [currentCardIndex, dueCards, startTime, reviewMutation]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -107,12 +128,20 @@ export const Flashcards = () => {
       }
       if (showAnswer) {
         const opt = REVIEW_OPTIONS.find(o => o.key === e.key);
-        if (opt) handleReview(opt.quality);
+        if (opt) void handleReview(opt.quality);
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, [showAnswer, handleReview]);
+
+  const handleRefresh = useCallback(() => {
+    setSessionCount(0);
+    setCurrentCardIndex(0);
+    setShowAnswer(false);
+    setSessionDone(false);
+    void refetch();
+  }, [refetch]);
 
   const currentCard = dueCards[currentCardIndex];
   const totalCards = dueCards.length + sessionCount;
@@ -135,7 +164,7 @@ export const Flashcards = () => {
     );
   }
 
-  if (error) {
+  if (isError || reviewError) {
     return (
       <Layout>
         <div className="max-w-2xl mx-auto">
@@ -145,7 +174,7 @@ export const Flashcards = () => {
           </div>
           <div className="flex items-center gap-2.5 rounded-xl bg-error-container/20 border border-error/15 px-4 py-3 text-sm text-on-surface">
             <span className="material-symbols-outlined text-error text-[17px]">error</span>
-            {error}
+            {reviewError || 'Failed to load flashcards'}
           </div>
         </div>
       </Layout>
@@ -153,7 +182,7 @@ export const Flashcards = () => {
   }
 
   // Session complete
-  if (dueCards.length === 0) {
+  if (dueCards.length === 0 || sessionDone) {
     return (
       <Layout>
         <div className="max-w-2xl mx-auto">
@@ -185,7 +214,7 @@ export const Flashcards = () => {
             </p>
             <div className="flex items-center justify-center gap-3 flex-wrap">
               <button
-                onClick={loadDueCards}
+                onClick={handleRefresh}
                 className="btn btn-primary btn-md"
               >
                 <span className="material-symbols-outlined text-[17px]">refresh</span>
@@ -243,8 +272,19 @@ export const Flashcards = () => {
         </div>
 
         {/* Card — uses flip animation */}
-        <div className="flip-card mb-5" style={{ height: 300 }}>
-          <div className={`flip-card-inner ${showAnswer ? 'flipped' : ''}`}>
+        <div
+          ref={cardContainerRef}
+          role="region"
+          aria-label="Flashcard"
+          tabIndex={-1}
+          className="flip-card mb-5 focus:outline-none"
+          style={{ height: 300 }}
+        >
+          <div
+            className={`flip-card-inner ${showAnswer ? 'flipped' : ''}`}
+            aria-live="polite"
+            aria-atomic="true"
+          >
             {/* Front — question */}
             <div className="flip-card-front flex flex-col justify-center px-10 py-8 sticky-peel" style={indexCardStyle}>
               <p className="text-[10px] font-bold uppercase tracking-widest mb-4 retro-label">Question</p>
@@ -303,7 +343,7 @@ export const Flashcards = () => {
               {REVIEW_OPTIONS.map(({ quality, label, sublabel, className, key }) => (
                 <button
                   key={quality}
-                  onClick={() => handleReview(quality)}
+                  onClick={() => void handleReview(quality)}
                   className={`py-3.5 px-2 border rounded-xl transition-all active:scale-[0.97] flex flex-col items-center gap-0.5 ${className}`}
                 >
                   <span className="text-[10px] font-bold text-on-surface-variant/60 mb-0.5">[{key}]</span>

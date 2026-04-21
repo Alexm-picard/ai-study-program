@@ -1,7 +1,7 @@
 """Spaced repetition scheduler using modified SM-2 algorithm."""
 
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import NamedTuple
 
 from models.flashcard import Flashcard
@@ -107,14 +107,17 @@ class SpacedRepetitionScheduler:
             new_interval = 1
 
         # Calculate next review time
-        next_review_time = datetime.utcnow() + timedelta(days=new_interval)
+        next_review_time = datetime.now(timezone.utc) + timedelta(days=new_interval)
 
         logger.info(
-            f"SM-2 calculation for card {card.card_id}: "
-            f"quality={quality.rating}, "
-            f"old_interval={card.interval}, new_interval={new_interval}, "
-            f"old_ef={card.easiness_factor:.2f}, new_ef={new_ef:.2f}, "
-            f"repetitions={new_repetitions}"
+            "SM-2 calc card=%s quality=%s old_interval=%s new_interval=%s old_ef=%.2f new_ef=%.2f reps=%s",
+            card.card_id,
+            quality.rating,
+            card.interval,
+            new_interval,
+            card.easiness_factor,
+            new_ef,
+            new_repetitions,
         )
 
         return ScheduleUpdate(
@@ -143,7 +146,7 @@ class SpacedRepetitionScheduler:
         card.interval = update.new_interval
         card.repetitions = update.new_repetitions
         card.next_review_time = update.next_review_time
-        card.last_reviewed_at = datetime.utcnow()
+        card.last_reviewed_at = datetime.now(timezone.utc)
 
         return card
 
@@ -174,7 +177,7 @@ def estimate_content_difficulty(
     import math
 
     def _cosine(a: list[float], b: list[float]) -> float:
-        dot = sum(x * y for x, y in zip(a, b))
+        dot = sum(x * y for x, y in zip(a, b, strict=False))
         na = math.sqrt(sum(x * x for x in a))
         nb = math.sqrt(sum(x * x for x in b))
         if na == 0 or nb == 0:
@@ -195,3 +198,53 @@ def estimate_content_difficulty(
 def get_spaced_repetition_scheduler() -> SpacedRepetitionScheduler:
     """Get singleton instance of SpacedRepetitionScheduler."""
     return SpacedRepetitionScheduler()
+
+
+def compute_ef_adjustment(chunk_id: str, db) -> float:
+    """Compute adaptive EF adjustment from a source chunk's embedding connectivity.
+
+    Looks up the chunk embedding in the DB, fetches sibling chunks from the
+    same document, and uses cosine similarity as a proxy for concept
+    connectivity.  Returns 0.0 on any error (non-fatal).
+
+    Args:
+        chunk_id: UUID string of the source chunk.
+        db: SQLAlchemy session.
+
+    Returns:
+        Float adjustment to add to the default 2.5 EF, in [-0.3, +0.3].
+    """
+    from sqlalchemy import text as sa_text
+
+    try:
+        row = db.execute(
+            sa_text(
+                "SELECT document_id, embedding::text AS emb_text "
+                "FROM chunks WHERE chunk_id = :cid AND embedding IS NOT NULL"
+            ),
+            {"cid": chunk_id},
+        ).fetchone()
+        if not row or not row.emb_text:
+            return 0.0
+
+        chunk_emb = parse_embedding_text(row.emb_text)
+        if chunk_emb is None:
+            return 0.0
+
+        neighbors = db.execute(
+            sa_text(
+                "SELECT embedding::text AS emb_text FROM chunks "
+                "WHERE document_id = :did AND chunk_id != :cid "
+                "AND embedding IS NOT NULL LIMIT 20"
+            ),
+            {"did": str(row.document_id), "cid": chunk_id},
+        ).fetchall()
+
+        neighbor_embs = [
+            e for n in neighbors if (e := parse_embedding_text(n.emb_text)) is not None
+        ]
+
+        return estimate_content_difficulty(chunk_emb, neighbor_embs)
+    except Exception as exc:
+        logger.debug("compute_ef_adjustment failed (non-fatal): %s", exc)
+        return 0.0

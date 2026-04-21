@@ -1,10 +1,10 @@
 """EditorDocument model for the StudyDocs in-app writing workspace."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import Column, String, Integer, DateTime, Text, ForeignKey, LargeBinary
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, LargeBinary, String, Text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
 from models.database import Base
@@ -34,8 +34,13 @@ class EditorDocument(Base):
     # Plain-text projection of the document (for search and RAG)
     content_text = Column(Text, nullable=False, default="")
     word_count = Column(Integer, nullable=False, default=0)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(
+        DateTime,
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
     # Soft delete — mirrors Document model pattern
     deleted_at = Column(DateTime, nullable=True)
     # Binary Yjs document state for re-hydrating collaboration rooms

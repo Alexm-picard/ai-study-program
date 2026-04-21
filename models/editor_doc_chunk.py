@@ -1,9 +1,9 @@
 """EditorDocChunk model — pgvector chunks for editor documents (StudyDocs)."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import Column, Integer, DateTime, ForeignKey, Text
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
@@ -31,7 +31,7 @@ class EditorDocChunk(Base):
     content = Column(Text, nullable=False)
     # embedding Vector(1024) — added via raw SQL migration (pgvector DDL not in SQLAlchemy column)
     chunk_index = Column(Integer, nullable=False)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
 
     doc = relationship("EditorDocument", back_populates="chunks")
     user = relationship("User", back_populates="editor_doc_chunks")

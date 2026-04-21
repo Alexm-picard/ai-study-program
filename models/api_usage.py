@@ -1,12 +1,12 @@
 """API usage tracking models."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
-from uuid import uuid4
 from enum import Enum as PyEnum
+from uuid import uuid4
 
-from sqlalchemy import Column, String, Integer, DateTime, Numeric, Text, ForeignKey, Index
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, Numeric, String, Text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
 from models.database import Base
@@ -56,7 +56,9 @@ class APIUsage(Base):
     estimated_cost_usd = Column(Numeric(10, 6), nullable=False)
     actual_cost_usd = Column(Numeric(10, 6), nullable=True)
     request_metadata = Column(JSONB, nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = Column(
+        DateTime, nullable=False, default=lambda: datetime.now(timezone.utc), index=True
+    )
     response_time_ms = Column(Integer, nullable=True)
     status = Column(String(20), nullable=False, default=UsageStatus.SUCCESS.value)
     error_message = Column(Text, nullable=True)
@@ -101,8 +103,13 @@ class BudgetLimit(Base):
     limit_amount_usd = Column(Numeric(10, 2), nullable=False)
     current_usage_usd = Column(Numeric(10, 2), nullable=False, default=Decimal("0.00"))
     reset_at = Column(DateTime, nullable=False)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(
+        DateTime,
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
 
     # Relationships
     user = relationship("User", back_populates="budget_limits")
@@ -131,7 +138,12 @@ class SystemConfig(Base):
     config_value = Column(String(500), nullable=False)
     config_type = Column(String(20), nullable=False)
     description = Column(Text, nullable=True)
-    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at = Column(
+        DateTime,
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
     updated_by = Column(String(100), nullable=True)
 
     def __repr__(self):

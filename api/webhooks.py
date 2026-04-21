@@ -15,7 +15,7 @@ from svix.webhooks import Webhook, WebhookVerificationError
 
 from api.config import settings
 from models.database import get_db
-from models.user import User, SubscriptionTier
+from models.user import SubscriptionTier, User
 from services.email_service import send_welcome_email
 
 logger = logging.getLogger(__name__)

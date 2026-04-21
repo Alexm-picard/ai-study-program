@@ -4,8 +4,10 @@ __pycache__/
 *$py.class
 *.so
 
-# Evaluation results (regenerated on each run)
-eval/results/
+# Evaluation results (regenerated on each run — committed baseline is excluded from this rule)
+eval/results/*.json
+eval/results/eval_*.md
+eval/results/chunking_benchmark_2*.md
 .Python
 build/
 develop-eggs/
@@ -76,11 +78,14 @@ docker-compose.override.yml
 # Poetry
 poetry.lock
 
-# Claude Code local config
+# Claude Code / AI-assistant local config (never commit)
 .claude/
 .claude-octopus/
+.kiro/
 frontend/.agents/
 frontend/skills-lock.json
+**/.agent-sessions/
+**/agent-session-*.md
 
 # Playwright MCP temp files
 .playwright-mcp/

@@ -14,8 +14,8 @@ from sqlalchemy.orm import Session
 
 from api.secrets import get_secrets_manager
 from models.document import Document
-from workers.preview.dispatcher import detect_mime, get_preview_handler
 from services.storage_client import get_storage_client
+from workers.preview.dispatcher import detect_mime, get_preview_handler
 
 logger = logging.getLogger(__name__)
 
@@ -97,8 +97,8 @@ def process_preview(document_id: str, db: Session) -> None:
         db.commit()
 
         # Step 3: Download file from Supabase Storage
-        # s3_uri format: supabase://{bucket}/{userId}/{documentId}/{filename}
-        storage_path = document.s3_uri.split("/", 3)[-1]
+        # storage_uri format: supabase://{bucket}/{userId}/{documentId}/{filename}
+        storage_path = document.storage_uri.split("/", 3)[-1]
         storage_client = get_storage_client()
         file_bytes = storage_client.download(storage_path)
 

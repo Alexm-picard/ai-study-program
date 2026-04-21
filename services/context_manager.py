@@ -8,7 +8,6 @@ the most recent messages.
 """
 
 import logging
-from typing import List, Dict
 
 logger = logging.getLogger(__name__)
 
@@ -23,10 +22,10 @@ def estimate_tokens(text: str) -> int:
 
 
 def trim_conversation_history(
-    messages: List[Dict[str, str]],
+    messages: list[dict[str, str]],
     max_tokens: int = 6000,
     preserve_last: int = 4,
-) -> List[Dict[str, str]]:
+) -> list[dict[str, str]]:
     """Trim conversation history to fit within a token budget.
 
     Strategy: always keep the *first* message (system context / first user
@@ -72,7 +71,7 @@ def trim_conversation_history(
         return tail
 
     # Fill middle from most-recent to oldest (keep recency)
-    kept_middle: List[Dict[str, str]] = []
+    kept_middle: list[dict[str, str]] = []
     for msg in reversed(middle):
         msg_tokens = estimate_tokens(msg["content"])
         if budget_used + msg_tokens <= max_tokens:

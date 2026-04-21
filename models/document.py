@@ -1,10 +1,10 @@
 """Document model."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum as PyEnum
 from uuid import uuid4
 
-from sqlalchemy import Column, String, Integer, DateTime, Enum, ForeignKey, Text
+from sqlalchemy import Column, DateTime, Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
@@ -48,7 +48,7 @@ class Document(Base):
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.user_id"), nullable=False, index=True)
     title = Column(String(255), nullable=False)
     file_type = Column(Enum(FileType), nullable=False)
-    s3_uri = Column(String(512), nullable=False)
+    storage_uri = Column(String(512), nullable=False)
     file_size = Column(Integer, nullable=False)
     processing_status = Column(
         Enum(ProcessingStatus), nullable=False, default=ProcessingStatus.PENDING, index=True
@@ -58,7 +58,7 @@ class Document(Base):
     )
     total_chunks = Column(Integer, nullable=False, default=0)
     retry_count = Column(Integer, nullable=False, default=0)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     processed_at = Column(DateTime, nullable=True)
     error_message = Column(Text, nullable=True)
     deleted_at = Column(DateTime, nullable=True, index=True)  # Soft delete timestamp

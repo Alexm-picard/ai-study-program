@@ -10,7 +10,6 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-
 # ---------------------------------------------------------------------------
 # Import the real storage_client module (bypass conftest sys.modules stub)
 # ---------------------------------------------------------------------------

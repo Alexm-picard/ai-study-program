@@ -1,13 +1,14 @@
 """Chunk model with pgvector embedding column for similarity search."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Column, Integer, DateTime, ForeignKey, Text, JSON
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, Text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
+from api.config import settings
 from models.database import Base
 
 
@@ -22,13 +23,11 @@ class Chunk(Base):
     )
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.user_id"), nullable=False, index=True)
     content = Column(Text, nullable=False)
-    embedding = Column(Vector(1024), nullable=True)
+    embedding = Column(Vector(settings.embedding_dim), nullable=True)
     chunk_index = Column(Integer, nullable=False)
     token_count = Column(Integer, nullable=False, default=0)
-    chunk_metadata = Column(
-        JSON, nullable=True
-    )  # Stores ChunkMetadata as JSON (renamed to avoid SQLAlchemy conflict)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    chunk_metadata = Column(JSONB, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
 
     # Relationships
     document = relationship("Document", back_populates="chunks")

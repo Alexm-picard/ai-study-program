@@ -6,9 +6,11 @@ document processing operations are not duplicated when the same message
 is processed multiple times.
 """
 
-import redis
-from typing import Optional
 from enum import Enum
+from typing import Optional
+
+import redis
+
 from api.secrets import get_secrets_manager
 
 

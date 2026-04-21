@@ -6,13 +6,12 @@ by the real SpacedRepetitionScheduler so we don't accidentally test a mock.
 """
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from models.flashcard import Flashcard
 from services.flashcard_service import FlashcardService
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -30,17 +29,19 @@ def _service(db_session) -> FlashcardService:
 
 def test_create_flashcard_sets_due_date_to_now(db_session, test_user):
     """New flashcards must be immediately due — not scheduled for tomorrow."""
-    before = datetime.utcnow()
+    before = datetime.now(timezone.utc)
     svc = _service(db_session)
     card = svc.create_flashcard(
         user_id=test_user.user_id,
         question="What is the capital of France?",
         answer="Paris",
     )
-    after = datetime.utcnow()
+    after = datetime.now(timezone.utc)
 
-    assert card.next_review_time >= before
-    assert card.next_review_time <= after
+    # SQLite stores datetimes without timezone — strip tz for comparison
+    nrt = card.next_review_time
+    assert nrt >= before.replace(tzinfo=None)
+    assert nrt <= after.replace(tzinfo=None)
 
 
 def test_create_flashcard_sets_sm2_defaults(db_session, test_user):
@@ -92,7 +93,7 @@ def test_get_due_cards_returns_cards_due_now(db_session, test_user):
             user_id=test_user.user_id,
             question=f"Q{i}",
             answer=f"A{i}",
-            next_review_time=datetime.utcnow() - timedelta(seconds=1),
+            next_review_time=datetime.now(timezone.utc) - timedelta(seconds=1),
         )
         db_session.add(card)
     db_session.commit()
@@ -107,7 +108,7 @@ def test_get_due_cards_excludes_future_cards(db_session, test_user):
         user_id=test_user.user_id,
         question="Future Q",
         answer="Future A",
-        next_review_time=datetime.utcnow() + timedelta(days=7),
+        next_review_time=datetime.now(timezone.utc) + timedelta(days=7),
     )
     db_session.add(future_card)
     db_session.commit()
@@ -119,13 +120,13 @@ def test_get_due_cards_excludes_future_cards(db_session, test_user):
 
 def test_get_due_cards_respects_user_isolation(db_session, test_user):
     """Cards belonging to another user must not be returned."""
-    from models.user import User, SubscriptionTier
+    from models.user import SubscriptionTier, User
 
     other_user = User(
         email="other@example.com",
         subscription_tier=SubscriptionTier.FREE,
         storage_used=0,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(other_user)
     db_session.commit()
@@ -134,7 +135,7 @@ def test_get_due_cards_respects_user_isolation(db_session, test_user):
         user_id=other_user.user_id,
         question="Other Q",
         answer="Other A",
-        next_review_time=datetime.utcnow() - timedelta(seconds=1),
+        next_review_time=datetime.now(timezone.utc) - timedelta(seconds=1),
     )
     db_session.add(other_card)
     db_session.commit()
@@ -152,7 +153,7 @@ def test_get_due_cards_orders_by_next_review_time_ascending(db_session, test_use
             user_id=test_user.user_id,
             question=f"Q-{hours_ago}h",
             answer="A",
-            next_review_time=datetime.utcnow() - timedelta(hours=hours_ago),
+            next_review_time=datetime.now(timezone.utc) - timedelta(hours=hours_ago),
         )
         db_session.add(card)
     db_session.commit()
@@ -183,7 +184,7 @@ def test_submit_review_updates_scheduling_fields(db_session, test_user):
     )
     assert updated.last_reviewed_at is not None
     # After a perfect rating (5), the next_review_time should be in the future
-    assert updated.next_review_time > datetime.utcnow()
+    assert updated.next_review_time > datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def test_submit_review_raises_value_error_when_card_not_found(db_session, test_user):
@@ -198,13 +199,13 @@ def test_submit_review_raises_value_error_when_card_not_found(db_session, test_u
 
 
 def test_submit_review_raises_permission_error_for_wrong_user(db_session, test_user):
-    from models.user import User, SubscriptionTier
+    from models.user import SubscriptionTier, User
 
     other_user = User(
         email="hacker@example.com",
         subscription_tier=SubscriptionTier.FREE,
         storage_used=0,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(other_user)
     db_session.commit()

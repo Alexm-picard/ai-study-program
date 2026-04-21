@@ -8,7 +8,6 @@ is a MagicMock and never contacts the network.
 
 import resend  # The MagicMock stub installed by conftest
 
-
 # ---------------------------------------------------------------------------
 # send_welcome_email
 # ---------------------------------------------------------------------------

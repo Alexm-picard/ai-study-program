@@ -17,7 +17,7 @@ import contextvars
 import logging
 import uuid
 
-from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
 from starlette.responses import Response
 
@@ -29,7 +29,7 @@ request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id
 class CorrelationIDMiddleware(BaseHTTPMiddleware):
     """Attach a correlation ID to every request."""
 
-    async def dispatch(self, request: Request, call_next) -> Response:
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         # Prefer a client-supplied ID (e.g. from an API gateway); generate one otherwise.
         req_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
         token = request_id_var.set(req_id)
@@ -48,5 +48,14 @@ class CorrelationIDFilter(logging.Filter):
     """
 
     def filter(self, record: logging.LogRecord) -> bool:
-        record.request_id = request_id_var.get()  # type: ignore[attr-defined]
+        record.request_id = request_id_var.get()
         return True
+
+
+def get_correlation_id() -> str:
+    """Return the current request's correlation ID, or "-" if outside a request.
+
+    Convenience accessor used by exception handlers and structured loggers
+    that want the correlation ID without touching the underlying ContextVar.
+    """
+    return request_id_var.get()

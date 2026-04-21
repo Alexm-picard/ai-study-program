@@ -1,226 +1,19 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
-import type { ChatSession, ChatMessage, GeneratedFlashcard } from '../types';
+import { querySchema } from '../lib/validation';
+import type { ChatSession, ChatMessage, GapReport, DifficultyLevel } from '../types';
 import { Layout } from '../components/Layout';
-
-type TutoringMode = 'SOCRATIC_QUESTIONING' | 'DIRECT_EXPLANATION' | 'ACTIVE_RECALL' | 'FLASHCARD_GENERATION';
-
-const TUTORING_MODE_LABELS: Record<TutoringMode, string> = {
-  DIRECT_EXPLANATION:   'Direct Explanation',
-  SOCRATIC_QUESTIONING: 'Socratic Questioning',
-  ACTIVE_RECALL:        'Active Recall',
-  FLASHCARD_GENERATION: 'Flashcard Generation',
-};
-
-const MODE_SHORT: Record<TutoringMode, string> = {
-  DIRECT_EXPLANATION:   'Direct',
-  SOCRATIC_QUESTIONING: 'Socratic',
-  ACTIVE_RECALL:        'Recall',
-  FLASHCARD_GENERATION: 'Generate',
-};
-
-const MODE_ICONS: Record<TutoringMode, string> = {
-  DIRECT_EXPLANATION:   'school',
-  SOCRATIC_QUESTIONING: 'help',
-  ACTIVE_RECALL:        'psychology',
-  FLASHCARD_GENERATION: 'style',
-};
-
-const MODE_PARAM_MAP: Record<string, TutoringMode> = {
-  socratic: 'SOCRATIC_QUESTIONING',
-  direct:   'DIRECT_EXPLANATION',
-  recall:   'ACTIVE_RECALL',
-  generate: 'FLASHCARD_GENERATION',
-};
-
-// ── Sub-components ────────────────────────────────────────────────────────
-
-function TypingIndicator() {
-  return (
-    <div className="flex items-center gap-1.5 px-4 py-4">
-      {[0, 1, 2].map((i) => (
-        <span
-          key={i}
-          className="w-2 h-2 bg-on-surface-variant/25 rounded-full animate-bounce"
-          style={{ animationDelay: `${i * 0.15}s` }}
-        />
-      ))}
-    </div>
-  );
-}
-
-function SourcesAccordion({ chunks }: { chunks: NonNullable<ChatMessage['sourceChunks']> }) {
-  const [open, setOpen] = useState(false);
-  const navigate = useNavigate();
-
-  if (!chunks.length) return null;
-  return (
-    <div className="mt-3 pt-3 border-t border-outline-variant/25">
-      <button
-        onClick={() => setOpen(!open)}
-        className="flex items-center gap-1.5 text-xs text-on-surface-variant hover:text-on-surface transition-colors font-medium"
-      >
-        <span className="material-symbols-outlined text-[14px]">
-          {open ? 'expand_less' : 'expand_more'}
-        </span>
-        {chunks.length} source{chunks.length !== 1 ? 's' : ''}
-      </button>
-      {open && (
-        <div className="mt-2 space-y-2">
-          {chunks.map((chunk, i) => (
-            <div
-              key={i}
-              onClick={() => navigate(`/documents/${chunk.documentId}/view?chunkId=${chunk.chunkId}`)}
-              className="border-l-2 border-primary/40 pl-3 cursor-pointer hover:bg-primary/5 rounded-r-lg transition-colors py-1"
-              title="Click to view in document"
-            >
-              <p className="text-xs text-on-surface-variant line-clamp-3 leading-relaxed">{chunk.content}</p>
-              <p className="text-xs text-primary/70 mt-0.5">
-                {Math.round(chunk.similarity * 100)}% match &middot; view in document
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function FlashcardsSaver({
-  flashcards,
-  onSaved,
-}: {
-  flashcards: GeneratedFlashcard[];
-  onSaved: (msg: string) => void;
-}) {
-  const [saved, setSaved] = useState<Set<number>>(new Set());
-  const [saving, setSaving] = useState<number | null>(null);
-
-  const save = async (card: GeneratedFlashcard, idx: number) => {
-    if (saved.has(idx) || saving !== null) return;
-    setSaving(idx);
-    try {
-      await api.createFlashcard(card.question, card.answer);
-      setSaved((prev) => new Set([...prev, idx]));
-      onSaved('Flashcard saved!');
-    } catch {
-      onSaved('Failed to save flashcard');
-    } finally {
-      setSaving(null);
-    }
-  };
-
-  if (!flashcards.length) return null;
-  return (
-    <div className="mt-3 pt-3 border-t border-outline-variant/25">
-      <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-2">
-        Generated Flashcards
-      </p>
-      <div className="space-y-2">
-        {flashcards.map((card, idx) => (
-          <div key={idx} className="bg-surface-container border border-outline-variant/20 rounded-xl p-3 text-xs">
-            <p className="font-semibold text-on-surface">Q: {card.question}</p>
-            <p className="text-on-surface-variant mt-1 leading-relaxed">A: {card.answer}</p>
-            <button
-              onClick={() => save(card, idx)}
-              disabled={saved.has(idx) || saving === idx}
-              className={`mt-2 inline-flex items-center gap-1 text-xs font-semibold transition-colors disabled:opacity-50 ${
-                saved.has(idx) ? 'text-tertiary' : 'text-primary hover:opacity-80'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[13px]" style={{ fontVariationSettings: saved.has(idx) ? "'FILL' 1" : "'FILL' 0" }}>
-                {saved.has(idx) ? 'check_circle' : 'add_circle'}
-              </span>
-              {saved.has(idx) ? 'Saved' : saving === idx ? 'Saving…' : 'Save to deck'}
-            </button>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function MessageBubble({
-  message,
-  onFollowUp,
-  onFlashcardSaved,
-}: {
-  message: ChatMessage;
-  onFollowUp: (q: string) => void;
-  onFlashcardSaved: (msg: string) => void;
-}) {
-  const isUser = message.role === 'user';
-
-  if (isUser) {
-    return (
-      <div className="flex justify-end mb-5">
-        <div
-          className="max-w-[75%] px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed sticky-wiggle"
-          style={{
-            backgroundColor: '#fef08a',
-            color: '#1c1410',
-            borderRadius: 2,
-            boxShadow: '2px 3px 8px rgba(0,0,0,0.15)',
-            transform: 'rotate(-0.5deg)',
-            fontFamily: "'Patrick Hand', cursive",
-          }}
-        >
-          {message.content}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex justify-start mb-5">
-      <div
-        className="max-w-[82%] px-4 py-3.5 text-sm"
-        style={{
-          backgroundColor: '#fffef8',
-          border: '1px solid #e0d9c8',
-          borderRadius: 3,
-          backgroundImage: [
-            'repeating-linear-gradient(to bottom, transparent 0px, transparent 23px, rgba(147,197,253,0.3) 23px, rgba(147,197,253,0.3) 24px)',
-          ].join(', '),
-          boxShadow: '2px 3px 6px rgba(0,0,0,0.07)',
-        }}
-      >
-        <p className="whitespace-pre-wrap leading-relaxed" style={{ color: '#1c1410', fontFamily: "'Patrick Hand', cursive" }}>{message.content}</p>
-
-        {message.confidence !== undefined && message.confidence > 0 && (
-          <p className="mt-2 text-xs text-on-surface-variant/50">
-            Confidence: {Math.round(message.confidence * 100)}%
-          </p>
-        )}
-
-        {message.followUpQuestions && message.followUpQuestions.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {message.followUpQuestions.map((q, i) => (
-              <button
-                key={i}
-                onClick={() => onFollowUp(q)}
-                className="text-xs bg-surface-container border border-outline-variant/40 hover:border-primary/40 hover:text-primary rounded-full px-3 py-1 text-on-surface-variant transition-all"
-              >
-                {q}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {message.sourceChunks && message.sourceChunks.length > 0 && (
-          <SourcesAccordion chunks={message.sourceChunks} />
-        )}
-
-        {message.generatedFlashcards && message.generatedFlashcards.length > 0 && (
-          <FlashcardsSaver flashcards={message.generatedFlashcards} onSaved={onFlashcardSaved} />
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ── Main component ────────────────────────────────────────────────────────
+import type { TutoringMode } from '../features/study/index';
+import {
+  TUTORING_MODE_LABELS,
+  MODE_SHORT,
+  MODE_ICONS,
+  MODE_PARAM_MAP,
+  TypingIndicator,
+  MessageBubble,
+  InsightsPanel,
+} from '../features/study/index';
 
 export const Study = () => {
   const [searchParams] = useSearchParams();
@@ -236,6 +29,9 @@ export const Study = () => {
   const [loadingSession, setLoadingSession] = useState(false);
   const [toast, setToast] = useState('');
   const [error, setError] = useState('');
+  const [gapReport, setGapReport] = useState<GapReport | null>(null);
+  const [difficulty, setDifficulty] = useState<DifficultyLevel | null>(null);
+  const [showInsights, setShowInsights] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -281,6 +77,11 @@ export const Study = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadSession]);
 
+  useEffect(() => {
+    api.getGapReport().then(setGapReport).catch(() => {});
+    api.getDifficultyLevel().then(setDifficulty).catch(() => {});
+  }, []);
+
   const startNewSession = async () => {
     setError('');
     try {
@@ -309,8 +110,10 @@ export const Study = () => {
   };
 
   const sendMessage = async () => {
-    const content = input.trim();
-    if (!content || loading) return;
+    if (loading) return;
+    const result = querySchema.safeParse({ question: input });
+    if (!result.success) return;
+    const content = result.data.question.trim();
 
     let sessionId = currentSessionId;
     if (!sessionId) {
@@ -383,7 +186,6 @@ export const Study = () => {
 
   return (
     <Layout>
-      {/* Toast */}
       {toast && (
         <div className="fixed top-20 right-6 z-50 toast">
           <span className="material-symbols-outlined text-[16px]" style={{ fontVariationSettings: "'FILL' 1" }}>
@@ -393,11 +195,21 @@ export const Study = () => {
         </div>
       )}
 
-      <div className="flex h-[calc(100vh-7rem)] -mx-5 lg:-mx-8 -mb-12 overflow-hidden">
+      <div className="flex items-center justify-end mb-2 -mt-2">
+        <button
+          onClick={() => setShowInsights(v => !v)}
+          className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors"
+          style={{ backgroundColor: showInsights ? 'rgba(26,58,92,0.1)' : 'transparent', color: '#1a3a5c', fontFamily: "'Patrick Hand', cursive" }}
+        >
+          <span className="material-symbols-outlined text-[15px]">insights</span>
+          {showInsights ? 'Hide insights' : 'Show insights'}
+        </button>
+      </div>
 
-        {/* ── Sidebar ──────────────────────────────────────────────── */}
+      <div className="flex h-[calc(100vh-7.5rem)] -mx-5 lg:-mx-8 -mb-12 overflow-hidden">
+
+        {/* Sidebar */}
         <div className="w-64 flex-shrink-0 flex-col hidden md:flex" style={{ backgroundColor: '#f5f3e8', borderRight: '1px solid #d4cdb8' }}>
-          {/* New chat + mode selector */}
           <div className="p-4 space-y-3" style={{ borderBottom: '1px solid #d4cdb8' }}>
             <button
               onClick={startNewSession}
@@ -408,7 +220,6 @@ export const Study = () => {
               New Chat
             </button>
 
-            {/* Mode selector */}
             <div className="grid grid-cols-2 gap-1 p-1 rounded-lg" style={{ backgroundColor: '#e5e0cc' }}>
               {(Object.entries(MODE_SHORT) as [TutoringMode, string][]).map(([val, label]) => (
                 <button
@@ -430,7 +241,6 @@ export const Study = () => {
             </div>
           </div>
 
-          {/* Session list */}
           <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
             {sessions.length === 0 && (
               <p className="text-xs text-on-surface-variant text-center mt-8">No conversations yet</p>
@@ -466,10 +276,9 @@ export const Study = () => {
           </div>
         </div>
 
-        {/* ── Main chat area ───────────────────────────────────────── */}
+        {/* Main chat area */}
         <div className="flex-1 flex flex-col min-w-0" style={{ backgroundColor: '#faf9f0' }}>
 
-          {/* Messages */}
           <div className="flex-1 min-h-0 overflow-y-auto px-5 lg:px-8 py-6">
             {!currentSessionId && !loadingSession && (
               <div className="h-full flex flex-col items-center justify-center text-center">
@@ -480,10 +289,7 @@ export const Study = () => {
                 <p className="text-sm text-on-surface-variant max-w-xs leading-relaxed">
                   Ask anything about your study materials. StudyForesight uses your uploaded documents to answer.
                 </p>
-                <button
-                  onClick={startNewSession}
-                  className="btn btn-primary btn-md mt-6"
-                >
+                <button onClick={startNewSession} className="btn btn-primary btn-md mt-6">
                   <span className="material-symbols-outlined text-[17px]">add</span>
                   New Chat
                 </button>
@@ -572,6 +378,16 @@ export const Study = () => {
             </div>
           </div>
         </div>
+
+        {/* Insights panel */}
+        {showInsights && (
+          <InsightsPanel
+            difficulty={difficulty}
+            gapReport={gapReport}
+            onAskQuestion={(q) => setInput(q)}
+          />
+        )}
+
       </div>
     </Layout>
   );

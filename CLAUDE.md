@@ -10,7 +10,7 @@ AI-powered study platform called **StudyForesight**. Users upload documents (PDF
 - **Frontend**: React 19, TypeScript, Vite 7, Tailwind CSS 4
 - **Auth**: Clerk (JWT RS256 / JWKS) — `clerk_user_id` is the Clerk string ID; `user_id` is UUID PK in DB
 - **Storage**: Supabase Storage (private bucket)
-- **Vector DB**: Pinecone
+- **Vector DB**: pgvector (Postgres extension — `chunks.embedding` column, `Vector(1024)` cosine search)
 - **Queue**: Upstash QStash → `/internal/process-document`
 - **Cache**: Upstash Redis (semantic cache + rate limiting)
 - **LLM/Embeddings**: Cloudflare Workers AI
@@ -52,11 +52,16 @@ All routers are registered in `api/main.py`:
 | Prefix | File | Notes |
 |--------|------|-------|
 | `/auth` | `api/auth.py` | Clerk JWT validation |
-| `/documents` | `api/documents.py` + `api/preview.py` | Upload, list, delete, reprocess, preview |
-| `/study` | `api/study.py` | RAG query, flashcards, chat sessions |
+| `/documents` | `api/documents/` + `api/preview.py` | Upload, list, delete, reprocess, preview |
+| `/study/query` | `api/study/query.py` | RAG single-shot + SSE streaming |
+| `/study/flashcards` | `api/study/flashcards.py` | SM-2 flashcard review |
+| `/study/chat` | `api/study/chat.py` | Chat sessions + messages |
+| `/study/analytics` | `api/study/analytics.py` | Gap report, difficulty level |
+| `/study-packs` | `api/study_packs.py` | Collaborative study packs |
+| `/editor` | `api/editor_documents/` | Collaborative document editor |
 | `/user` | `api/user.py` + `api/preferences.py` | Profile, preferences |
-| `/integrations/google-drive` | `api/google_drive.py` | OAuth PKCE flow, file listing, import, thumbnail |
-| `/oauth/google/callback` | `api/google_drive.py` (`oauth_router`) | Redirect URI Google calls after auth |
+| `/integrations/google-drive` | `api/google_drive/` | OAuth PKCE flow, file listing, import, thumbnail |
+| `/oauth/google/callback` | `api/google_drive/` (`oauth_router`) | Redirect URI Google calls after auth |
 | `/internal` | `api/internal.py` | QStash webhook — calls same processor as background tasks |
 | `/webhooks` | `api/webhooks.py` | Stripe, Clerk webhooks |
 | `/support` | `api/support.py` | Support ticket creation |
@@ -64,8 +69,8 @@ All routers are registered in `api/main.py`:
 ### Request flow
 ```
 Browser → Clerk JWT → FastAPI (api/main.py)
+                          ├── JWTContextMiddleware (caches decoded JWT claims)
                           ├── RateLimitMiddleware (Redis zadd sliding window)
-                          ├── MetricsMiddleware
                           └── Router → Depends(get_current_user) → handler
 ```
 
@@ -92,7 +97,7 @@ _process_document_background → process_document_message (workers/document_proc
       PDF/IMAGE/AUDIO → FIXED_SIZE
   → EmbeddingGenerator               workers/embeddings.py (singleton)
       → Cloudflare Workers AI text embeddings
-  → Pinecone upsert (metadata content capped at 1000 chars)
+  → pgvector upsert into chunks table (content capped at 1000 chars)
   → _generate_preview()              workers/preview/ dispatcher
       PDF → pdf_preview.py (image thumbnail via pypdf)
       DOCX → docx_preview.py (HTML via mammoth)
@@ -120,7 +125,7 @@ OAuth tokens are encrypted at rest using Fernet (`services/encryption.py`) keyed
 ```
 POST /study/query
   → semantic cache check (Redis)
-  → embed question → Pinecone similarity search
+  → embed question → pgvector cosine similarity search (services/vector_search.py)
   → MMR reranking (Jaccard token overlap)
   → construct_prompt() → (system_prompt, user_prompt)   ← always a tuple, never a string
   → LLMService.generate_response() → Cloudflare Workers AI
@@ -157,14 +162,14 @@ All routes defined in `frontend/src/App.tsx`. Authenticated routes are wrapped i
 - **Error responses**: always `{ "detail": "..." }` (FastAPI default)
 - **No print()**: use `logger = logging.getLogger(__name__)` everywhere
 - **No `next(get_db())`**: always use FastAPI `Depends(get_db)` or a context manager
-- **Pinecone metadata**: truncate content to ≤ 1000 chars before upsert
+- **pgvector metadata**: truncate chunk content to ≤ 1000 chars before upsert into the `chunks` table
 - **Async routes**: never call blocking I/O in async FastAPI handlers; Cloudflare/httpx calls in workers run in background threads (sync httpx is safe there)
 - **CORS**: `allowed_origins` from `settings.allowed_origins` env var — never hardcode `["*"]` with credentials
 - **Singletons**: `get_rag_engine()`, `get_llm_service()`, `get_embedding_generator()` — all cached; don't instantiate directly in handlers
 - **Google Drive MIME types**: Workspace files (`application/vnd.google-apps.*`) must use `files().export_media()` not `get_media()`. Mapping is in `_GOOGLE_EXPORT_MAP` in `api/google_drive.py`.
 
 ## Testing
-Tests use SQLite in-memory via an extensive conftest at `tests/conftest.py`. All third-party SDKs (Pinecone, Supabase, Clerk, QStash, Redis, Stripe, PostHog, etc.) are stubbed at `sys.modules` level before any app import. PostgreSQL-specific types (UUID, JSONB, ARRAY) are monkey-patched to SQLite equivalents.
+Tests use SQLite in-memory via an extensive conftest at `tests/conftest.py`. All third-party SDKs (Supabase, Clerk, QStash, Redis, Stripe, PostHog, etc.) are stubbed at `sys.modules` level before any app import. PostgreSQL-specific types (UUID, JSONB, ARRAY, pgvector Vector) are monkey-patched to SQLite equivalents. See ADR 0006 for the planned migration to testcontainers-postgres for integration tests.
 
 The `client` fixture has `raise_server_exceptions=False` — test failures show as 500 responses. To debug a failing test, add `pytest -s` and look at the logged exception in the server output.
 

@@ -1,9 +1,8 @@
 """Tests for api/editor_documents.py endpoints."""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -27,7 +26,7 @@ def _add_user(db_session, email=None):
         subscription_tier=SubscriptionTier.FREE,
         storage_used=0,
         storage_limit=1024 * 1024,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(u)
     db_session.commit()
@@ -42,7 +41,7 @@ def _add_collab(db_session, doc_id, user_id, permission="editor", invited_by=Non
         user_id=user_id,
         permission=permission,
         invited_by_user_id=invited_by,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(c)
     db_session.commit()
@@ -99,7 +98,7 @@ def test_list_editor_docs_excludes_deleted(client, db_session, test_user):
         content_json={},
         content_text="",
         word_count=0,
-        deleted_at=datetime.utcnow(),
+        deleted_at=datetime.now(timezone.utc),
     )
     db_session.add(doc)
     db_session.commit()
@@ -233,7 +232,7 @@ def test_save_editor_doc_triggers_background_indexing(client):
     """Content change should trigger index_editor_doc as a background task."""
     doc_id = _make_doc(client).json()["doc_id"]
 
-    with patch("api.editor_documents.index_editor_doc") as mock_index:
+    with patch("api.editor_documents.crud.index_editor_doc") as mock_index:
         res = client.patch(
             f"/editor-docs/{doc_id}",
             json={"content_text": "New content for indexing"},
@@ -534,7 +533,7 @@ def test_coach_returns_reply(client):
     mock_llm = MagicMock()
     mock_llm.generate_response = AsyncMock(return_value="Great idea! Here are some questions...")
 
-    with patch("api.editor_documents.get_llm_service", return_value=mock_llm):
+    with patch("api.editor_documents.coach.get_llm_service", return_value=mock_llm):
         res = client.post(
             f"/editor-docs/{doc_id}/coach",
             json={"message": "How should I structure my essay?"},
@@ -553,7 +552,7 @@ def test_coach_extracts_bullet_suggestions(client):
         return_value="Here are ideas:\n- First idea\n- Second idea\n- Third idea"
     )
 
-    with patch("api.editor_documents.get_llm_service", return_value=mock_llm):
+    with patch("api.editor_documents.coach.get_llm_service", return_value=mock_llm):
         res = client.post(
             f"/editor-docs/{doc_id}/coach",
             json={"message": "Give me ideas"},
@@ -569,7 +568,7 @@ def test_coach_with_selection(client):
     mock_llm = MagicMock()
     mock_llm.generate_response = AsyncMock(return_value="Good point!")
 
-    with patch("api.editor_documents.get_llm_service", return_value=mock_llm):
+    with patch("api.editor_documents.coach.get_llm_service", return_value=mock_llm):
         res = client.post(
             f"/editor-docs/{doc_id}/coach",
             json={"message": "What do you think?", "selection": "The mitochondria..."},
@@ -583,7 +582,7 @@ def test_coach_with_conversation_history(client):
     mock_llm = MagicMock()
     mock_llm.generate_response = AsyncMock(return_value="Follow-up answer")
 
-    with patch("api.editor_documents.get_llm_service", return_value=mock_llm):
+    with patch("api.editor_documents.coach.get_llm_service", return_value=mock_llm):
         res = client.post(
             f"/editor-docs/{doc_id}/coach",
             json={
@@ -603,7 +602,7 @@ def test_coach_llm_failure_returns_503(client):
     mock_llm = MagicMock()
     mock_llm.generate_response = AsyncMock(side_effect=Exception("LLM down"))
 
-    with patch("api.editor_documents.get_llm_service", return_value=mock_llm):
+    with patch("api.editor_documents.coach.get_llm_service", return_value=mock_llm):
         res = client.post(
             f"/editor-docs/{doc_id}/coach",
             json={"message": "Help me"},
@@ -615,7 +614,7 @@ def test_coach_returns_404_for_unknown_doc(client):
     mock_llm = MagicMock()
     mock_llm.generate_response = AsyncMock(return_value="reply")
 
-    with patch("api.editor_documents.get_llm_service", return_value=mock_llm):
+    with patch("api.editor_documents.coach.get_llm_service", return_value=mock_llm):
         res = client.post(
             f"/editor-docs/{uuid.uuid4()}/coach",
             json={"message": "Help me"},

@@ -7,7 +7,6 @@ respx or unittest.mock.
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
-
 # ---------------------------------------------------------------------------
 # Support not configured → 503
 # ---------------------------------------------------------------------------
@@ -124,6 +123,7 @@ def test_create_support_ticket_returns_201_on_success(client):
 
 def test_create_support_ticket_returns_502_on_github_http_error(client):
     import httpx
+
     from api.config import settings
 
     original_token = settings.github_token
@@ -158,6 +158,7 @@ def test_create_support_ticket_returns_502_on_github_http_error(client):
 
 def test_create_support_ticket_returns_502_on_connection_error(client):
     import httpx
+
     from api.config import settings
 
     original_token = settings.github_token

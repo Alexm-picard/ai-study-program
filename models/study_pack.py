@@ -2,10 +2,10 @@
 
 import secrets
 import string
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import Column, String, Integer, DateTime, Date, Text, ForeignKey, UniqueConstraint
+from sqlalchemy import Column, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
@@ -27,7 +27,9 @@ class StudyPack(Base):
         nullable=False,
         index=True,
     )
-    created_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
+    )
     current_streak = Column(Integer, nullable=False, default=0)
     longest_streak = Column(Integer, nullable=False, default=0)
     # The last calendar date on which ALL members completed a study activity.
@@ -76,7 +78,9 @@ class PackMembership(Base):
     )
     # role values: 'owner' | 'member' — validated at application level (not a DB enum)
     role = Column(String(20), nullable=False, default="member")
-    joined_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
+    joined_at = Column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
+    )
 
     # Relationships
     pack = relationship("StudyPack", back_populates="memberships")

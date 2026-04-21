@@ -1,0 +1,74 @@
+services:
+  postgres:
+    image: ankane/pgvector:latest
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_DB: studyforesight
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      # Database — points at the postgres service above
+      DATABASE_URL: "postgresql://postgres:postgres@postgres:5432/studyforesight"
+      DIRECT_DATABASE_URL: "postgresql://postgres:postgres@postgres:5432/studyforesight"
+      # Redis — pub/sub for collab + semantic cache
+      REDIS_URL: "redis://redis:6379/0"
+      # Development overrides — set real keys in .env for production
+      ENVIRONMENT: development
+      SECRET_KEY: "dev-secret-change-in-production"
+      ALLOWED_ORIGINS: "http://localhost:5173,http://localhost:3000"
+    env_file:
+      - path: .env
+        required: false  # allow running without a .env file
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "5173:80"
+    environment:
+      VITE_API_BASE_URL: "http://localhost:8000"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

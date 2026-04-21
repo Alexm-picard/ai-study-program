@@ -1,20 +1,19 @@
 """Tests for services/document_upload_service.py — validation and persistence."""
 
 import uuid
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
-from models.document import Document, FileType, ChunkingStrategy
-from models.user import User, SubscriptionTier
+from models.document import ChunkingStrategy, Document, FileType
+from models.user import SubscriptionTier, User
 from services.document_upload_service import (
+    FILE_SIZE_LIMITS,
     DocumentUploadService,
     DuplicateFileError,
     StorageQuotaExceededError,
     UploadValidationError,
-    FILE_SIZE_LIMITS,
 )
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -109,7 +108,7 @@ def test_validate_upload_raises_on_duplicate_file(svc, db_session):
         user_id=user.user_id,
         title="First",
         file_type=FileType.TEXT,
-        s3_uri="supabase://test-bucket/test-path",
+        storage_uri="supabase://test-bucket/test-path",
         file_size=len(content),
         file_hash=hashlib.sha256(content).hexdigest(),
     )

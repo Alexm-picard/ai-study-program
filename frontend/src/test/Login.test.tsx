@@ -1,14 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { Login } from '../pages/Login';
 import { AuthProvider } from '../contexts/AuthContext';
 
-// Mock the API
 vi.mock('../lib/api', () => ({
   api: {
-    login: vi.fn(),
-    getCurrentUser: vi.fn(),
+    setTokenGetter: vi.fn(),
   },
 }));
 
@@ -23,44 +21,25 @@ const renderLogin = () => {
 };
 
 describe('Login', () => {
-  it('renders login form', () => {
+  it('renders welcome heading', () => {
     renderLogin();
-
-    expect(screen.getByText('Sign in to your account')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Email address')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Password')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
+    expect(screen.getByText('Welcome back')).toBeInTheDocument();
   });
 
-  it('shows validation for empty fields', async () => {
+  it('renders sign in subtitle', () => {
     renderLogin();
-
-    const submitButton = screen.getByRole('button', { name: /sign in/i });
-    fireEvent.click(submitButton);
-
-    // HTML5 validation should prevent submission
-    const emailInput = screen.getByPlaceholderText('Email address') as HTMLInputElement;
-    expect(emailInput.validity.valid).toBe(false);
+    expect(screen.getByText('Sign in to your StudyForesight account')).toBeInTheDocument();
   });
 
-  it('allows user to type in fields', () => {
+  it('renders the Clerk SignIn component mount point', () => {
     renderLogin();
-
-    const emailInput = screen.getByPlaceholderText('Email address') as HTMLInputElement;
-    const passwordInput = screen.getByPlaceholderText('Password') as HTMLInputElement;
-
-    fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
-    fireEvent.change(passwordInput, { target: { value: 'password123' } });
-
-    expect(emailInput.value).toBe('test@example.com');
-    expect(passwordInput.value).toBe('password123');
+    // Clerk SignIn is mocked to return null in setup.ts;
+    // verify the outer container renders without crashing.
+    expect(document.querySelector('.auth-page')).toBeInTheDocument();
   });
 
-  it('has link to registration page', () => {
+  it('renders the lightbulb icon', () => {
     renderLogin();
-
-    const registerLink = screen.getByText('create a new account');
-    expect(registerLink).toBeInTheDocument();
-    expect(registerLink).toHaveAttribute('href', '/register');
+    expect(screen.getByText('lightbulb')).toBeInTheDocument();
   });
 });

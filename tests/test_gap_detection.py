@@ -1,7 +1,7 @@
 """Tests for services/gap_detection.py — detect_gaps and get_struggle_ratio."""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
@@ -11,8 +11,8 @@ from sqlalchemy.pool import StaticPool
 
 
 def _make_engine():
-    from models.database import Base
     import models  # noqa: F401
+    from models.database import Base
 
     engine = create_engine(
         "sqlite:///:memory:",
@@ -29,7 +29,7 @@ def _make_engine():
 
 
 def _add_user(session):
-    from models.user import User, SubscriptionTier
+    from models.user import SubscriptionTier, User
 
     user = User(
         user_id=uuid.uuid4(),
@@ -38,7 +38,7 @@ def _add_user(session):
         subscription_tier=SubscriptionTier.FREE,
         storage_used=0,
         storage_limit=1024 * 1024,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     session.add(user)
     session.commit()
@@ -53,10 +53,10 @@ def _add_document(session, user_id):
         user_id=user_id,
         title="Test Document",
         file_type=FileType.TEXT,
-        s3_uri="test/path.txt",
+        storage_uri="test/path.txt",
         file_size=100,
         processing_status=ProcessingStatus.COMPLETED,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     session.add(doc)
     session.commit()
@@ -73,7 +73,7 @@ def _add_chunk(session, document_id, user_id):
         content="Some content",
         chunk_index=0,
         token_count=10,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     session.add(chunk)
     session.commit()
@@ -91,8 +91,8 @@ def _add_flashcard(session, user_id, chunk_id, easiness_factor=2.5, repetitions=
         source_chunk_id=chunk_id,
         easiness_factor=easiness_factor,
         repetitions=repetitions,
-        next_review_time=datetime.utcnow(),
-        created_at=datetime.utcnow(),
+        next_review_time=datetime.now(timezone.utc),
+        created_at=datetime.now(timezone.utc),
     )
     session.add(card)
     session.commit()

@@ -6,12 +6,11 @@ Google API calls, Redis, and the encryption service are all mocked.
 
 import sys
 import uuid
-from unittest.mock import MagicMock, patch, AsyncMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest  # noqa: F401 — used by @pytest.mark.asyncio decorators below
 
-from api.google_drive import _save_oauth_state, _pop_oauth_state, _DRIVE_ID_RE
-
+from api.google_drive import _DRIVE_ID_RE, _pop_oauth_state, _save_oauth_state
 
 # ---------------------------------------------------------------------------
 # _DRIVE_ID_RE regex
@@ -315,8 +314,8 @@ def test_import_returns_failure_when_storage_quota_exceeded(client, db_session, 
 
 def test_get_redis_calls_from_url():
     """_get_redis() should call redis.from_url with settings.redis_url."""
-    from api.google_drive import _get_redis
     import api.google_drive as gd_mod
+    from api.google_drive import _get_redis
 
     mock_redis_instance = MagicMock()
     with patch.object(gd_mod._redis, "from_url", return_value=mock_redis_instance) as mock_from_url:
@@ -333,7 +332,7 @@ def test_get_redis_calls_from_url():
 
 def test_get_oauth_flow_calls_from_client_config():
     """get_oauth_flow() should call Flow.from_client_config with the correct scopes."""
-    from api.google_drive import get_oauth_flow, SCOPES
+    from api.google_drive import SCOPES, get_oauth_flow
 
     mock_flow = MagicMock()
     with patch("api.google_drive.Flow.from_client_config", return_value=mock_flow) as mock_fcc:
@@ -352,16 +351,17 @@ def test_get_oauth_flow_calls_from_client_config():
 
 def test_get_stored_credentials_returns_credentials_when_token_exists(db_session, test_user):
     """When an OAuthToken exists for the user, credentials are returned."""
+    from datetime import datetime, timedelta, timezone
+
     from api.google_drive import get_stored_credentials
     from models.oauth_token import OAuthToken
-    from datetime import datetime, timedelta
 
     token = OAuthToken(
         user_id=test_user.user_id,
         provider="google_drive",
         encrypted_access_token=b"encrypted_access",
         encrypted_refresh_token=b"encrypted_refresh",
-        expires_at=datetime.utcnow() + timedelta(hours=1),
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
     )
     db_session.add(token)
     db_session.commit()
@@ -385,16 +385,17 @@ def test_get_stored_credentials_returns_none_when_no_token(db_session, test_user
 
 def test_get_stored_credentials_handles_none_refresh_token(db_session, test_user):
     """When encrypted_refresh_token is None, refresh_token credential is None."""
+    from datetime import datetime, timedelta, timezone
+
     from api.google_drive import get_stored_credentials
     from models.oauth_token import OAuthToken
-    from datetime import datetime, timedelta
 
     token = OAuthToken(
         user_id=test_user.user_id,
         provider="google_drive",
         encrypted_access_token=b"encrypted_access",
         encrypted_refresh_token=None,
-        expires_at=datetime.utcnow() + timedelta(hours=1),
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
     )
     db_session.add(token)
     db_session.commit()
@@ -419,22 +420,23 @@ def test_get_stored_credentials_handles_none_refresh_token(db_session, test_user
 @pytest.mark.asyncio
 async def test_refresh_credentials_if_needed_refreshes_when_expired(db_session, test_user):
     """When credentials are expired and have a refresh token, refresh() is called."""
+    from datetime import datetime, timedelta, timezone
+
     from api.google_drive import refresh_credentials_if_needed
     from models.oauth_token import OAuthToken
-    from datetime import datetime, timedelta
 
     mock_creds = MagicMock()
     mock_creds.expired = True
     mock_creds.refresh_token = "refresh_tok"
     mock_creds.token = "new_access_token"
-    mock_creds.expiry = datetime.utcnow() + timedelta(hours=1)
+    mock_creds.expiry = datetime.now(timezone.utc) + timedelta(hours=1)
 
     token = OAuthToken(
         user_id=test_user.user_id,
         provider="google_drive",
         encrypted_access_token=b"old_encrypted",
         encrypted_refresh_token=b"old_refresh",
-        expires_at=datetime.utcnow() - timedelta(hours=1),
+        expires_at=datetime.now(timezone.utc) - timedelta(hours=1),
     )
     db_session.add(token)
     db_session.commit()
@@ -452,9 +454,10 @@ async def test_refresh_credentials_if_needed_refreshes_when_expired(db_session, 
 @pytest.mark.asyncio
 async def test_refresh_credentials_if_needed_skips_when_not_expired():
     """When credentials are not expired, no refresh occurs."""
-    from api.google_drive import refresh_credentials_if_needed
-    from unittest.mock import MagicMock
     import uuid
+    from unittest.mock import MagicMock
+
+    from api.google_drive import refresh_credentials_if_needed
 
     mock_creds = MagicMock()
     mock_creds.expired = False
@@ -553,8 +556,9 @@ def test_callback_creates_new_oauth_token_on_success(client, db_session, test_us
 
 def test_callback_updates_existing_oauth_token_on_success(client, db_session, test_user):
     """Successful callback updates an existing OAuthToken when one already exists."""
+    from datetime import datetime, timedelta, timezone
+
     from models.oauth_token import OAuthToken
-    from datetime import datetime, timedelta
 
     user_id_str = str(test_user.user_id)
 
@@ -564,7 +568,7 @@ def test_callback_updates_existing_oauth_token_on_success(client, db_session, te
         provider="google_drive",
         encrypted_access_token=b"old_access",
         encrypted_refresh_token=b"old_refresh",
-        expires_at=datetime.utcnow() + timedelta(hours=1),
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
     )
     db_session.add(existing_token)
     db_session.commit()

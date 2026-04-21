@@ -5,8 +5,6 @@ import json
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-_DEFAULT_SECRET_KEY = "change-this-in-production"
-
 
 class Settings(BaseSettings):
     """Application settings."""
@@ -52,14 +50,6 @@ class Settings(BaseSettings):
     pinecone_index_name: str = "study-platform"
     pinecone_environment: str = ""  # e.g. us-east-1-aws
 
-    # Upstash QStash (Queue)
-    qstash_token: str = ""
-    qstash_current_signing_key: str = ""
-    qstash_next_signing_key: str = ""
-    # Base host only — the SDK appends /v2/publish/ itself.
-    # The Upstash dashboard shows the full path URL; strip it to avoid doubling.
-    qstash_url: str = "https://qstash.upstash.io"
-
     # Resend Email
     resend_api_key: str = ""
     resend_from_email: str = "noreply@yourdomain.com"
@@ -89,7 +79,7 @@ class Settings(BaseSettings):
     dynamodb_table_name: str = "flashcard_due_schedule"
     dynamodb_region: str = "us-east-1"
     sqs_queue_url: str = ""
-    # "sqs" | "qstash" | "background"
+    # "sqs" | "background"
     queue_backend: str = "background"
 
     # Google OAuth
@@ -99,7 +89,7 @@ class Settings(BaseSettings):
 
     # Application
     environment: str = "development"
-    secret_key: str = _DEFAULT_SECRET_KEY
+    secret_key: str = Field(..., min_length=32)
     # Separate secret for the /internal/* endpoints — must not be the same
     # value as secret_key (which signs JWTs).  Set INTERNAL_API_SECRET in env.
     internal_api_secret: str = ""
@@ -111,9 +101,15 @@ class Settings(BaseSettings):
     free_tier_storage_limit: int = 104857600  # 100MB
     premium_tier_storage_limit: int = 10737418240  # 10GB
 
+    # Vector search
+    embedding_dim: int = 1024  # dimensions for pgvector Vector column
+
     # Rate Limiting
     rate_limit_per_minute: int = 100
     upload_rate_limit_per_hour: int = 10
+
+    # Metrics access control — comma-separated IPs allowed to scrape /metrics
+    metrics_allowed_ips: str = "127.0.0.1,::1"
 
     # CORS — accepts a comma-separated string or a JSON array string.
     # Example (comma-separated): ALLOWED_ORIGINS="https://app.example.com,https://www.example.com"
@@ -126,7 +122,7 @@ class Settings(BaseSettings):
         if isinstance(v, str):
             v = v.strip()
             if v.startswith("["):
-                return json.loads(v)
+                return list(json.loads(v))
             return [o.strip() for o in v.split(",") if o.strip()]
         return v  # type: ignore[return-value]
 
@@ -135,11 +131,6 @@ class Settings(BaseSettings):
         """Block startup with insecure defaults in non-development environments."""
         if self.environment == "development":
             return self
-        if self.secret_key == _DEFAULT_SECRET_KEY:
-            raise ValueError(
-                "SECRET_KEY must be set to a secure random value in production. "
-                'Generate one with: python -c "import secrets; print(secrets.token_hex(32))"'
-            )
         if not self.internal_api_secret:
             raise ValueError(
                 "INTERNAL_API_SECRET must be set in production. "
@@ -152,4 +143,4 @@ class Settings(BaseSettings):
         return self
 
 
-settings = Settings()
+settings = Settings()  # type: ignore[call-arg]

@@ -3,15 +3,14 @@
 from eval.metrics import (
     EvalResult,
     EvalSummary,
+    _cosine_similarity_tokens,
+    _tokenize,
     compute_context_precision,
     compute_context_recall,
     compute_faithfulness,
     compute_relevance,
     evaluate_single,
-    _tokenize,
-    _cosine_similarity_tokens,
 )
-
 
 # ---------------------------------------------------------------------------
 # Token helpers

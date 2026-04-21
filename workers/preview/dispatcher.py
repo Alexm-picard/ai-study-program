@@ -1,7 +1,8 @@
 """Preview dispatcher -- routes MIME types to the correct preview handler."""
 
 import logging
-from typing import Callable, Optional
+from collections.abc import Callable
+from typing import Optional
 
 import magic
 

@@ -11,8 +11,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from models.document import FileType
-from workers.text_extraction import TextExtractor, TextExtractionError
-
+from workers.text_extraction import TextExtractionError, TextExtractor
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -78,7 +77,7 @@ def test_extract_text_strips_surrounding_whitespace(extractor, mock_storage):
 
 
 def test_extract_text_file_returns_utf8_content(extractor, mock_storage):
-    mock_storage.download.return_value = "Hello UTF-8".encode("utf-8")
+    mock_storage.download.return_value = b"Hello UTF-8"
     result = extractor._extract_text_file("path/file.txt")
     assert result == "Hello UTF-8"
 

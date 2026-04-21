@@ -6,14 +6,12 @@ No network calls or real database required — uses SQLite in-memory session
 provided by the conftest `db_session` fixture.
 """
 
-from datetime import datetime
-
+from datetime import datetime, timezone
 
 from models.document import Document, FileType, ProcessingStatus
 from models.flashcard import Flashcard
-from models.user import User, SubscriptionTier
+from models.user import SubscriptionTier, User
 from models.user_preferences import UserPreferences
-
 
 # ---------------------------------------------------------------------------
 # User model
@@ -26,7 +24,7 @@ def test_user_model_creation_sets_required_fields(db_session):
         subscription_tier=SubscriptionTier.FREE,
         storage_used=0,
         storage_limit=104857600,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(user)
     db_session.commit()
@@ -44,7 +42,7 @@ def test_user_model_default_storage_limit(db_session):
         email="bob@example.com",
         subscription_tier=SubscriptionTier.FREE,
         storage_used=0,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(user)
     db_session.commit()
@@ -61,7 +59,7 @@ def test_user_model_clerk_user_id_stored_correctly(db_session):
         email="carol@example.com",
         subscription_tier=SubscriptionTier.PREMIUM,
         storage_used=0,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(user)
     db_session.commit()
@@ -122,9 +120,9 @@ def test_document_model_creation_sets_defaults(db_session, test_user):
         user_id=test_user.user_id,
         title="Lecture Notes",
         file_type=FileType.PDF,
-        s3_uri="supabase://documents/path/file.pdf",
+        storage_uri="supabase://documents/path/file.pdf",
         file_size=1024,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
     )
     db_session.add(doc)
     db_session.commit()
@@ -178,13 +176,13 @@ def test_flashcard_model_sm2_defaults(db_session, test_user):
 
 def test_flashcard_model_next_review_time_is_immediate(db_session, test_user):
     """New flashcards are due immediately (not +1 day)."""
-    before = datetime.utcnow()
+    before = datetime.now(timezone.utc)
     card = Flashcard(
         user_id=test_user.user_id,
         question="Q?",
         answer="A.",
     )
-    after = datetime.utcnow()
+    after = datetime.now(timezone.utc)
 
     # next_review_time should be at or before 'after' (i.e. now, not tomorrow)
     assert card.next_review_time >= before

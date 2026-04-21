@@ -5,40 +5,25 @@ import { Study } from '../pages/Study';
 import { AuthProvider } from '../contexts/AuthContext';
 import { api } from '../lib/api';
 
-vi.mock('../lib/api');
-
-const mockUser = {
-  userId: '123',
-  email: 'test@example.com',
-  subscriptionTier: 'FREE' as const,
-  storageUsed: 1000000,
-  storageLimit: 100000000,
-  createdAt: '2024-01-01',
-};
-
-const mockQueryResponse = {
-  answer: 'This is a test answer',
-  sourceChunks: [
-    {
-      chunkId: 'chunk1',
-      content: 'Test content',
-      documentTitle: 'Test Doc',
-      similarity: 0.95,
-    },
-  ],
-  followUpQuestions: ['What is the next step?'],
-  generatedFlashcards: [
-    {
-      cardId: 'card1',
-      question: 'Test question?',
-      answer: 'Test answer',
-      easinessFactor: 2.5,
-      interval: 1,
-      nextReviewTime: '2024-01-02',
-    },
-  ],
-  confidence: 0.9,
-};
+vi.mock('../lib/api', () => ({
+  api: {
+    setTokenGetter: vi.fn(),
+    listChatSessions: vi.fn().mockResolvedValue([]),
+    createChatSession: vi.fn().mockResolvedValue({ sessionId: 'session1', title: 'Test', messages: [] }),
+    getChatSession: vi.fn().mockResolvedValue({ sessionId: 'session1', title: 'Test', messages: [] }),
+    deleteChatSession: vi.fn().mockResolvedValue(undefined),
+    sendChatMessage: vi.fn().mockResolvedValue({
+      messageId: 'msg1',
+      role: 'assistant',
+      content: 'This is a test answer',
+      createdAt: '',
+    }),
+    query: vi.fn(),
+    listDocuments: vi.fn().mockResolvedValue({ documents: [], total: 0 }),
+    getGapReport: vi.fn().mockResolvedValue({ gaps: [] }),
+    getDifficultyLevel: vi.fn().mockResolvedValue({ level: 'medium' }),
+  },
+}));
 
 const renderStudy = () => {
   return render(
@@ -52,109 +37,104 @@ const renderStudy = () => {
 
 describe('Study', () => {
   beforeEach(() => {
-    void mockUser;
+    vi.clearAllMocks();
+    vi.mocked(api.listChatSessions).mockResolvedValue([]);
   });
 
-  it('renders study session page', () => {
+  it('renders the chat input area', async () => {
     renderStudy();
-
-    expect(screen.getByText('Study Session')).toBeInTheDocument();
-    expect(screen.getByLabelText('Tutoring Mode')).toBeInTheDocument();
-    expect(screen.getByLabelText('Your Question')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('textbox')).toBeInTheDocument();
+    });
   });
 
-  it('allows selecting tutoring mode', () => {
+  it('renders new chat button', async () => {
     renderStudy();
-
-    const select = screen.getByLabelText('Tutoring Mode') as HTMLSelectElement;
-    fireEvent.change(select, { target: { value: 'SOCRATIC_QUESTIONING' } });
-
-    expect(select.value).toBe('SOCRATIC_QUESTIONING');
+    await waitFor(() => {
+      const newChatButtons = screen.getAllByText('New Chat');
+      expect(newChatButtons.length).toBeGreaterThan(0);
+    });
   });
 
-  it('allows typing question', () => {
+  it('chat textarea accepts input', async () => {
     renderStudy();
+    await waitFor(() => expect(screen.getByRole('textbox')).toBeInTheDocument());
 
-    const textarea = screen.getByLabelText('Your Question') as HTMLTextAreaElement;
+    const textarea = screen.getByRole('textbox') as HTMLTextAreaElement;
     fireEvent.change(textarea, { target: { value: 'What is machine learning?' } });
 
     expect(textarea.value).toBe('What is machine learning?');
   });
 
-  it('shows character count', () => {
+  it('send button is disabled when input is empty', async () => {
     renderStudy();
+    await waitFor(() => expect(screen.getByRole('textbox')).toBeInTheDocument());
 
-    const textarea = screen.getByLabelText('Your Question') as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: 'Test' } });
-
-    expect(screen.getByText('4/1000 characters')).toBeInTheDocument();
+    const sendButton = screen.getByTitle('Send message (Enter)');
+    expect(sendButton).toBeDisabled();
   });
 
-  it('disables submit button when question is empty', () => {
+  it('send button is enabled when input has text', async () => {
     renderStudy();
+    await waitFor(() => expect(screen.getByRole('textbox')).toBeInTheDocument());
 
-    const button = screen.getByRole('button', { name: /ask question/i });
-    expect(button).toBeDisabled();
-  });
-
-  it('enables submit button when question is entered', () => {
-    renderStudy();
-
-    const textarea = screen.getByLabelText('Your Question') as HTMLTextAreaElement;
+    const textarea = screen.getByRole('textbox');
     fireEvent.change(textarea, { target: { value: 'Test question' } });
 
-    const button = screen.getByRole('button', { name: /ask question/i });
-    expect(button).not.toBeDisabled();
+    expect(screen.getByTitle('Send message (Enter)')).not.toBeDisabled();
   });
 
-  it('displays answer after submission', async () => {
-    vi.mocked(api.query).mockResolvedValue(mockQueryResponse);
+  it('shows "No conversations yet" when session list is empty', async () => {
+    renderStudy();
+    await waitFor(() => {
+      expect(screen.getByText('No conversations yet')).toBeInTheDocument();
+    });
+  });
+
+  it('displays chat response after sending a message', async () => {
+    vi.mocked(api.createChatSession).mockResolvedValue({
+      sessionId: 'session1',
+      title: 'Test',
+      messages: [],
+    });
+    vi.mocked(api.sendChatMessage).mockResolvedValue({
+      messageId: 'msg1',
+      role: 'assistant',
+      content: 'This is a test answer',
+      createdAt: new Date().toISOString(),
+      followUpQuestions: [],
+      generatedFlashcards: [],
+      confidence: 0.9,
+      sourceChunks: [],
+    });
 
     renderStudy();
+    await waitFor(() => expect(screen.getByRole('textbox')).toBeInTheDocument());
 
-    const textarea = screen.getByLabelText('Your Question') as HTMLTextAreaElement;
+    // Start a new session first
+    const newChatButton = screen.getAllByText('New Chat')[0];
+    fireEvent.click(newChatButton);
+
+    await waitFor(() => expect(api.createChatSession).toHaveBeenCalled());
+
+    const textarea = screen.getByRole('textbox');
     fireEvent.change(textarea, { target: { value: 'Test question' } });
-
-    const button = screen.getByRole('button', { name: /ask question/i });
-    fireEvent.click(button);
+    fireEvent.click(screen.getByTitle('Send message (Enter)'));
 
     await waitFor(() => {
-      expect(screen.getByText('Answer')).toBeInTheDocument();
       expect(screen.getByText('This is a test answer')).toBeInTheDocument();
     });
   });
 
-  it('displays source chunks', async () => {
-    vi.mocked(api.query).mockResolvedValue(mockQueryResponse);
+  it('shows session list populated after loading', async () => {
+    vi.mocked(api.listChatSessions).mockResolvedValue([
+      { sessionId: 'ses1', title: 'Past session', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+    ]);
 
     renderStudy();
 
-    const textarea = screen.getByLabelText('Your Question') as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: 'Test question' } });
-
-    const button = screen.getByRole('button', { name: /ask question/i });
-    fireEvent.click(button);
-
     await waitFor(() => {
-      expect(screen.getByText('Sources')).toBeInTheDocument();
-      expect(screen.getByText('Test content')).toBeInTheDocument();
-    });
-  });
-
-  it('displays generated flashcards', async () => {
-    vi.mocked(api.query).mockResolvedValue(mockQueryResponse);
-
-    renderStudy();
-
-    const textarea = screen.getByLabelText('Your Question') as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: 'Test question' } });
-
-    const button = screen.getByRole('button', { name: /ask question/i });
-    fireEvent.click(button);
-
-    await waitFor(() => {
-      expect(screen.getByText('Generated Flashcards')).toBeInTheDocument();
-      expect(screen.getByText(/Test question\?/)).toBeInTheDocument();
+      expect(screen.getByText('Past session')).toBeInTheDocument();
     });
   });
 });

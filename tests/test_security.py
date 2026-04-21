@@ -1,12 +1,16 @@
 """
-Tests for api/security.py — sanitize_input, validate_file_content, sanitize_filename.
+Tests for api/security.py — sanitize_input/sanitize_display_text (display contexts),
+validate_prompt (LLM contexts), validate_file_content, sanitize_filename.
 """
 
-from api.security import sanitize_filename, sanitize_input, validate_file_content
-
+from api.security import (
+    sanitize_filename,
+    sanitize_input,
+    validate_file_content,
+)
 
 # ---------------------------------------------------------------------------
-# sanitize_input
+# sanitize_display_text / sanitize_input (display/storage contexts)
 # ---------------------------------------------------------------------------
 
 
@@ -186,3 +190,72 @@ def test_encryption_service_decrypt_returns_original_string():
     ciphertext = svc.encrypt(plaintext)
     decrypted = svc.decrypt(ciphertext)
     assert decrypted == plaintext
+
+
+# ---------------------------------------------------------------------------
+# validate_prompt (LLM input — must NOT strip HTML/special chars)
+# ---------------------------------------------------------------------------
+
+
+def test_validate_prompt_returns_text_unchanged():
+    from api.security import validate_prompt
+
+    assert validate_prompt("What is photosynthesis?") == "What is photosynthesis?"
+
+
+def test_validate_prompt_preserves_angle_brackets():
+    """Angle brackets in scientific/code queries must survive (not bleach-stripped)."""
+    from api.security import validate_prompt
+
+    result = validate_prompt("<protein> binding to <receptor>", max_length=200)
+    assert "<protein>" in result
+    assert "<receptor>" in result
+
+
+def test_validate_prompt_strips_leading_trailing_whitespace():
+    from api.security import validate_prompt
+
+    assert validate_prompt("  hello  ") == "hello"
+
+
+def test_validate_prompt_raises_on_empty_string():
+    import pytest
+
+    from api.security import validate_prompt
+
+    with pytest.raises(ValueError):
+        validate_prompt("")
+
+
+def test_validate_prompt_raises_on_whitespace_only():
+    import pytest
+
+    from api.security import validate_prompt
+
+    with pytest.raises(ValueError):
+        validate_prompt("   ")
+
+
+def test_validate_prompt_truncates_at_max_length():
+    from api.security import validate_prompt
+
+    long_text = "x" * 2000
+    result = validate_prompt(long_text, max_length=500)
+    assert len(result) == 500
+
+
+def test_validate_prompt_does_not_raise_on_html_only_text():
+    """<b></b> is non-empty content — no longer treated as empty after validate_prompt."""
+    from api.security import validate_prompt
+
+    result = validate_prompt("<b></b>")
+    assert result == "<b></b>"
+
+
+def test_sanitize_display_text_strips_html():
+    """sanitize_display_text still strips HTML for UI-rendered contexts."""
+    from api.security import sanitize_display_text
+
+    result = sanitize_display_text("<script>xss</script>Hello")
+    assert "<script>" not in result
+    assert "Hello" in result

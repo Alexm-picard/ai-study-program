@@ -9,3 +9,6 @@ mypy==1.8.0
 hypothesis==6.98.0
 pre-commit==3.6.0
 fakeredis==2.34.1
+testcontainers[postgres]>=4.8.0
+schemathesis>=3.25.0
+locust>=2.20.0

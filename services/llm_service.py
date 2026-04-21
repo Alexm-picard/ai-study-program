@@ -11,8 +11,11 @@ Supports both single-shot and streaming (SSE) responses.
 import json
 import logging
 import re
-from typing import AsyncIterator, List, Dict, Optional
+from collections.abc import AsyncIterator
+from typing import Optional
+
 import httpx
+
 from api.config import settings
 
 logger = logging.getLogger(__name__)
@@ -62,7 +65,7 @@ class LLMService:
         self,
         prompt: str,
         system_prompt: str = "",
-        conversation_history: Optional[List[Dict[str, str]]] = None,
+        conversation_history: Optional[list[dict[str, str]]] = None,
     ) -> str:
         """
         Generate a complete (non-streaming) LLM response.
@@ -102,18 +105,18 @@ class LLMService:
         )
         return self._extract_text(result)
 
-    async def _post_llm(self, payload: dict) -> dict:
+    async def _post_llm(self, payload: dict) -> dict[str, object]:
         """Make a single LLM API call. Separated for retry wrapper."""
         async with httpx.AsyncClient(timeout=30) as client:
             response = await client.post(self.api_endpoint, headers=self._headers, json=payload)
             response.raise_for_status()
-        return response.json()
+        return dict(response.json())
 
     async def stream_response(
         self,
         prompt: str,
         system_prompt: str = "",
-        conversation_history: Optional[List[Dict[str, str]]] = None,
+        conversation_history: Optional[list[dict[str, str]]] = None,
     ) -> AsyncIterator[str]:
         """
         Stream an LLM response token-by-token via Cloudflare SSE.
@@ -167,7 +170,7 @@ class LLMService:
         question: str,
         answer: str,
         context: str,
-    ) -> List[Dict[str, str]]:
+    ) -> list[dict[str, str]]:
         """
         Generate flashcards from a Q&A exchange and its source context.
 
@@ -205,7 +208,7 @@ class LLMService:
         self,
         context: str,
         count: int = 3,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """Generate quiz questions from a context passage for Active Recall mode.
 
         Produces a mix of multiple-choice and short-answer questions.  Returns
@@ -261,14 +264,14 @@ class LLMService:
         except Exception:
             return first_message[:50]
 
-    def extract_follow_up_questions(self, response: str) -> List[str]:
+    def extract_follow_up_questions(self, response: str) -> list[str]:
         """
         Extract follow-up questions from an LLM response.
 
         Looks for explicit "follow-up questions:" sections first, then falls
         back to extracting question-mark sentences.
         """
-        follow_ups: List[str] = []
+        follow_ups: list[str] = []
 
         pattern = (
             r"(?:follow[- ]?up questions?|you might also (?:want to )?explore"
@@ -293,7 +296,7 @@ class LLMService:
     def _build_messages(
         prompt: str,
         system_prompt: str = "",
-        conversation_history: Optional[List[Dict[str, str]]] = None,
+        conversation_history: Optional[list[dict[str, str]]] = None,
     ) -> list:
         from services.context_manager import trim_conversation_history
 
@@ -307,16 +310,20 @@ class LLMService:
         return messages
 
     @staticmethod
-    def _extract_text(result: dict) -> str:
+    def _extract_text(result: dict[str, object]) -> str:
         """Extract the generated text from a Cloudflare Workers AI response."""
-        if "result" in result and "response" in result["result"]:
-            return result["result"]["response"]
+        if (
+            "result" in result
+            and isinstance(result["result"], dict)
+            and "response" in result["result"]
+        ):
+            return str(result["result"]["response"])
         if "result" in result and isinstance(result["result"], str):
             return result["result"]
         raise Exception(f"Unexpected Cloudflare AI response format: {result}")
 
     @staticmethod
-    def _parse_quiz_questions(text: str) -> List[Dict]:
+    def _parse_quiz_questions(text: str) -> list[dict]:
         """Parse TYPE/Q/OPTIONS/ANSWER blocks from raw LLM output."""
         questions = []
         blocks = re.split(r"\n---+\n?", text)
@@ -338,7 +345,7 @@ class LLMService:
             question_text = q_match.group(1).strip()
             answer = answer_match.group(1).strip()
 
-            entry: Dict = {"question": question_text, "type": q_type, "answer": answer}
+            entry: dict = {"question": question_text, "type": q_type, "answer": answer}
 
             if q_type == "multiple_choice":
                 options_match = re.search(r"OPTIONS:\s*(.+?)(?=\nANSWER:|$)", block, re.DOTALL)
@@ -351,7 +358,7 @@ class LLMService:
         return questions
 
     @staticmethod
-    def _parse_flashcards(text: str) -> List[Dict[str, str]]:
+    def _parse_flashcards(text: str) -> list[dict[str, str]]:
         """Parse Q: / A: formatted flashcards from raw text with quality validation.
 
         Filters out cards where:

@@ -1,0 +1,54 @@
+# Render Blueprint — StudyForesight
+# https://render.com/docs/blueprint-spec
+version: "1"
+
+envVarGroups:
+  - name: studyforesight-prod
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: CLERK_JWKS_URL
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: INTERNAL_API_SECRET
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: UPSTASH_REDIS_URL
+        sync: false
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: ENVIRONMENT
+        value: production
+
+services:
+  - type: web
+    name: studyforesight-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    region: oregon
+    plan: starter
+    healthCheckPath: /health
+    envVarGroups:
+      - studyforesight-prod
+    autoDeploy: true
+
+jobs:
+  - name: studyforesight-migrate
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    startCommand: python -m alembic upgrade head
+    envVarGroups:
+      - studyforesight-prod
+    schedule: ""

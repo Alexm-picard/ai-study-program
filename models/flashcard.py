@@ -1,7 +1,7 @@
 """Flashcard SQLAlchemy model for spaced repetition system."""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, Text
@@ -42,7 +42,7 @@ class Flashcard(Base):
     interval = Column(Integer, nullable=False, default=1)
     repetitions = Column(Integer, nullable=False, default=0)
     next_review_time = Column(DateTime, nullable=False)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     last_reviewed_at = Column(DateTime, nullable=True)
 
     # Relationship back to User
@@ -75,8 +75,8 @@ class Flashcard(Base):
         self.repetitions = repetitions
         # New cards are due immediately so they appear in the review queue
         # as soon as they are accepted.
-        self.next_review_time = next_review_time or datetime.utcnow()
-        self.created_at = created_at or datetime.utcnow()
+        self.next_review_time = next_review_time or datetime.now(timezone.utc)
+        self.created_at = created_at or datetime.now(timezone.utc)
         self.last_reviewed_at = last_reviewed_at
 
     def __repr__(self) -> str:

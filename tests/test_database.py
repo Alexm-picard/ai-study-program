@@ -7,7 +7,6 @@ We test the get_pool_stats structure and the get_db generator contract.
 
 from unittest.mock import MagicMock, patch
 
-
 # ---------------------------------------------------------------------------
 # get_pool_stats
 # ---------------------------------------------------------------------------

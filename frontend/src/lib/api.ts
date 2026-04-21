@@ -13,7 +13,6 @@ import type {
   ChatSessionDetail,
   ChatMessage,
   UserPreferences,
-  DocCollaborator,
   StudyPack,
   EditorDoc,
   EditorDocSummary,

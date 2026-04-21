@@ -1,5 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Layout } from '../../components/Layout';
+import { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
 import type { StudyPack as StudyPackType, PackMember } from '../../types/index';
 

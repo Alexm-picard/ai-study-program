@@ -1,5 +1,5 @@
 import { C } from '../shared/retroTokens';
-import { notebookBgStyle as notebookBg, graphBgStyle as graphBg, HolePunch, IndexCard, StickyNote, Tape } from './primitives';
+import { notebookBgStyle as notebookBg, HolePunch, IndexCard, StickyNote } from './primitives';
 
 export function ChatPreviewSection() {
   return (

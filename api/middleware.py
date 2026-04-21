@@ -236,8 +236,8 @@ class JWTContextMiddleware(BaseHTTPMiddleware):
                     if clerk_user_id:
                         request.state.clerk_user_id = clerk_user_id
                 except Exception as exc:
-                    # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
                     # Logs only the validation exception type/message — never the bearer value.
+                    # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
                     logger.debug(
                         "JWTContextMiddleware: bearer validation failed, skipping: %s", exc
                     )

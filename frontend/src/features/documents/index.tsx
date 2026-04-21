@@ -1,9 +1,6 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
 import { api } from '../../lib/api';
-import { uploadDocumentSchema } from '../../lib/validation';
 import type { Document } from '../../types';
-import { Layout } from '../../components/Layout';
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 

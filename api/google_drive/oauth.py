@@ -113,8 +113,8 @@ async def google_oauth_redirect(
         await asyncio.to_thread(lambda: flow.fetch_token(code=code, code_verifier=code_verifier))
         credentials = flow.credentials
     except Exception as exc:
-        # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
         # Logs only the google-auth library's exception text — never the code or token.
+        # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
         logger.error("OAuth code exchange failed: %s", exc, exc_info=True)
         return RedirectResponse(
             url=f"{frontend_url}/drive?error=token_exchange_failed", status_code=302

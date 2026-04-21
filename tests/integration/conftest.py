@@ -50,12 +50,15 @@ def pg_engine(pg_container):
     # Run all alembic migrations against the container DB.
     env = os.environ.copy()
     env["DIRECT_DATABASE_URL"] = url
+    # Resolve the repo root from this file's location rather than hardcoding a path
+    # (this file lives at <repo>/tests/integration/conftest.py).
+    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     result = subprocess.run(  # noqa: S603, S607 - trusted internal command, not user input
         ["python", "-m", "alembic", "upgrade", "head"],
         env=env,
         capture_output=True,
         text=True,
-        cwd="/Users/alexpicard/Desktop/studyforesight",
+        cwd=repo_root,
     )
     if result.returncode != 0:
         raise RuntimeError(f"Alembic failed: {result.stderr}")

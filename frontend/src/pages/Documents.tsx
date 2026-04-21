@@ -7,10 +7,7 @@ import { uploadDocumentSchema } from '../lib/validation';
 import type { Document } from '../types/index';
 import type { SortKey } from '../features/documents/index';
 import {
-  formatBytes,
-  timeAgo,
   FileCard,
-  graphCardStyle,
   SORT_OPTIONS,
 } from '../features/documents/index';
 

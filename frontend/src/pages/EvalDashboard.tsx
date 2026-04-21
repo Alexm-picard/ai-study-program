@@ -4,8 +4,6 @@ import { api } from '../lib/api';
 import {
   cardStyle,
   formatTimestamp,
-  formatPct,
-  scoreColor,
   OverallScore,
   MetricCard,
   HistoryTable,

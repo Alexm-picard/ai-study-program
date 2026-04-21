@@ -13,7 +13,6 @@ import { useAuth } from '../contexts/AuthContext';
 import { api } from '../lib/api';
 import type { EditorDoc, EditorDocSummary, CoachTurn } from '../types';
 import {
-  C,
   CURSOR_COLORS,
   FORMAT_PRESETS,
   countWords,

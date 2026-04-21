@@ -1,9 +1,4 @@
 import { Link } from 'react-router-dom';
-import { useEffect, useState } from 'react';
-import { Layout } from '../../components/Layout';
-import { useAuth } from '../../contexts/AuthContext';
-import { api } from '../../lib/api';
-import type { Document, Flashcard, UserPreferences, ChatSession } from '../../types/index';
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 

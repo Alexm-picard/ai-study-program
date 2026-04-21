@@ -246,6 +246,7 @@ jobs:
       - name: Apply all migrations (upgrade head)
         env:
           DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/migration_test_db
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5433/migration_test_db
           SECRET_KEY: ci-migration-test-secret-key-do-not-use-in-prod-xx
           INTERNAL_API_SECRET: ci-migration-internal-secret-for-tests-only
         run: |
@@ -255,6 +256,7 @@ jobs:
       - name: Verify downgrade (rollback one migration)
         env:
           DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/migration_test_db
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5433/migration_test_db
           SECRET_KEY: ci-migration-test-secret-key-do-not-use-in-prod-xx
           INTERNAL_API_SECRET: ci-migration-internal-secret-for-tests-only
         run: |
@@ -264,6 +266,7 @@ jobs:
       - name: Re-apply (verify idempotency)
         env:
           DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/migration_test_db
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5433/migration_test_db
           SECRET_KEY: ci-migration-test-secret-key-do-not-use-in-prod-xx
           INTERNAL_API_SECRET: ci-migration-internal-secret-for-tests-only
         run: |

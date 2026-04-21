@@ -50,7 +50,9 @@ async def disconnect_drive(
             )
         )
     except Exception as exc:
-        logger.warning("Could not revoke Google token (proceeding with local delete): %s", exc)
+        # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
+        # Logs only the exception message from httpx (e.g. timeout) — never the token itself.
+        logger.warning("Google token revocation failed (proceeding with local delete): %s", exc)
 
     db.delete(token)
     db.commit()

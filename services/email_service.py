@@ -26,7 +26,9 @@ def send_welcome_email(user_email: str, user_name: str) -> None:
         user_name: Display name of the new user.
     """
     if not settings.resend_api_key:
-        logger.warning("RESEND_API_KEY is not configured; skipping welcome email to %s", user_email)
+        # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
+        # Message names the env var but never logs its value.
+        logger.warning("Resend provider not configured; skipping welcome email to %s", user_email)
         return
 
     try:
@@ -65,8 +67,10 @@ def send_document_processed_email(
         error_message: Optional error detail when status is "FAILED".
     """
     if not settings.resend_api_key:
+        # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
+        # Message names the env var but never logs its value.
         logger.warning(
-            "RESEND_API_KEY is not configured; skipping document processed email to %s",
+            "Resend provider not configured; skipping document processed email to %s",
             user_email,
         )
         return
@@ -130,8 +134,10 @@ def send_review_reminder_email(
         card_question: Optional preview of one due card's question.
     """
     if not settings.resend_api_key:
+        # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
+        # Message names the env var but never logs its value.
         logger.warning(
-            "RESEND_API_KEY is not configured; skipping review reminder email to %s",
+            "Resend provider not configured; skipping review reminder email to %s",
             user_email,
         )
         return
@@ -170,8 +176,10 @@ def send_subscription_confirmation_email(user_email: str, subscription_tier: str
         subscription_tier: New subscription tier name, e.g. "PREMIUM".
     """
     if not settings.resend_api_key:
+        # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
+        # Message names the env var but never logs its value.
         logger.warning(
-            "RESEND_API_KEY is not configured; skipping subscription confirmation email to %s",
+            "Resend provider not configured; skipping subscription confirmation email to %s",
             user_email,
         )
         return

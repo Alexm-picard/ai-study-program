@@ -1,0 +1,7 @@
+# Dev-only utilities — not part of the deployed application.
+# eval/ uses MD5 for bucketing (non-cryptographic), and scripts/bench_*.py
+# interpolates module-level constants into sqlalchemy.text() for benchmark
+# table setup (no user input ever reaches these paths).
+scripts/
+eval/
+tests/

@@ -16,14 +16,18 @@ down_revision = "0003_chunk_metadata_jsonb"
 branch_labels = None
 depends_on = None
 
-_TABLES = ["documents", "chunks", "flashcards", "chat_sessions", "chat_messages"]
+# Tables with a direct user_id column — policy can check it directly.
+_DIRECT_TABLES = ["documents", "chunks", "flashcards", "chat_sessions"]
+
+# chat_messages has no user_id; ownership is derived from its chat_sessions row.
+_INDIRECT_TABLES = ["chat_messages"]
 
 
 def upgrade() -> None:
     # Postgres does not support `CREATE POLICY IF NOT EXISTS`, so drop any
     # pre-existing policy with the same name first to make the migration
     # idempotent on re-runs.
-    for table in _TABLES:
+    for table in _DIRECT_TABLES:
         op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
         op.execute(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY")
         op.execute(f"DROP POLICY IF EXISTS user_isolation ON {table}")
@@ -34,8 +38,25 @@ def upgrade() -> None:
             """
         )
 
+    # chat_messages: ownership is indirect via chat_sessions.session_id.
+    op.execute("ALTER TABLE chat_messages ENABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE chat_messages FORCE ROW LEVEL SECURITY")
+    op.execute("DROP POLICY IF EXISTS user_isolation ON chat_messages")
+    op.execute(
+        """
+        CREATE POLICY user_isolation ON chat_messages
+        USING (
+            EXISTS (
+                SELECT 1 FROM chat_sessions
+                WHERE chat_sessions.session_id = chat_messages.session_id
+                  AND chat_sessions.user_id = current_setting('app.current_user_id', true)::uuid
+            )
+        )
+        """
+    )
+
 
 def downgrade() -> None:
-    for table in reversed(_TABLES):
+    for table in _INDIRECT_TABLES + list(reversed(_DIRECT_TABLES)):
         op.execute(f"DROP POLICY IF EXISTS user_isolation ON {table}")
         op.execute(f"ALTER TABLE {table} DISABLE ROW LEVEL SECURITY")

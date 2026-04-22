@@ -43,7 +43,7 @@ except Exception as exc:  # pragma: no cover — exercised only when slowapi mis
     class RateLimitExceeded(Exception):  # type: ignore[no-redef]
         """Placeholder so ``except RateLimitExceeded`` imports don't explode."""
 
-    def get_remote_address(request: Any) -> str:  # type: ignore[no-redef]
+    def get_remote_address(request: Any) -> str:
         client = getattr(request, "client", None)
         return getattr(client, "host", "anon") if client else "anon"
 

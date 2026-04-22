@@ -2,6 +2,7 @@
 
 import logging
 import time as _time
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -284,7 +285,7 @@ class RAGQueryEngine:
         db: Session,
         tutoring_mode: TutoringMode,
         document_id: str | None = None,
-    ):
+    ) -> AsyncIterator[Any]:
         """Stream LLM tokens for *question*, yielding each token as a string.
 
         Runs the full embed → search → rerank → prompt pipeline, then yields

@@ -35,7 +35,8 @@ class IdempotencyService:
         try:
             raw = self._redis.get(self._key(idempotency_key, user_id))
             if raw:
-                return json.loads(raw)
+                loaded: dict = json.loads(raw)
+                return loaded
         except Exception as exc:
             logger.debug("Idempotency lookup failed (non-fatal): %s", exc)
         return None
@@ -56,10 +57,8 @@ def get_idempotency_service() -> IdempotencyService:
 
         from api.config import settings
 
-        if settings.upstash_redis_url:
-            client = _redis.from_url(
-                settings.upstash_redis_url, socket_timeout=1, decode_responses=True
-            )
+        if settings.redis_url:
+            client = _redis.from_url(settings.redis_url, socket_timeout=1, decode_responses=True)
             return IdempotencyService(client)
     except Exception:
         pass

@@ -56,10 +56,26 @@ def main() -> None:
             sys.exit(1)
 
         if spec_json != committed:
+            import difflib
+
+            diff = difflib.unified_diff(
+                committed.splitlines(),
+                spec_json.splitlines(),
+                fromfile="committed docs/openapi.json",
+                tofile="generated (live)",
+                lineterm="",
+                n=3,
+            )
             print(
                 "ERROR: The committed OpenAPI spec is out of date.\n"
-                "Run 'python scripts/generate_openapi.py' and commit the result."
+                "Run 'python scripts/generate_openapi.py' and commit the result.\n"
+                "--- first 200 lines of diff follow ---"
             )
+            for i, line in enumerate(diff):
+                if i >= 200:
+                    print("... (diff truncated)")
+                    break
+                print(line)
             sys.exit(1)
         print(f"OK: OpenAPI spec is up-to-date ({len(spec['paths'])} paths).")
     else:

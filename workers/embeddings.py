@@ -24,7 +24,6 @@ import logging
 import math
 import time
 from dataclasses import dataclass
-from typing import Optional
 
 import requests
 
@@ -161,7 +160,7 @@ class EmbeddingGenerator:
         max_retries: int,
     ) -> list[EmbeddedChunk]:
         """Generate embeddings for a batch with exponential backoff retry."""
-        last_error: Optional[Exception] = None
+        last_error: Exception | None = None
 
         for attempt in range(max_retries):
             try:

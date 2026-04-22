@@ -1,7 +1,6 @@
 """Business logic helpers for the study-pack feature."""
 
 from datetime import date, datetime, timedelta, timezone
-from typing import Optional
 from uuid import UUID
 
 from sqlalchemy import func
@@ -44,7 +43,7 @@ def has_user_studied_today(user_id: UUID, db: Session) -> bool:
     return has_user_studied_on_date(user_id, datetime.now(timezone.utc).date(), db)
 
 
-def compute_pack_streak(pack: StudyPack, db: Session) -> tuple[int, int, Optional[date]]:
+def compute_pack_streak(pack: StudyPack, db: Session) -> tuple[int, int, date | None]:
     """Return (current_streak, longest_streak, last_active_date) for a pack."""
     member_ids = [
         row[0]
@@ -59,7 +58,7 @@ def compute_pack_streak(pack: StudyPack, db: Session) -> tuple[int, int, Optiona
     current_streak = 0
     longest_streak = 0
     running_streak = 0
-    last_active: Optional[date] = None
+    last_active: date | None = None
 
     for days_ago in range(366):
         check_date = today - timedelta(days=days_ago)
@@ -88,7 +87,7 @@ def compute_pack_streak(pack: StudyPack, db: Session) -> tuple[int, int, Optiona
     return (current_streak, longest_streak, last_active)
 
 
-def get_membership(pack_id: UUID, user_id: UUID, db: Session) -> Optional[PackMembership]:
+def get_membership(pack_id: UUID, user_id: UUID, db: Session) -> PackMembership | None:
     return (
         db.query(PackMembership)
         .filter(PackMembership.pack_id == pack_id, PackMembership.user_id == user_id)
@@ -98,7 +97,7 @@ def get_membership(pack_id: UUID, user_id: UUID, db: Session) -> Optional[PackMe
 
 def build_member_out(m: PackMembership, db: Session) -> dict:
     """Return a dict matching MemberOut schema fields."""
-    user: Optional[User] = m.user
+    user: User | None = m.user
     return {
         "user_id": str(m.user_id),
         "email": user.email if user else "",

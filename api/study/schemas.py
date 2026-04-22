@@ -1,7 +1,6 @@
 """Pydantic request/response schemas for the study API."""
 
 from datetime import datetime
-from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -17,9 +16,9 @@ class QueryRequest(BaseModel):
     """Study query request."""
 
     question: str = Field(..., min_length=1, max_length=1000)
-    tutoring_mode: Optional[TutoringMode] = TutoringMode.SOCRATIC_QUESTIONING
+    tutoring_mode: TutoringMode | None = TutoringMode.SOCRATIC_QUESTIONING
     # Optional: restrict retrieval to a single document
-    document_id: Optional[UUID] = Field(
+    document_id: UUID | None = Field(
         None,
         description="Filter context to a specific document (leave empty to search all).",
     )
@@ -78,13 +77,13 @@ class ReviewResponse(BaseModel):
     new_interval: int
     new_easiness_factor: float
     next_review_time: datetime
-    next_card: Optional[FlashcardResponse] = None
+    next_card: FlashcardResponse | None = None
 
 
 class CreateFlashcardRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=500)
     answer: str = Field(..., min_length=1, max_length=1000)
-    source_chunk_id: Optional[str] = None
+    source_chunk_id: str | None = None
 
 
 class CreateFlashcardResponse(BaseModel):
@@ -101,18 +100,18 @@ class CreateFlashcardResponse(BaseModel):
 
 class ChatSessionCreate(BaseModel):
     # Accept both frontend uppercase ("DIRECT_EXPLANATION") and backend lowercase
-    tutoring_mode: Optional[str] = "direct_explanation"
-    document_id: Optional[UUID] = None
-    title: Optional[str] = Field(None, max_length=255)
+    tutoring_mode: str | None = "direct_explanation"
+    document_id: UUID | None = None
+    title: str | None = Field(None, max_length=255)
 
 
 class ChatSessionResponse(BaseModel):
     session_id: UUID
     title: str
     tutoring_mode: str
-    document_id: Optional[UUID]
+    document_id: UUID | None
     created_at: datetime
-    last_message_at: Optional[datetime]
+    last_message_at: datetime | None
     message_count: int
 
 
@@ -120,10 +119,10 @@ class ChatMessageResponse(BaseModel):
     message_id: UUID
     role: str
     content: str
-    source_chunks: Optional[list[ChunkReference]]
-    generated_flashcards: Optional[list[dict]]
-    follow_up_questions: Optional[list[str]]
-    confidence: Optional[float]
+    source_chunks: list[ChunkReference] | None
+    generated_flashcards: list[dict] | None
+    follow_up_questions: list[str] | None
+    confidence: float | None
     created_at: datetime
 
 
@@ -131,9 +130,9 @@ class ChatSessionDetailResponse(BaseModel):
     session_id: UUID
     title: str
     tutoring_mode: str
-    document_id: Optional[UUID]
+    document_id: UUID | None
     created_at: datetime
-    last_message_at: Optional[datetime]
+    last_message_at: datetime | None
     messages: list[ChatMessageResponse]
 
 

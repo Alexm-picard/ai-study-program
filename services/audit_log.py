@@ -2,7 +2,7 @@
 
 import logging
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
 
 from services.audit_models import AuditEventType, AuditLog  # noqa: F401 — re-exported
@@ -28,10 +28,10 @@ class AuditLogger:
     def log_event(
         self,
         event_type: AuditEventType,
-        user_id: Optional[UUID] = None,
-        ip_address: Optional[str] = None,
-        user_agent: Optional[str] = None,
-        event_data: Optional[dict[str, Any]] = None,
+        user_id: UUID | None = None,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+        event_data: dict[str, Any] | None = None,
         success: bool = True,
     ) -> None:
         """
@@ -79,12 +79,12 @@ class AuditLogger:
     def log_authentication(
         self,
         event_type: AuditEventType,
-        user_id: Optional[UUID],
+        user_id: UUID | None,
         ip_address: str,
-        user_agent: Optional[str],
+        user_agent: str | None,
         success: bool,
-        email: Optional[str] = None,
-        reason: Optional[str] = None,
+        email: str | None = None,
+        reason: str | None = None,
     ) -> None:
         """
         Log an authentication event.
@@ -119,9 +119,9 @@ class AuditLogger:
         user_id: UUID,
         document_id: UUID,
         ip_address: str,
-        user_agent: Optional[str],
-        file_name: Optional[str] = None,
-        file_size: Optional[int] = None,
+        user_agent: str | None,
+        file_name: str | None = None,
+        file_size: int | None = None,
     ) -> None:
         """
         Log a document operation.
@@ -175,7 +175,7 @@ class AuditLogger:
         )
 
     def log_unauthorized_access(
-        self, ip_address: str, user_agent: Optional[str], endpoint: str, reason: str
+        self, ip_address: str, user_agent: str | None, endpoint: str, reason: str
     ) -> None:
         """
         Log an unauthorized access attempt.
@@ -201,7 +201,7 @@ class AuditLogger:
         self,
         user_id: UUID,
         ip_address: str,
-        user_agent: Optional[str],
+        user_agent: str | None,
         documents_count: int,
         flashcards_count: int,
         sessions_count: int,
@@ -233,7 +233,7 @@ class AuditLogger:
         )
 
     def log_account_deletion(
-        self, user_id: UUID, ip_address: str, user_agent: Optional[str], soft_delete: bool = True
+        self, user_id: UUID, ip_address: str, user_agent: str | None, soft_delete: bool = True
     ) -> None:
         """
         Log an account deletion event.
@@ -256,7 +256,7 @@ class AuditLogger:
         )
 
     def log_document_recovery(
-        self, user_id: UUID, document_id: UUID, ip_address: str, user_agent: Optional[str]
+        self, user_id: UUID, document_id: UUID, ip_address: str, user_agent: str | None
     ) -> None:
         """
         Log a document recovery event.
@@ -349,7 +349,7 @@ class AuditLogger:
 
 
 # Global audit logger instance
-_audit_logger: Optional[AuditLogger] = None
+_audit_logger: AuditLogger | None = None
 
 
 def get_audit_logger() -> AuditLogger:

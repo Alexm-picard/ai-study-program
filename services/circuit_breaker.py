@@ -31,7 +31,7 @@ import time
 from collections.abc import Callable
 from enum import Enum
 from functools import wraps
-from typing import Any, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +77,7 @@ class CircuitBreaker:
 
         self._state = CircuitState.CLOSED
         self._failure_count = 0
-        self._last_failure_time: Optional[float] = None
+        self._last_failure_time: float | None = None
         self._lock = threading.Lock()
 
     # ------------------------------------------------------------------
@@ -196,9 +196,9 @@ class CircuitBreaker:
 # Application-level circuit breaker singletons
 # ---------------------------------------------------------------------------
 
-_llm_breaker: Optional[CircuitBreaker] = None
-_embedding_breaker: Optional[CircuitBreaker] = None
-_storage_breaker: Optional[CircuitBreaker] = None
+_llm_breaker: CircuitBreaker | None = None
+_embedding_breaker: CircuitBreaker | None = None
+_storage_breaker: CircuitBreaker | None = None
 _registry_lock = threading.Lock()
 
 

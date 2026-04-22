@@ -16,7 +16,6 @@ Two distinct concerns live here:
 
 import logging
 import re
-from typing import Optional
 
 import bleach
 
@@ -30,7 +29,7 @@ _ALLOWED_TAGS: list = []
 _ALLOWED_ATTRIBUTES: dict = {}
 
 
-def sanitize_display_text(text: str, max_length: Optional[int] = None) -> str:
+def sanitize_display_text(text: str, max_length: int | None = None) -> str:
     """Strip HTML tags and truncate text that will be rendered in the UI.
 
     Use this for: document titles, flashcard questions/answers, usernames.
@@ -53,7 +52,7 @@ def sanitize_display_text(text: str, max_length: Optional[int] = None) -> str:
 
 
 # Backwards-compatible alias used by non-LLM call sites (document titles, etc.)
-def sanitize_input(text: str, max_length: Optional[int] = None) -> str:
+def sanitize_input(text: str, max_length: int | None = None) -> str:
     """Alias for ``sanitize_display_text``. Prefer the explicit name in new code."""
     return sanitize_display_text(text, max_length)
 

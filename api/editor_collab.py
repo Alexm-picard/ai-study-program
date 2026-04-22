@@ -7,7 +7,6 @@ bookkeeping is delegated to ``services.collab_broker``.
 import asyncio
 import logging
 import uuid
-from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
@@ -27,7 +26,7 @@ _WS_HEARTBEAT_TIMEOUT = 60.0
 async def collab_ws(
     websocket: WebSocket,
     doc_id: str,
-    token: Optional[str] = Query(default=None),
+    token: str | None = Query(default=None),
 ) -> None:
     """Yjs WebSocket relay for real-time co-editing.
 
@@ -63,7 +62,7 @@ async def collab_ws(
             return
 
         writable = broker.can_write(doc, user, db)
-        persisted_state: Optional[bytes] = doc.yjs_state
+        persisted_state: bytes | None = doc.yjs_state
     finally:
         db.close()
 
@@ -94,20 +93,20 @@ async def collab_ws(
         except Exception:
             pass
 
-    subscriber_task: Optional[asyncio.Task] = None
+    subscriber_task: asyncio.Task | None = None
     if use_redis:
         subscriber_task = asyncio.create_task(
             broker.redis_subscriber(websocket, doc_id, conn_id_bytes)
         )
 
-    last_update: Optional[bytes] = None
+    last_update: bytes | None = None
     try:
         while True:
             try:
                 data = await asyncio.wait_for(
                     websocket.receive_bytes(), timeout=_WS_HEARTBEAT_TIMEOUT
                 )
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 logger.info("WS collab: heartbeat timeout for doc %s", doc_id)
                 await websocket.close(code=1001, reason="Heartbeat timeout")
                 break

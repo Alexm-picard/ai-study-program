@@ -331,9 +331,8 @@ class TestProcessDocumentFailure:
         msg = _make_message(document_id=doc.document_id, user_id=doc.user_id)
 
         (email_p,) = self._patch_email(mod)
-        with email_p:
-            with pytest.raises(RuntimeError, match="unexpected crash"):
-                proc.process_document(msg)
+        with email_p, pytest.raises(RuntimeError, match="unexpected crash"):
+            proc.process_document(msg)
 
     def test_raises_when_no_chunks_generated(self, processor, mod):
         proc, db, doc, components = processor

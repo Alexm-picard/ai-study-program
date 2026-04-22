@@ -216,6 +216,8 @@ def compute_ef_adjustment(chunk_id: str, db) -> float:
     """
     from sqlalchemy import text as sa_text
 
+    from services.pgvector_utils import parse_embedding_text
+
     try:
         row = db.execute(
             sa_text(

@@ -10,7 +10,6 @@ import hashlib
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Optional
 from uuid import uuid4
 
 from sqlalchemy import update as sa_update
@@ -112,7 +111,7 @@ class DocumentUploadService:
         file_content: bytes,
         file_type: FileType,
         filename: str,
-        title: Optional[str],
+        title: str | None,
         user: User,
         db: Session,
     ) -> UploadValidationResult:

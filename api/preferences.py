@@ -2,7 +2,6 @@
 
 import logging
 from datetime import datetime, timezone
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -30,10 +29,10 @@ class PreferencesResponse(BaseModel):
 
 
 class PreferencesUpdate(BaseModel):
-    daily_flashcards_goal: Optional[int] = Field(None, ge=1, le=500)
-    daily_study_minutes_goal: Optional[int] = Field(None, ge=5, le=480)
-    daily_documents_goal: Optional[int] = Field(None, ge=1, le=50)
-    notifications_enabled: Optional[bool] = None
+    daily_flashcards_goal: int | None = Field(None, ge=1, le=500)
+    daily_study_minutes_goal: int | None = Field(None, ge=5, le=480)
+    daily_documents_goal: int | None = Field(None, ge=1, le=50)
+    notifications_enabled: bool | None = None
 
 
 def _get_or_create_preferences(db: Session, user_id) -> UserPreferences:

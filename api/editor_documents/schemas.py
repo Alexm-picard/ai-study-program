@@ -1,19 +1,17 @@
 """Pydantic schemas for editor documents."""
 
-from typing import Optional
-
 from pydantic import BaseModel, Field
 
 
 class EditorDocCreate(BaseModel):
-    title: Optional[str] = Field(None, max_length=200)
+    title: str | None = Field(None, max_length=200)
 
 
 class EditorDocUpdate(BaseModel):
-    title: Optional[str] = Field(None, max_length=200)
-    content_json: Optional[dict] = None
-    content_text: Optional[str] = None
-    word_count: Optional[int] = Field(None, ge=0)
+    title: str | None = Field(None, max_length=200)
+    content_json: dict | None = None
+    content_text: str | None = None
+    word_count: int | None = Field(None, ge=0)
 
 
 class CollaboratorOut(BaseModel):
@@ -34,7 +32,7 @@ class EditorDocOut(BaseModel):
     updated_at: str
     owner_user_id: str
     my_permission: str
-    share_token: Optional[str]
+    share_token: str | None
     collaborators: list[CollaboratorOut]
 
 
@@ -63,8 +61,8 @@ class CoachTurn(BaseModel):
 
 class CoachRequest(BaseModel):
     message: str = Field(..., min_length=1)
-    selection: Optional[str] = None
-    conversation_history: Optional[list[CoachTurn]] = None
+    selection: str | None = None
+    conversation_history: list[CoachTurn] | None = None
 
 
 class CoachResponse(BaseModel):

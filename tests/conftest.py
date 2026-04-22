@@ -365,7 +365,6 @@ _redis_module.Redis.from_url = staticmethod(_mock_redis_from_url)  # type: ignor
 
 import uuid as _uuid_module
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID

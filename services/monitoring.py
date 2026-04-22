@@ -7,7 +7,6 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from threading import Lock
-from typing import Optional
 
 from redis import Redis
 
@@ -126,7 +125,7 @@ class MetricsCollector:
     - Error rates
     """
 
-    def __init__(self, redis_client: Optional[Redis] = None):
+    def __init__(self, redis_client: Redis | None = None):
         """Initialize metrics collector."""
         self.redis_client = redis_client or Redis.from_url(
             settings.redis_url, decode_responses=True
@@ -332,7 +331,7 @@ class MetricsCollector:
 
 
 # Global metrics collector instance
-_metrics_collector: Optional[MetricsCollector] = None
+_metrics_collector: MetricsCollector | None = None
 
 
 def get_metrics_collector() -> MetricsCollector:

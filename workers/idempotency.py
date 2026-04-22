@@ -7,7 +7,6 @@ is processed multiple times.
 """
 
 from enum import Enum
-from typing import Optional
 
 import redis
 
@@ -25,7 +24,7 @@ class ProcessingState(str, Enum):
 class IdempotencyStore:
     """Redis-based idempotency store for document processing."""
 
-    def __init__(self, redis_client: Optional[redis.Redis] = None):
+    def __init__(self, redis_client: redis.Redis | None = None):
         """
         Initialize the idempotency store.
 
@@ -44,7 +43,7 @@ class IdempotencyStore:
         """Generate Redis key for processing ID."""
         return f"processing:{processing_id}"
 
-    def check_processing_id(self, processing_id: str) -> Optional[ProcessingState]:
+    def check_processing_id(self, processing_id: str) -> ProcessingState | None:
         """
         Check if a processing ID has already been processed.
 

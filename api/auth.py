@@ -2,7 +2,6 @@
 
 import asyncio
 import logging
-from typing import Optional
 
 import httpx
 import jwt
@@ -35,7 +34,7 @@ router = APIRouter(prefix="/auth", tags=["authentication"])
 class _JWKSHolder:
     """Container for the PyJWKClient singleton; avoids module-level `global` mutation."""
 
-    client: Optional[PyJWKClient] = None
+    client: PyJWKClient | None = None
 
 
 _jwks_holder = _JWKSHolder()
@@ -129,7 +128,7 @@ def _validate_clerk_token_sync(token: str) -> dict:
 validate_clerk_token = _validate_clerk_token_sync
 
 
-async def _fetch_clerk_user_email(clerk_user_id: str) -> Optional[str]:
+async def _fetch_clerk_user_email(clerk_user_id: str) -> str | None:
     """
     Fetch the primary email for a Clerk user via the Backend API.
     Used for lazy user creation when the webhook hasn't fired yet.
@@ -158,7 +157,7 @@ async def _fetch_clerk_user_email(clerk_user_id: str) -> Optional[str]:
 
 
 async def get_current_user(
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
     """
@@ -179,7 +178,7 @@ async def get_current_user(
     # Run synchronous JWKS fetch + JWT decode off the event loop
     payload = await asyncio.to_thread(_validate_clerk_token_sync, credentials.credentials)
 
-    clerk_user_id: Optional[str] = payload.get("sub")
+    clerk_user_id: str | None = payload.get("sub")
     if not clerk_user_id:
         raise credentials_exception
 

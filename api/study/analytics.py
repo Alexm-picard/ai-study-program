@@ -3,7 +3,6 @@
 import json as _json
 import logging
 from datetime import datetime, timezone
-from typing import Optional
 
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy import func
@@ -197,7 +196,7 @@ async def export_study_data(
     from models.flashcard import Flashcard
     from models.study_session import StudySession
 
-    def _iso(dt) -> Optional[str]:
+    def _iso(dt) -> str | None:
         if dt is None:
             return None
         try:

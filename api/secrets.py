@@ -11,7 +11,6 @@ Supabase / Clerk / Pinecone / Upstash stack.
 
 import os
 from functools import lru_cache
-from typing import Optional
 
 from dotenv import load_dotenv
 
@@ -24,9 +23,9 @@ class SecretsManager:
 
     def __init__(self) -> None:
         self.environment = os.getenv("ENVIRONMENT", "development")
-        self._secrets_cache: dict[str, Optional[str]] = {}
+        self._secrets_cache: dict[str, str | None] = {}
 
-    def get_secret(self, secret_name: str, default: Optional[str] = None) -> Optional[str]:
+    def get_secret(self, secret_name: str, default: str | None = None) -> str | None:
         """
         Retrieve a secret from environment variables.
 
@@ -40,7 +39,7 @@ class SecretsManager:
         if secret_name in self._secrets_cache:
             return self._secrets_cache[secret_name]
 
-        value: Optional[str] = os.getenv(secret_name, default)
+        value: str | None = os.getenv(secret_name, default)
         self._secrets_cache[secret_name] = value
         return value
 

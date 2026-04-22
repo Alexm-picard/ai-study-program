@@ -1,7 +1,7 @@
 """Shared types for the budget-guard service."""
 
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
 
 # Pricing constants (USD per 1K tokens)
@@ -53,9 +53,9 @@ class APICallGuard:
         self.estimated_cost = estimated_cost
         self.start_time = start_time
 
-        self.actual_prompt_tokens: Optional[int] = None
-        self.actual_completion_tokens: Optional[int] = None
-        self.actual_cost: Optional[Decimal] = None
+        self.actual_prompt_tokens: int | None = None
+        self.actual_completion_tokens: int | None = None
+        self.actual_cost: Decimal | None = None
         self.metadata: dict[str, Any] = {}
 
     def set_actual_tokens(self, prompt_tokens: int, completion_tokens: int) -> None:

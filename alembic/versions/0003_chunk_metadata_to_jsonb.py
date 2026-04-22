@@ -14,12 +14,10 @@ no data is lost. The ALTER runs with an ACCESS EXCLUSIVE lock but is fast
 because it rewrites each row's type tag in-place.
 """
 
-from typing import Union
-
 from alembic import op
 
 revision: str = "0003_chunk_metadata_jsonb"
-down_revision: Union[str, None] = "0002_hnsw_index"
+down_revision: str | None = "0002_hnsw_index"
 branch_labels = None
 depends_on = None
 

@@ -1,7 +1,6 @@
 """Document upload endpoint and related helpers."""
 
 import logging
-from typing import Optional
 
 from fastapi import (
     APIRouter,
@@ -100,9 +99,7 @@ def get_file_size_limit(tier: SubscriptionTier) -> int:
     return 500 * 1024 * 1024
 
 
-def _choose_chunking_strategy(
-    file_type: FileType, user_id: Optional[str] = None
-) -> ChunkingStrategy:
+def _choose_chunking_strategy(file_type: FileType, user_id: str | None = None) -> ChunkingStrategy:
     if file_type not in (FileType.TEXT, FileType.DOCX):
         return ChunkingStrategy.FIXED_SIZE
     if user_id is None:
@@ -156,10 +153,10 @@ async def upload_document(
     request: Request,
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
-    title: Optional[str] = Form(None),
+    title: str | None = Form(None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
 ) -> DocumentUploadResponse:
     if idempotency_key:
         cached = _cached_upload_response(idempotency_key, str(current_user.user_id))

@@ -31,7 +31,6 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 from threading import Lock
-from typing import Optional
 
 _MAX_TRACES = 1_000
 _store: deque = deque(maxlen=_MAX_TRACES)
@@ -46,11 +45,11 @@ class RequestTrace:
     path: str
     status_code: int = 0
     start_time: float = field(default_factory=time.monotonic)
-    end_time: Optional[float] = None
+    end_time: float | None = None
     stages: dict[str, int] = field(default_factory=dict)  # stage_name → ms
 
     @property
-    def duration_ms(self) -> Optional[int]:
+    def duration_ms(self) -> int | None:
         if self.end_time is None:
             return None
         return round((self.end_time - self.start_time) * 1000)
@@ -96,7 +95,7 @@ def add_stage(request_id: str, stage_name: str, duration_ms: int) -> None:
             trace.stages[stage_name] = duration_ms
 
 
-def get_trace(request_id: str) -> Optional[dict]:
+def get_trace(request_id: str) -> dict | None:
     """Return the trace dict for a request ID, or None if not found."""
     with _lock:
         trace = _index.get(request_id)

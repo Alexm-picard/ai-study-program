@@ -1,7 +1,6 @@
 """Pydantic request/response schemas for document endpoints."""
 
 from datetime import datetime
-from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -28,9 +27,9 @@ class DocumentStatusResponse(BaseModel):
     processing_status: ProcessingStatus
     total_chunks: int
     created_at: datetime
-    processed_at: Optional[datetime]
-    error_message: Optional[str]
-    drive_file_id: Optional[str] = None
+    processed_at: datetime | None
+    error_message: str | None
+    drive_file_id: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

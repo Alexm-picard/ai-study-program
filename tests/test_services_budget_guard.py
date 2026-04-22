@@ -218,9 +218,8 @@ def test_track_concurrent_requests_raises_when_limit_exceeded(budget_service, mo
 def test_track_concurrent_requests_decrements_on_exception(budget_service, mock_redis):
     mock_redis.incr.return_value = 1
 
-    with pytest.raises(ValueError):
-        with budget_service.track_concurrent_requests(max_concurrent=10):
-            raise ValueError("inner error")
+    with pytest.raises(ValueError), budget_service.track_concurrent_requests(max_concurrent=10):
+        raise ValueError("inner error")
 
     mock_redis.decr.assert_called()
 
@@ -244,8 +243,9 @@ def test_guard_api_call_raises_budget_exceeded_when_over_limit(
         }.get(key, default)
     )
 
-    with pytest.raises(BudgetExceededError):
-        with budget_service.guard_api_call(
+    with (
+        pytest.raises(BudgetExceededError),
+        budget_service.guard_api_call(
             user_id=test_user.user_id,
             endpoint="/test",
             api_provider=APIProvider.OPENAI.value,
@@ -253,23 +253,26 @@ def test_guard_api_call_raises_budget_exceeded_when_over_limit(
             model="gpt-4",
             prompt_text="hello world",
             max_completion_tokens=1000,
-        ):
-            pass
+        ),
+    ):
+        pass
 
 
 def test_guard_api_call_raises_api_disabled_when_kill_switch_active(budget_service):
     uid = uuid.uuid4()
     budget_service.get_config = MagicMock(return_value=False)  # all APIs disabled
 
-    with pytest.raises(APIDisabledError):
-        with budget_service.guard_api_call(
+    with (
+        pytest.raises(APIDisabledError),
+        budget_service.guard_api_call(
             user_id=uid,
             endpoint="/test",
             api_provider=APIProvider.OPENAI.value,
             api_operation=APIOperation.EMBEDDING.value,
             model="text-embedding-ada-002",
-        ):
-            pass
+        ),
+    ):
+        pass
 
 
 # ---------------------------------------------------------------------------
@@ -501,15 +504,17 @@ def test_guard_api_call_logs_failed_usage_when_exception_raised(
 
     budget_service.log_api_usage = _capturing_log
 
-    with pytest.raises(ValueError):
-        with budget_service.guard_api_call(
+    with (
+        pytest.raises(ValueError),
+        budget_service.guard_api_call(
             user_id=test_user.user_id,
             endpoint="/test",
             api_provider=APIProvider.OPENAI.value,
             api_operation=APIOperation.CHAT_COMPLETION.value,
             model="gpt-4",
-        ):
-            raise ValueError("inner error")
+        ),
+    ):
+        raise ValueError("inner error")
 
     from models.api_usage import UsageStatus
 

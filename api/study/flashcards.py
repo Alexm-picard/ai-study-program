@@ -210,8 +210,9 @@ async def export_flashcards(
     FSRS parameters from SM-2 data, but the approximation is suitable for
     bootstrapping a new FSRS scheduler.
     """
-    from models.flashcard import Flashcard
     from services.fsrs import card_to_fsrs_json, sm2_to_fsrs
+
+    from models.flashcard import Flashcard
 
     if format not in ("fsrs", "anki"):
         raise HTTPException(

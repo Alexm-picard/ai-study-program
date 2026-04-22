@@ -2,7 +2,6 @@
 
 import logging
 from datetime import datetime, timedelta, timezone
-from typing import Optional
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
@@ -52,7 +51,7 @@ async def get_document_status(
 async def list_documents(
     page: int = 1,
     page_size: int = 20,
-    search: Optional[str] = Query(None, max_length=200),
+    search: str | None = Query(None, max_length=200),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> DocumentListResponse:

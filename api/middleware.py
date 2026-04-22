@@ -6,7 +6,6 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
-from typing import Optional
 
 from fastapi import Request, Response, status
 from fastapi.responses import JSONResponse
@@ -59,7 +58,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     _UPLOAD_PATHS = {"/documents/upload"}
     _AI_PATHS_PREFIXES = ("/study/query", "/study/chat")
 
-    def __init__(self, app, redis_client: Optional[Redis] = None):
+    def __init__(self, app, redis_client: Redis | None = None):
         super().__init__(app)
         # Allow settings override on the default tier
         self._ENDPOINT_TIERS = dict(self._ENDPOINT_TIERS)
@@ -97,7 +96,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         # JWTContextMiddleware runs first and sets request.state.clerk_user_id on success.
-        user_id: Optional[str] = getattr(request.state, "clerk_user_id", None)
+        user_id: str | None = getattr(request.state, "clerk_user_id", None)
 
         identifier = user_id or (request.client.host if request.client else "anon")
 

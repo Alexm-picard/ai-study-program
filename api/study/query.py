@@ -3,7 +3,6 @@
 import json
 import logging
 from collections.abc import AsyncIterator
-from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -110,7 +109,7 @@ async def query_study_materials(
 async def stream_query(
     question: str = Query(..., min_length=1, max_length=1000),
     tutoring_mode: TutoringMode = Query(TutoringMode.DIRECT_EXPLANATION),
-    document_id: Optional[UUID] = Query(None),
+    document_id: UUID | None = Query(None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:

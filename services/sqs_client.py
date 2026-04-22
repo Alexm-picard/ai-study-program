@@ -18,7 +18,6 @@ Usage::
 
 import json
 import logging
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +49,7 @@ class SQSClient:
         self,
         message: dict,
         delay_seconds: int = 0,
-    ) -> Optional[str]:
+    ) -> str | None:
         """Publish a document processing job to the SQS queue.
 
         The message body is JSON-encoded and sent with a ``document_processing``
@@ -105,7 +104,7 @@ class SQSClient:
             return None
 
 
-_sqs_client: Optional[SQSClient] = None
+_sqs_client: SQSClient | None = None
 
 
 def get_sqs_client() -> SQSClient:

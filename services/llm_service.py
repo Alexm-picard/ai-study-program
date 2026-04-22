@@ -12,7 +12,6 @@ import json
 import logging
 import re
 from collections.abc import AsyncIterator
-from typing import Optional
 
 import httpx
 
@@ -65,7 +64,7 @@ class LLMService:
         self,
         prompt: str,
         system_prompt: str = "",
-        conversation_history: Optional[list[dict[str, str]]] = None,
+        conversation_history: list[dict[str, str]] | None = None,
     ) -> str:
         """
         Generate a complete (non-streaming) LLM response.
@@ -116,7 +115,7 @@ class LLMService:
         self,
         prompt: str,
         system_prompt: str = "",
-        conversation_history: Optional[list[dict[str, str]]] = None,
+        conversation_history: list[dict[str, str]] | None = None,
     ) -> AsyncIterator[str]:
         """
         Stream an LLM response token-by-token via Cloudflare SSE.
@@ -142,24 +141,26 @@ class LLMService:
             "stream": True,
         }
 
-        async with httpx.AsyncClient(timeout=60) as client:
-            async with client.stream(
+        async with (
+            httpx.AsyncClient(timeout=60) as client,
+            client.stream(
                 "POST", self.api_endpoint, headers=self._headers, json=payload
-            ) as response:
-                response.raise_for_status()
-                async for line in response.aiter_lines():
-                    if not line.startswith("data: "):
-                        continue
-                    raw = line[len("data: ") :]
-                    if raw.strip() == "[DONE]":
-                        break
-                    try:
-                        chunk = json.loads(raw)
-                        token = chunk.get("response", "")
-                        if token:
-                            yield token
-                    except json.JSONDecodeError:
-                        continue
+            ) as response,
+        ):
+            response.raise_for_status()
+            async for line in response.aiter_lines():
+                if not line.startswith("data: "):
+                    continue
+                raw = line[len("data: ") :]
+                if raw.strip() == "[DONE]":
+                    break
+                try:
+                    chunk = json.loads(raw)
+                    token = chunk.get("response", "")
+                    if token:
+                        yield token
+                except json.JSONDecodeError:
+                    continue
 
     # ------------------------------------------------------------------
     # Downstream helpers
@@ -296,7 +297,7 @@ class LLMService:
     def _build_messages(
         prompt: str,
         system_prompt: str = "",
-        conversation_history: Optional[list[dict[str, str]]] = None,
+        conversation_history: list[dict[str, str]] | None = None,
     ) -> list:
         from services.context_manager import trim_conversation_history
 

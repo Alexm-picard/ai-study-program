@@ -8,7 +8,7 @@ analysis in log aggregation systems (Datadog, ELK, etc.).
 
 import hashlib
 import logging
-from typing import Any, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +35,7 @@ class ExperimentManager:
         self,
         user_id: str,
         experiment: str,
-        variants: Optional[list[str]] = None,
+        variants: list[str] | None = None,
     ) -> str:
         """Return the deterministic variant for (user_id, experiment).
 
@@ -140,7 +140,7 @@ class ExperimentManager:
             logger.debug("Failed to track RAG outcome in PostHog: %s", exc)
 
 
-_experiment_manager: Optional[ExperimentManager] = None
+_experiment_manager: ExperimentManager | None = None
 
 
 def get_experiment_manager() -> ExperimentManager:

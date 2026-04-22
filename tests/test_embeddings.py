@@ -295,12 +295,11 @@ class TestGenerateBatchWithRetry:
 
         generator.circuit_breaker.call.side_effect = http_error
 
-        with patch("time.sleep"):
-            with pytest.raises(mod.EmbeddingGenerationError):
-                generator._generate_batch_with_retry(
-                    [{"content": "test", "chunk_index": 0, "token_count": 5, "metadata": {}}],
-                    max_retries=2,
-                )
+        with patch("time.sleep"), pytest.raises(mod.EmbeddingGenerationError):
+            generator._generate_batch_with_retry(
+                [{"content": "test", "chunk_index": 0, "token_count": 5, "metadata": {}}],
+                max_retries=2,
+            )
 
     def test_retries_on_rate_limit_429(self, generator, mod):
         import requests as req_lib
@@ -325,12 +324,11 @@ class TestGenerateBatchWithRetry:
         mock_response.raise_for_status = MagicMock()
         mock_response.json.return_value = _make_cf_response([emb])
 
-        with patch("requests.post", return_value=mock_response):
-            with patch("time.sleep"):
-                result = generator._generate_batch_with_retry(
-                    [{"content": "test", "chunk_index": 0, "token_count": 5, "metadata": {}}],
-                    max_retries=3,
-                )
+        with patch("requests.post", return_value=mock_response), patch("time.sleep"):
+            result = generator._generate_batch_with_retry(
+                [{"content": "test", "chunk_index": 0, "token_count": 5, "metadata": {}}],
+                max_retries=3,
+            )
         assert len(result) == 1
 
 
@@ -346,12 +344,11 @@ class TestGenerateBatchWithRetryExtraPaths:
 
         generator.circuit_breaker.call.side_effect = req_lib.exceptions.Timeout("timed out")
 
-        with patch("time.sleep"):
-            with pytest.raises(mod.EmbeddingTimeoutError):
-                generator._generate_batch_with_retry(
-                    [{"content": "test", "chunk_index": 0, "token_count": 5, "metadata": {}}],
-                    max_retries=2,
-                )
+        with patch("time.sleep"), pytest.raises(mod.EmbeddingTimeoutError):
+            generator._generate_batch_with_retry(
+                [{"content": "test", "chunk_index": 0, "token_count": 5, "metadata": {}}],
+                max_retries=2,
+            )
 
     def test_raises_rate_limit_error_after_max_429_retries(self, generator, mod):
         """429 on final attempt raises EmbeddingGenerationError (line 201)."""
@@ -401,12 +398,11 @@ class TestGenerateBatchWithRetryExtraPaths:
         mock_response.raise_for_status = MagicMock()
         mock_response.json.return_value = _make_cf_response([emb])
 
-        with patch("requests.post", return_value=mock_response):
-            with patch("time.sleep"):
-                result = generator._generate_batch_with_retry(
-                    [{"content": "text", "chunk_index": 0, "token_count": 5, "metadata": {}}],
-                    max_retries=3,
-                )
+        with patch("requests.post", return_value=mock_response), patch("time.sleep"):
+            result = generator._generate_batch_with_retry(
+                [{"content": "text", "chunk_index": 0, "token_count": 5, "metadata": {}}],
+                max_retries=3,
+            )
         assert len(result) == 1
 
     def test_retries_and_succeeds_after_generic_exception_on_first_attempt(self, generator, mod):
@@ -426,12 +422,11 @@ class TestGenerateBatchWithRetryExtraPaths:
         mock_response.raise_for_status = MagicMock()
         mock_response.json.return_value = _make_cf_response([emb])
 
-        with patch("requests.post", return_value=mock_response):
-            with patch("time.sleep"):
-                result = generator._generate_batch_with_retry(
-                    [{"content": "text", "chunk_index": 0, "token_count": 5, "metadata": {}}],
-                    max_retries=3,
-                )
+        with patch("requests.post", return_value=mock_response), patch("time.sleep"):
+            result = generator._generate_batch_with_retry(
+                [{"content": "text", "chunk_index": 0, "token_count": 5, "metadata": {}}],
+                max_retries=3,
+            )
         assert len(result) == 1
 
 

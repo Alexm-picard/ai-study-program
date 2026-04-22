@@ -63,8 +63,6 @@ def _build_config(log_format: str, log_level: str) -> dict[str, Any]:
             }
         }
 
-    formatter_key = "json" if use_json else "text"
-
     # Collect per-module level overrides from environment
     # e.g. LOG_LEVEL_services.rag_engine=DEBUG  →  "services.rag_engine": "DEBUG"
     module_loggers: dict[str, dict] = {}

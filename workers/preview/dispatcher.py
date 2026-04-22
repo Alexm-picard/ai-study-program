@@ -2,7 +2,6 @@
 
 import logging
 from collections.abc import Callable
-from typing import Optional
 
 import magic
 
@@ -46,6 +45,6 @@ def detect_mime(file_bytes: bytes) -> str:
 
 def get_preview_handler(
     mime_type: str,
-) -> Optional[Callable[[bytes, str], PreviewResult]]:
+) -> Callable[[bytes, str], PreviewResult] | None:
     """Return the preview handler for the given MIME type, or None."""
     return MIME_TO_HANDLER.get(mime_type)

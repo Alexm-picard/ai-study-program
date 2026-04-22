@@ -2,7 +2,6 @@
 
 import uuid
 from datetime import datetime, timezone
-from typing import Optional
 
 from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, Text
 from sqlalchemy.dialects.postgresql import UUID
@@ -50,7 +49,7 @@ class Flashcard(Base):
 
     def __init__(
         self,
-        card_id: Optional[str] = None,
+        card_id: str | None = None,
         user_id=None,
         question: str = "",
         answer: str = "",
@@ -58,9 +57,9 @@ class Flashcard(Base):
         easiness_factor: float = 2.5,
         interval: int = 1,
         repetitions: int = 0,
-        next_review_time: Optional[datetime] = None,
-        created_at: Optional[datetime] = None,
-        last_reviewed_at: Optional[datetime] = None,
+        next_review_time: datetime | None = None,
+        created_at: datetime | None = None,
+        last_reviewed_at: datetime | None = None,
     ):
         self.card_id = uuid.UUID(card_id) if isinstance(card_id, str) else (card_id or uuid.uuid4())
         # Accept both UUID objects and UUID strings

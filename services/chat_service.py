@@ -7,7 +7,7 @@ handler is a thin adapter and this service is independently testable.
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -164,7 +164,7 @@ class ChatService:
 # Singleton
 # ---------------------------------------------------------------------------
 
-_chat_service: Optional[ChatService] = None
+_chat_service: ChatService | None = None
 
 
 def get_chat_service() -> ChatService:

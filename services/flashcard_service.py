@@ -7,7 +7,6 @@ now stored in the `flashcards` table in Supabase Postgres via SQLAlchemy.
 import logging
 import uuid
 from datetime import datetime, timezone
-from typing import Optional, Union
 
 from sqlalchemy.orm import Session
 
@@ -24,7 +23,7 @@ logger = logging.getLogger(__name__)
 class FlashcardService:
     """Service for managing flashcards in Supabase Postgres."""
 
-    def __init__(self, db: Optional[Session] = None):
+    def __init__(self, db: Session | None = None):
         """
         Initialize the flashcard service.
 
@@ -59,8 +58,8 @@ class FlashcardService:
         return re.sub(r"[^\w\s]", "", text.lower()).strip()
 
     def _find_duplicate(
-        self, db: Session, user_id: Union[uuid.UUID, str], question: str
-    ) -> Optional[Flashcard]:
+        self, db: Session, user_id: uuid.UUID | str, question: str
+    ) -> Flashcard | None:
         """Check if user already has a flashcard with an identical normalised question.
 
         Uses a DB-level lower() comparison so only matching rows are loaded —
@@ -89,12 +88,12 @@ class FlashcardService:
 
     def create_flashcard(
         self,
-        user_id: Union[uuid.UUID, str],
+        user_id: uuid.UUID | str,
         question: str,
         answer: str,
-        source_chunk_id: Optional[str] = None,
+        source_chunk_id: str | None = None,
         initial_ef_adjustment: float = 0.0,
-    ) -> Optional[Flashcard]:
+    ) -> Flashcard | None:
         """
         Create a new flashcard with default SM-2 parameters.
 
@@ -162,7 +161,7 @@ class FlashcardService:
         finally:
             self._close_db(db)
 
-    def get_flashcard(self, card_id: str) -> Optional[Flashcard]:
+    def get_flashcard(self, card_id: str) -> Flashcard | None:
         """
         Retrieve a flashcard by its primary key.
 
@@ -178,7 +177,7 @@ class FlashcardService:
         finally:
             self._close_db(db)
 
-    def get_due_cards(self, user_id: Union[uuid.UUID, str], limit: int = 20) -> list[Flashcard]:
+    def get_due_cards(self, user_id: uuid.UUID | str, limit: int = 20) -> list[Flashcard]:
         """
         Get flashcards due for review for a user.
 
@@ -259,7 +258,7 @@ class FlashcardService:
     def submit_review(
         self,
         card_id: str,
-        user_id: Union[uuid.UUID, str],
+        user_id: uuid.UUID | str,
         quality_rating: int,
         response_time: int,
     ) -> Flashcard:
@@ -328,6 +327,6 @@ class FlashcardService:
             self._close_db(db)
 
 
-def get_flashcard_service(db: Optional[Session] = None) -> FlashcardService:
+def get_flashcard_service(db: Session | None = None) -> FlashcardService:
     """Return a FlashcardService instance, optionally bound to an existing session."""
     return FlashcardService(db=db)

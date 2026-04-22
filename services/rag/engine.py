@@ -3,7 +3,7 @@
 import logging
 import time as _time
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -64,8 +64,8 @@ class RAGQueryEngine:
         db: Session,
         tutoring_mode: TutoringMode = TutoringMode.SOCRATIC_QUESTIONING,
         cache_threshold: float = 0.95,
-        document_id: Optional[str] = None,
-        conversation_history: Optional[list[dict[str, str]]] = None,
+        document_id: str | None = None,
+        conversation_history: list[dict[str, str]] | None = None,
         enable_query_expansion: bool = True,
     ) -> RAGResponse:
         if not question or len(question) > 1000:
@@ -232,7 +232,7 @@ class RAGQueryEngine:
         query_embedding: list[float],
         user_id: str,
         db: Session,
-        document_id: Optional[str] = None,
+        document_id: str | None = None,
     ) -> list[dict[str, Any]]:
         try:
             uid = UUID(user_id) if isinstance(user_id, str) else user_id
@@ -283,7 +283,7 @@ class RAGQueryEngine:
         user_id: str,
         db: Session,
         tutoring_mode: TutoringMode,
-        document_id: Optional[str] = None,
+        document_id: str | None = None,
     ):
         """Stream LLM tokens for *question*, yielding each token as a string.
 

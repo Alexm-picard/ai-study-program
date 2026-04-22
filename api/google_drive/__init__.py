@@ -18,7 +18,6 @@ import logging
 import os
 import re
 from datetime import datetime, timedelta, timezone
-from typing import Optional
 from uuid import UUID
 
 
@@ -96,7 +95,7 @@ def _save_oauth_state(state: str, user_id: str) -> None:
         logger.warning("Could not save OAuth state to Redis: %s", exc)
 
 
-def _pop_oauth_state(state: str) -> Optional[str]:
+def _pop_oauth_state(state: str) -> str | None:
     """
     Atomically retrieve and delete an OAuth state token from Redis.
     Returns the user_id string or None if the state is missing / expired.
@@ -136,12 +135,12 @@ class DriveFile(BaseModel):
     mime_type: str
     size: int
     modified_time: str
-    thumbnail_link: Optional[str] = None
+    thumbnail_link: str | None = None
 
 
 class DriveFileListResponse(BaseModel):
     files: list[DriveFile]
-    next_page_token: Optional[str]
+    next_page_token: str | None
 
 
 class ImportFileRequest(BaseModel):
@@ -150,7 +149,7 @@ class ImportFileRequest(BaseModel):
 
 class ImportFileResponse(BaseModel):
     success: bool
-    document_id: Optional[UUID]
+    document_id: UUID | None
     message: str
 
 
@@ -223,7 +222,7 @@ def get_oauth_flow() -> Flow:
     )
 
 
-def get_stored_credentials(user_id: UUID, db: Session) -> Optional[Credentials]:
+def get_stored_credentials(user_id: UUID, db: Session) -> Credentials | None:
     token = (
         db.query(OAuthToken)
         .filter(OAuthToken.user_id == user_id, OAuthToken.provider == "google_drive")

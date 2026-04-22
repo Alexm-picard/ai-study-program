@@ -1,7 +1,6 @@
 """Study Pack API endpoints — shared group streak feature."""
 
 import logging
-from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -30,12 +29,12 @@ router = APIRouter(prefix="/study-packs", tags=["study-packs"])
 
 class PackCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
-    description: Optional[str] = None
+    description: str | None = None
 
 
 class PackUpdate(BaseModel):
-    name: Optional[str] = Field(None, min_length=1, max_length=100)
-    description: Optional[str] = None
+    name: str | None = Field(None, min_length=1, max_length=100)
+    description: str | None = None
 
 
 class JoinRequest(BaseModel):
@@ -53,13 +52,13 @@ class MemberOut(BaseModel):
 class PackOut(BaseModel):
     pack_id: str
     name: str
-    description: Optional[str]
+    description: str | None
     invite_code: str
     owner_user_id: str
     created_at: str
     current_streak: int
     longest_streak: int
-    last_active_date: Optional[str]
+    last_active_date: str | None
     member_count: int
     members: list[MemberOut]
     my_role: str

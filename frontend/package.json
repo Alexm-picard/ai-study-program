@@ -12,7 +12,8 @@
     "test:ui": "vitest --ui",
     "test:run": "vitest run",
     "test:e2e": "playwright test",
-    "test:e2e:report": "playwright show-report"
+    "test:e2e:report": "playwright show-report",
+    "type-check": "tsc -b --noEmit"
   },
   "dependencies": {
     "@clerk/clerk-react": "^5.61.4",

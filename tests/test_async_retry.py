@@ -85,9 +85,8 @@ async def test_retry_exhaustion_raises():
     import httpx
 
     fn = AsyncMock(side_effect=httpx.RequestError("persistent"))
-    with patch("asyncio.sleep", new_callable=AsyncMock):
-        with pytest.raises(httpx.RequestError):
-            await async_retry_with_backoff(fn, max_retries=2, base_delay=0.01)
+    with patch("asyncio.sleep", new_callable=AsyncMock), pytest.raises(httpx.RequestError):
+        await async_retry_with_backoff(fn, max_retries=2, base_delay=0.01)
     assert fn.call_count == 3  # 1 initial + 2 retries
 
 
@@ -127,7 +126,6 @@ async def test_retry_with_circuit_breaker_records_failure():
     cb = AsyncCircuitBreaker(failure_threshold=10, recovery_timeout=60)
     fn = AsyncMock(side_effect=httpx.RequestError("fail"))
 
-    with patch("asyncio.sleep", new_callable=AsyncMock):
-        with pytest.raises(httpx.RequestError):
-            await async_retry_with_backoff(fn, max_retries=1, base_delay=0.01, circuit_breaker=cb)
+    with patch("asyncio.sleep", new_callable=AsyncMock), pytest.raises(httpx.RequestError):
+        await async_retry_with_backoff(fn, max_retries=1, base_delay=0.01, circuit_breaker=cb)
     assert cb.failure_count > 0

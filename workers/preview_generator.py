@@ -192,14 +192,14 @@ def _preview_audio(file_bytes: bytes, storage_path: str, mime_type: str) -> dict
     else:
         ext = ".wav"
 
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=ext)
-    try:
+    with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as tmp:
         tmp.write(file_bytes)
-        tmp.close()
-        audio = AudioSegment.from_file(tmp.name)
+        tmp_path = tmp.name
+    try:
+        audio = AudioSegment.from_file(tmp_path)
     finally:
         try:
-            os.unlink(tmp.name)
+            os.unlink(tmp_path)
         except OSError:
             pass
 

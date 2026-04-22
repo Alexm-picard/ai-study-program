@@ -11,7 +11,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from enum import Enum
 from functools import wraps
-from typing import Optional, TypeVar
+from typing import TypeVar
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +58,7 @@ class CircuitBreaker:
         self.expected_exception = expected_exception
 
         self.failure_count = 0
-        self.last_failure_time: Optional[datetime] = None
+        self.last_failure_time: datetime | None = None
         self.state = CircuitState.CLOSED
 
     def call(self, func: Callable[..., T], *args, **kwargs) -> T:
@@ -206,7 +206,7 @@ class AsyncCircuitBreaker:
         self.recovery_timeout = recovery_timeout
         self.expected_exception = expected_exception
         self.failure_count = 0
-        self.last_failure_time: Optional[datetime] = None
+        self.last_failure_time: datetime | None = None
         self.state = CircuitState.CLOSED
 
     @property
@@ -251,7 +251,7 @@ async def async_retry_with_backoff(
     base_delay: float = 1.0,
     max_delay: float = 30.0,
     retryable_status_codes: tuple = (429, 503, 502),
-    circuit_breaker: Optional[AsyncCircuitBreaker] = None,
+    circuit_breaker: AsyncCircuitBreaker | None = None,
     **kwargs,
 ):
     """
@@ -270,7 +270,7 @@ async def async_retry_with_backoff(
     """
     import httpx
 
-    last_exception: Optional[Exception] = None
+    last_exception: Exception | None = None
 
     for attempt in range(max_retries + 1):
         if circuit_breaker:

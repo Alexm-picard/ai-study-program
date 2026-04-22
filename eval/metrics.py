@@ -18,7 +18,6 @@ import math
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Optional
 
 
 @dataclass
@@ -34,8 +33,8 @@ class EvalResult:
     faithfulness: float = 0.0
     relevance: float = 0.0
     # Enhanced metrics — populated when embedding_fn / llm_fn are provided
-    semantic_relevance: Optional[float] = None
-    llm_faithfulness: Optional[float] = None
+    semantic_relevance: float | None = None
+    llm_faithfulness: float | None = None
 
     @property
     def overall_score(self) -> float:
@@ -79,14 +78,14 @@ class EvalSummary:
         return sum(r.relevance for r in self.results) / len(self.results)
 
     @property
-    def avg_semantic_relevance(self) -> Optional[float]:
+    def avg_semantic_relevance(self) -> float | None:
         scored = [r.semantic_relevance for r in self.results if r.semantic_relevance is not None]
         if not scored:
             return None
         return sum(scored) / len(scored)
 
     @property
-    def avg_llm_faithfulness(self) -> Optional[float]:
+    def avg_llm_faithfulness(self) -> float | None:
         scored = [r.llm_faithfulness for r in self.results if r.llm_faithfulness is not None]
         if not scored:
             return None
@@ -297,8 +296,8 @@ def evaluate_single(
     expected_answer: str,
     actual_answer: str,
     retrieved_chunks: list[str],
-    embedding_fn: Optional[Callable[[str], list[float]]] = None,
-    llm_fn: Optional[Callable[[str], str]] = None,
+    embedding_fn: Callable[[str], list[float]] | None = None,
+    llm_fn: Callable[[str], str] | None = None,
 ) -> EvalResult:
     """Run all metrics on a single Q&A pair.
 

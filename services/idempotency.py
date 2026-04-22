@@ -15,7 +15,7 @@ Usage in a handler:
 
 import json
 import logging
-from typing import Any, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +29,7 @@ class IdempotencyService:
     def _key(self, idempotency_key: str, user_id: str) -> str:
         return f"idem:http:{user_id}:{idempotency_key}"
 
-    def get(self, idempotency_key: str, user_id: str) -> Optional[dict]:
+    def get(self, idempotency_key: str, user_id: str) -> dict | None:
         if not self._redis or not idempotency_key:
             return None
         try:

@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import re
-from typing import Any, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +24,7 @@ class ExpansionCache:
     def normalize(question: str) -> str:
         return re.sub(r"\s+", " ", question.lower().strip())
 
-    def get(self, key: str) -> Optional[list[list[float]]]:
+    def get(self, key: str) -> list[list[float]] | None:
         if key in self._cache:
             self._order.remove(key)
             self._order.append(key)
@@ -104,7 +104,7 @@ async def expand_query(
         )
         return embeddings
 
-    except asyncio.TimeoutError:
+    except TimeoutError:
         logger.warning("Query expansion timed out after 2s for %r — skipping", question[:60])
         cache.put(cache_key, [])
         return []

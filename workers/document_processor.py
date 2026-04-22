@@ -7,7 +7,7 @@ text extraction, chunking, embedding generation, and storage.
 
 import logging
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
@@ -43,10 +43,10 @@ class DocumentProcessor:
     def __init__(
         self,
         db_session: Session,
-        idempotency_store: Optional[IdempotencyStore] = None,
-        text_extractor: Optional[TextExtractor] = None,
-        text_chunker: Optional[TextChunker] = None,
-        embedding_generator: Optional[EmbeddingGenerator] = None,
+        idempotency_store: IdempotencyStore | None = None,
+        text_extractor: TextExtractor | None = None,
+        text_chunker: TextChunker | None = None,
+        embedding_generator: EmbeddingGenerator | None = None,
         max_retries: int = 3,
     ):
         """
@@ -85,7 +85,6 @@ class DocumentProcessor:
         document_id = UUID(message["document_id"])
         user_id = UUID(message["user_id"])
         s3_uri = message["s3_uri"]
-        file_type = message["file_type"]
         processing_id = message["processing_id"]
 
         # Step 1: Atomically claim this processing_id.

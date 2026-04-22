@@ -2,7 +2,6 @@
 
 import logging
 from datetime import datetime, timedelta, timezone
-from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -33,7 +32,7 @@ class ChunkExport(BaseModel):
     content: str
     chunk_index: int
     token_count: int
-    metadata: Optional[dict]
+    metadata: dict | None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -49,7 +48,7 @@ class DocumentExport(BaseModel):
     processing_status: str
     total_chunks: int
     created_at: datetime
-    processed_at: Optional[datetime]
+    processed_at: datetime | None
     chunks: list[ChunkExport]
 
     model_config = ConfigDict(from_attributes=True)
@@ -61,13 +60,13 @@ class FlashcardExport(BaseModel):
     card_id: str
     question: str
     answer: str
-    source_chunk_id: Optional[str]
+    source_chunk_id: str | None
     easiness_factor: float
     interval: int
     repetitions: int
     next_review_time: datetime
     created_at: datetime
-    last_reviewed_at: Optional[datetime]
+    last_reviewed_at: datetime | None
 
 
 class StudySessionExport(BaseModel):
@@ -75,11 +74,11 @@ class StudySessionExport(BaseModel):
 
     session_id: UUID
     start_time: datetime
-    end_time: Optional[datetime]
+    end_time: datetime | None
     questions_asked: int
     flashcards_reviewed: int
     average_confidence: float
-    topics_discussed: Optional[list[str]]
+    topics_discussed: list[str] | None
 
     model_config = ConfigDict(from_attributes=True)
 

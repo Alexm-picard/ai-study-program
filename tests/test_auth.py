@@ -395,12 +395,14 @@ async def test_get_current_user_raises_403_for_soft_deleted_account(db_session, 
 
     creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials="valid.token")
 
-    with patch(
-        "api.auth._validate_clerk_token_sync",
-        return_value={"sub": test_user.clerk_user_id},
+    with (
+        patch(
+            "api.auth._validate_clerk_token_sync",
+            return_value={"sub": test_user.clerk_user_id},
+        ),
+        pytest.raises(HTTPException) as exc_info,
     ):
-        with pytest.raises(HTTPException) as exc_info:
-            await get_current_user(credentials=creds, db=db_session)
+        await get_current_user(credentials=creds, db=db_session)
 
     assert exc_info.value.status_code == 403
     assert "deleted" in exc_info.value.detail.lower()
@@ -462,9 +464,9 @@ async def test_get_current_user_raises_401_when_lazy_email_fetch_fails(db_sessio
             "api.auth._fetch_clerk_user_email",
             return_value=None,
         ),
+        pytest.raises(HTTPException) as exc_info,
     ):
-        with pytest.raises(HTTPException) as exc_info:
-            await get_current_user(credentials=creds, db=db_session)
+        await get_current_user(credentials=creds, db=db_session)
 
     assert exc_info.value.status_code == 401
 

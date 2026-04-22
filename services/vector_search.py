@@ -5,7 +5,6 @@ This module provides vector similarity search functionality with cosine similari
 user-scoped filtering for data isolation, and HNSW indexing for performance.
 """
 
-from typing import Optional
 from uuid import UUID
 
 from sqlalchemy import text
@@ -25,8 +24,8 @@ class VectorSearchResult:
         content: str,
         chunk_index: int,
         similarity: float,
-        chunk_metadata: Optional[dict] = None,
-        embedding: Optional[list[float]] = None,
+        chunk_metadata: dict | None = None,
+        embedding: list[float] | None = None,
     ):
         self.chunk_id = chunk_id
         self.document_id = document_id
@@ -47,7 +46,7 @@ def vector_search(
     db: Session,
     top_k: int = 10,
     similarity_threshold: float = 0.7,
-    document_id: Optional[UUID] = None,
+    document_id: UUID | None = None,
 ) -> list[VectorSearchResult]:
     """
     Execute vector similarity search with user-scoped filtering.

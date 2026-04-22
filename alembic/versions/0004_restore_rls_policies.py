@@ -5,14 +5,14 @@ the user that owns it.  The application sets ``app.current_user_id`` via
 ``SET LOCAL app.current_user_id = '<uuid>'`` at the start of each transaction.
 
 Revision ID: 0004_restore_rls
-Revises: 0003_chunk_metadata_to_jsonb
+Revises: 0003_chunk_metadata_jsonb
 Create Date: 2026-04-18
 """
 
 from alembic import op
 
 revision = "0004_restore_rls"
-down_revision = "0003_chunk_metadata_to_jsonb"
+down_revision = "0003_chunk_metadata_jsonb"
 branch_labels = None
 depends_on = None
 

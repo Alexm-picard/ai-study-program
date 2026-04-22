@@ -4,7 +4,7 @@ import hashlib
 import json
 import logging
 import time
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
 
 import redis
@@ -59,7 +59,7 @@ class SemanticCacheManager:
 
     def __init__(
         self,
-        redis_client: Optional[redis.Redis | RedisCluster] = None,
+        redis_client: redis.Redis | RedisCluster | None = None,
         ttl: int = 3600,
         use_cluster: bool = False,
     ):
@@ -235,7 +235,7 @@ class SemanticCacheManager:
         query_embedding: list[float],
         response: dict[str, Any],
         user_id: UUID,
-        query_text: Optional[str] = None,
+        query_text: str | None = None,
     ) -> str:
         """Store a query+response pair; optionally index for exact-match lookup."""
         if len(query_embedding) != 1024:

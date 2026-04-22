@@ -6,7 +6,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
 
 from redis import Redis
@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 class BudgetGuardService:
     """Enforces API budget limits and tracks per-user and global API costs."""
 
-    def __init__(self, db: Session, redis_client: Optional[Redis] = None):
+    def __init__(self, db: Session, redis_client: Redis | None = None):
         self.db = db
         self.redis = redis_client or Redis.from_url(settings.redis_url, decode_responses=True)
         self._config_cache: dict[str, Any] = {}
@@ -141,7 +141,7 @@ class BudgetGuardService:
         return Decimal(str(result or 0))
 
     @contextmanager
-    def track_concurrent_requests(self, max_concurrent: Optional[int] = None):
+    def track_concurrent_requests(self, max_concurrent: int | None = None):
         """Context manager that raises ConcurrencyLimitError when the limit is hit."""
         if max_concurrent is None:
             max_concurrent = self.get_config("max_concurrent_ai_requests", 20)
@@ -168,14 +168,14 @@ class BudgetGuardService:
         endpoint: str,
         api_provider: str,
         api_operation: str,
-        model_used: Optional[str],
+        model_used: str | None,
         prompt_tokens: int,
         completion_tokens: int,
         estimated_cost: Decimal,
         status: str = UsageStatus.SUCCESS.value,
-        error_message: Optional[str] = None,
-        response_time_ms: Optional[int] = None,
-        metadata: Optional[dict[str, Any]] = None,
+        error_message: str | None = None,
+        response_time_ms: int | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> APIUsage:
         """Persist an API usage record."""
         usage = APIUsage(

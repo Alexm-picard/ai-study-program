@@ -16,7 +16,6 @@ Adds one table:
 """
 
 from collections.abc import Sequence
-from typing import Union
 
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import UUID
@@ -24,9 +23,9 @@ from sqlalchemy.dialects.postgresql import UUID
 from alembic import op
 
 revision: str = "z0a1b2c3d4e5"
-down_revision: Union[str, None] = "y9z0a1b2c3d4"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = "y9z0a1b2c3d4"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:

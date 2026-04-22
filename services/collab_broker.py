@@ -25,7 +25,6 @@ import logging
 import time
 from collections import defaultdict
 from dataclasses import dataclass, field
-from typing import Optional
 from uuid import UUID
 
 from fastapi import WebSocket
@@ -44,7 +43,7 @@ logger = logging.getLogger(__name__)
 # Redis pub/sub setup (async)
 # ---------------------------------------------------------------------------
 
-_redis_client: Optional[object] = None  # redis.asyncio.Redis or None
+_redis_client: object | None = None  # redis.asyncio.Redis or None
 _redis_available = False
 _redis_init_lock = asyncio.Lock()
 
@@ -151,7 +150,7 @@ def ws_stats() -> dict:
 # ---------------------------------------------------------------------------
 
 
-def get_user_from_token(token: str, db: Session) -> Optional[User]:
+def get_user_from_token(token: str, db: Session) -> User | None:
     try:
         payload = _validate_clerk_token_sync(token)
         clerk_user_id = payload.get("sub")

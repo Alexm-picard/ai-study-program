@@ -227,7 +227,7 @@ async def readiness() -> dict:
                 "required": required,
                 "latency_ms": round((_time.monotonic() - t0) * 1000, 1),
             }
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return {"ok": False, "required": required, "latency_ms": 3000.0}
         except Exception:
             return {

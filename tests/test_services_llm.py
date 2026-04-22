@@ -215,9 +215,9 @@ async def test_generate_response_raises_on_request_error(llm):
             side_effect=httpx.RequestError("Connection failed"),
         ),
         patch("asyncio.sleep", new_callable=AsyncMock),
+        pytest.raises(httpx.RequestError),
     ):
-        with pytest.raises(httpx.RequestError):
-            await llm.generate_response("Hello?")
+        await llm.generate_response("Hello?")
 
 
 # ---------------------------------------------------------------------------

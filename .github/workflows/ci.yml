@@ -142,7 +142,10 @@ jobs:
           # only unauthenticated paths (health, ready, root) for schema conformance.
           # Full authenticated contract testing requires test Clerk credentials —
           # tracked in ADR 0006 as future work.
+          # FastAPI ≥0.100 emits OpenAPI 3.1; older Schemathesis requires
+          # the experimental flag to load it.
           schemathesis run http://localhost:8001/openapi.json \
+            --experimental=openapi-3.1 \
             --checks all \
             --validate-schema true \
             --hypothesis-max-examples 20 \

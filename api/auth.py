@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from api.config import settings
-from models.database import get_db
+from models.database import get_db, set_rls_user
 from models.user import SubscriptionTier, User
 
 logger = logging.getLogger(__name__)
@@ -212,6 +212,11 @@ async def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account has been deleted. Please contact support to recover your account.",
         )
+
+    # Set the RLS GUC so policies on user-scoped tables see the right user.
+    # Migration 0004 enforces ``current_setting('app.current_user_id')::uuid``
+    # on documents / chunks / flashcards / chat_sessions / chat_messages.
+    set_rls_user(db, user.user_id)
 
     return user
 

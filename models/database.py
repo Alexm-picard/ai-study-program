@@ -1,8 +1,8 @@
 """Database connection and session management."""
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import QueuePool
 
 from api.config import settings
@@ -25,6 +25,58 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 # Base class for models
 Base = declarative_base()
+
+
+# ---------------------------------------------------------------------------
+# Row-Level Security: per-transaction GUC setter.
+#
+# Migration 0004 enabled FORCE ROW LEVEL SECURITY on user-scoped tables with
+# policies that read ``current_setting('app.current_user_id', true)::uuid``.
+# Without the GUC set, SELECTs return empty and writes raise — producing the
+# production 500s seen on authenticated endpoints.
+#
+# ``set_rls_user(session, user_id)`` tags the session with the authenticated
+# UUID and sets the GUC for the currently open transaction. The ``after_begin``
+# event listener then re-applies the GUC on any subsequent transaction started
+# on the same session (e.g. after a mid-request commit).
+# ---------------------------------------------------------------------------
+
+
+def set_rls_user(session: Session, user_id) -> None:
+    """Tag ``session`` so Postgres RLS policies see ``user_id`` as the acting user.
+
+    - Stores the UUID in ``session.info`` so the ``after_begin`` hook re-applies
+      it on every new transaction in this session.
+    - Calls ``set_config`` immediately so the *already-open* transaction (if any)
+      picks up the value too.
+
+    Silent no-op on non-Postgres dialects (SQLite in tests) so nothing blows up.
+    """
+    uid = str(user_id)
+    session.info["current_user_id"] = uid
+
+    bind = session.get_bind()
+    if bind is None or bind.dialect.name != "postgresql":
+        return
+
+    session.execute(
+        text("SELECT set_config('app.current_user_id', :uid, true)"),
+        {"uid": uid},
+    )
+
+
+@event.listens_for(SessionLocal, "after_begin")
+def _apply_rls_guc(session: Session, transaction, connection) -> None:  # type: ignore[no-untyped-def]
+    """Re-apply the RLS GUC every time a fresh transaction begins on the session."""
+    if connection.dialect.name != "postgresql":
+        return
+    uid = session.info.get("current_user_id")
+    if not uid:
+        return
+    connection.execute(
+        text("SELECT set_config('app.current_user_id', :uid, true)"),
+        {"uid": uid},
+    )
 
 
 def get_db():

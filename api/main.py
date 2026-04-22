@@ -131,6 +131,22 @@ app.add_middleware(SecurityHeadersMiddleware)
 register_limiter(app)
 
 
+# CORSMiddleware only attaches headers on responses it produces — uncaught
+# exceptions bypass it, so FastAPI's default 500 response has no CORS headers
+# and the browser reports the failure as a CORS block.  This helper echoes the
+# request Origin (when allow-listed) onto error responses so the frontend can
+# actually read the error body and surface real failures.
+def _cors_headers_for(request: Request) -> dict[str, str]:
+    origin = request.headers.get("origin")
+    if not origin or origin not in settings.allowed_origins:
+        return {}
+    return {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Credentials": "true",
+        "Vary": "Origin",
+    }
+
+
 # AppException handler — translates domain errors to typed HTTP responses.
 @app.exception_handler(AppException)
 async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
@@ -138,6 +154,7 @@ async def app_exception_handler(request: Request, exc: AppException) -> JSONResp
     return JSONResponse(
         status_code=exc.status_code,
         content={"detail": exc.detail, "request_id": request_id},
+        headers=_cors_headers_for(request),
     )
 
 
@@ -151,6 +168,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     return JSONResponse(
         status_code=500,
         content={"detail": "An unexpected error occurred. Please try again later."},
+        headers=_cors_headers_for(request),
     )
 
 

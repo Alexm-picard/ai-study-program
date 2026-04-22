@@ -158,6 +158,9 @@ def test_vector_search_similarity_threshold_filters_low_results(pg_session, seed
         {"q": str(query), "uid": str(user_id)},
     ).fetchall()
 
-    # Only the exact dim-0 chunk should score ≥ 0.95 against a pure dim-0 query
-    assert len(rows) == 1
-    assert float(rows[0].similarity) >= 0.95
+    # Chunk 0 (pure dim-0, similarity 1.0) and chunk 3 (0.9 dim-0 + 0.1 dim-1,
+    # similarity ≈ 0.994) both clear the 0.95 bar. The other three chunks live
+    # in different dims and are far below threshold.
+    assert len(rows) == 2
+    for row in rows:
+        assert float(row.similarity) >= 0.95

@@ -514,15 +514,29 @@ jobs:
           retention-days: 90
 
       - name: Trigger Render deploy
+        env:
+          HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
         run: |
-          curl -sf "${{ secrets.RENDER_DEPLOY_HOOK_URL }}" \
+          if [[ -z "$HOOK_URL" || -z "$BACKEND_URL" ]]; then
+            echo "RENDER_DEPLOY_HOOK_URL or BACKEND_URL not configured — skipping deploy."
+            echo "::notice::Render deploy skipped (deploy hook or backend URL secret missing)."
+            exit 0
+          fi
+          curl -sf "$HOOK_URL" \
             || { echo "::error::Render deploy hook failed"; exit 1; }
 
       - name: Wait for deploy health check
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
         run: |
-          npx --yes wait-on "${{ secrets.BACKEND_URL }}/health" \
+          if [[ -z "$BACKEND_URL" ]]; then
+            echo "BACKEND_URL not configured — skipping health check."
+            exit 0
+          fi
+          npx --yes wait-on "$BACKEND_URL/health" \
             --timeout 180000 --interval 5000
-          STATUS=$(curl -sf "${{ secrets.BACKEND_URL }}/ready" \
+          STATUS=$(curl -sf "$BACKEND_URL/ready" \
             | python3 -c "import sys,json; print(json.load(sys.stdin)['status'])" 2>/dev/null || echo "error")
           echo "Production readiness status: $STATUS"
           [[ "$STATUS" = "ready" || "$STATUS" = "degraded" ]] \
@@ -537,6 +551,13 @@ jobs:
 
     steps:
       - name: Trigger Vercel deploy
+        env:
+          HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
         run: |
-          curl -sf -X POST "${{ secrets.VERCEL_DEPLOY_HOOK_URL }}" \
+          if [[ -z "$HOOK_URL" ]]; then
+            echo "VERCEL_DEPLOY_HOOK_URL not configured — skipping deploy."
+            echo "::notice::Vercel deploy skipped (hook secret missing)."
+            exit 0
+          fi
+          curl -sf -X POST "$HOOK_URL" \
             || { echo "::error::Vercel deploy hook failed"; exit 1; }

@@ -66,17 +66,18 @@ def seeded_chunks(pg_session):
 
         pg_session.execute(
             text(
-                "INSERT INTO documents (document_id, user_id, filename, file_type,"
-                " file_size, status, created_at)"
-                " VALUES (:did, :uid, 'test.txt', 'TXT', 100, 'COMPLETED', NOW())"
+                "INSERT INTO documents (document_id, user_id, title, file_type,"
+                " storage_uri, file_size, processing_status, created_at)"
+                " VALUES (:did, :uid, 'test.txt', 'TXT', 's3://test/test.txt',"
+                " 100, 'COMPLETED', NOW())"
             ),
             {"did": str(doc_id), "uid": str(user_id)},
         )
         pg_session.execute(
             text(
                 "INSERT INTO chunks (chunk_id, document_id, user_id, content,"
-                " chunk_index, embedding, created_at)"
-                " VALUES (:cid, :did, :uid, :content, :idx,"
+                " chunk_index, token_count, embedding, created_at)"
+                " VALUES (:cid, :did, :uid, :content, :idx, 0,"
                 " :emb::vector, NOW())"
             ),
             {

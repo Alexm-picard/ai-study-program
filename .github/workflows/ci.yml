@@ -143,15 +143,16 @@ jobs:
           # Full authenticated contract testing requires test Clerk credentials —
           # tracked in ADR 0006 as future work.
           # FastAPI ≥0.100 emits OpenAPI 3.1; older Schemathesis requires
-          # the experimental flag to load it.
+          # the experimental flag to load it. --endpoint is a regex, so
+          # anchor it — a bare "/" matches every path.
           schemathesis run http://localhost:8001/openapi.json \
             --experimental=openapi-3.1 \
             --checks all \
             --validate-schema true \
             --hypothesis-max-examples 20 \
-            --endpoint /health \
-            --endpoint /ready \
-            --endpoint /
+            --endpoint '^/health$' \
+            --endpoint '^/ready$' \
+            --endpoint '^/$'
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v3

@@ -96,7 +96,7 @@ def _build_limiter() -> Limiter:
 
 
 # Application-level limiter singleton.  Routers import this directly.
-limiter: Limiter = _build_limiter() if _SLOWAPI_AVAILABLE else Limiter()
+limiter: Limiter = _build_limiter() if _SLOWAPI_AVAILABLE else Limiter(key_func=get_remote_address)
 
 
 def register_limiter(app: Any) -> None:

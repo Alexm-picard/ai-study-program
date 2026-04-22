@@ -20,12 +20,16 @@ _TABLES = ["documents", "chunks", "flashcards", "chat_sessions", "chat_messages"
 
 
 def upgrade() -> None:
+    # Postgres does not support `CREATE POLICY IF NOT EXISTS`, so drop any
+    # pre-existing policy with the same name first to make the migration
+    # idempotent on re-runs.
     for table in _TABLES:
         op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
         op.execute(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY")
+        op.execute(f"DROP POLICY IF EXISTS user_isolation ON {table}")
         op.execute(
             f"""
-            CREATE POLICY IF NOT EXISTS user_isolation ON {table}
+            CREATE POLICY user_isolation ON {table}
             USING (user_id = current_setting('app.current_user_id', true)::uuid)
             """
         )

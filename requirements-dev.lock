@@ -446,7 +446,7 @@ rpds-py==0.30.0
     # via
     #   jsonschema
     #   referencing
-ruff==0.1.14
+ruff==0.15.11
     # via -r requirements-dev.txt
 s3transfer==0.16.0
     # via boto3

@@ -276,6 +276,11 @@ jobs:
   security-scan:
     name: Security Scan
     runs-on: ubuntu-latest
+    # Allow upload of SARIF to the Security tab via the CodeQL action.
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
 
     steps:
       - uses: actions/checkout@v4

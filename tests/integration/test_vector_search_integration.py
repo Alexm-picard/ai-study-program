@@ -78,7 +78,7 @@ def seeded_chunks(pg_session):
                 "INSERT INTO chunks (chunk_id, document_id, user_id, content,"
                 " chunk_index, token_count, embedding, created_at)"
                 " VALUES (:cid, :did, :uid, :content, :idx, 0,"
-                " :emb::vector, NOW())"
+                " CAST(:emb AS vector), NOW())"
             ),
             {
                 "cid": str(chunk_id),
@@ -106,7 +106,7 @@ def test_vector_search_returns_results_in_cosine_order(pg_session, seeded_chunks
     rows = pg_session.execute(
         text(
             "WITH distances AS ("
-            "  SELECT chunk_id, (embedding <=> :q::vector) AS dist"
+            "  SELECT chunk_id, (embedding <=> CAST(:q AS vector)) AS dist"
             "  FROM chunks"
             "  WHERE user_id = :uid"
             ")"
@@ -147,7 +147,7 @@ def test_vector_search_similarity_threshold_filters_low_results(pg_session, seed
     rows = pg_session.execute(
         text(
             "WITH distances AS ("
-            "  SELECT chunk_id, (embedding <=> :q::vector) AS dist"
+            "  SELECT chunk_id, (embedding <=> CAST(:q AS vector)) AS dist"
             "  FROM chunks WHERE user_id = :uid"
             ")"
             " SELECT chunk_id, 1 - dist AS similarity"

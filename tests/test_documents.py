@@ -488,7 +488,7 @@ def test_upload_document_returns_409_when_duplicate_file(client, db_session, tes
     import hashlib
 
     # Keep content UTF-8-decodable so the magic-byte validator accepts it as TEXT
-    content = f"Unique content {uuid.uuid4().hex}".encode("utf-8")
+    content = f"Unique content {uuid.uuid4().hex}".encode()
     file_hash = hashlib.sha256(content).hexdigest()
 
     # Insert existing document with that hash

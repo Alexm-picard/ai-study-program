@@ -242,7 +242,16 @@ def vector_search_multi(
         )
 
     # Build ``LEAST(embedding <=> :q0, embedding <=> :q1, ...)`` distance.
-    # Parameter names are fixed-format so the SQL is fully parameterized.
+    # The *only* interpolated pieces below are:
+    #   - distance_terms: built from ``range(len(query_embeddings))`` — the
+    #     variable portion is just an integer index producing fixed parameter
+    #     names like ``:query_embedding_0``. No user input ever reaches the
+    #     string itself.
+    #   - document_clause: one of two literal strings chosen by a bool.
+    # Every actual *value* (user_id, document_id, embeddings, threshold, top_k)
+    # is passed as a bound parameter via ``:name`` placeholders below. The
+    # resulting SQL is fully parameterized; the f-string is just a way to
+    # generate the right *shape* of query for a variable embedding count.
     distance_terms = ", ".join(
         f"embedding <=> :query_embedding_{i}" for i in range(len(query_embeddings))
     )
@@ -250,6 +259,7 @@ def vector_search_multi(
 
     document_clause = "AND document_id = :document_id" if document_id else ""
 
+    # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
     sql = f"""
         WITH distances AS (
             SELECT
@@ -270,7 +280,7 @@ def vector_search_multi(
         WHERE 1 - dist >= :similarity_threshold
         ORDER BY dist
         LIMIT :top_k
-    """
+    """  # noqa: S608 (see comment above — interpolated parts are code-controlled, not user input)
 
     params: dict = {
         "user_id": str(user_id),

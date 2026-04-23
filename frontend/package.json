@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@clerk/clerk-react": "^5.61.4",
+    "@floating-ui/dom": "^1.7.6",
     "@saplingai/sapling-js": "^1.0.37",
     "@sentry/react": "^8.55.0",
     "@tailwindcss/postcss": "^4.2.2",

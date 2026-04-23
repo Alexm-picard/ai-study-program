@@ -287,11 +287,16 @@ async def readiness() -> dict:
             db.close()
 
     async def _check_redis() -> bool:
-        if not _settings.upstash_redis_url:
-            return True  # not configured — skip
+        # Settings exposes the URL as `redis_url` (covers both local dev redis://
+        # and Upstash rediss://). Historical name `upstash_redis_url` doesn't
+        # exist on Settings — the attribute error was being swallowed by the
+        # blanket except, which is how this check silently broke.
+        redis_url = getattr(_settings, "redis_url", None)
+        if not redis_url or redis_url.startswith("redis://localhost"):
+            return True  # not configured for this env — skip
         import redis as _redis
 
-        r = _redis.from_url(_settings.upstash_redis_url, socket_timeout=2)
+        r = _redis.from_url(redis_url, socket_timeout=2)
         r.ping()
         return True
 

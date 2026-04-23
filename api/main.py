@@ -1,6 +1,7 @@
 """Main FastAPI application entry point."""
 
 import logging
+import os
 from contextlib import asynccontextmanager
 
 # Configure structured logging before any other import that might emit logs.
@@ -234,9 +235,17 @@ async def readiness() -> dict:
 
     from api.config import settings as _settings
 
-    CheckResult = dict  # {"ok": bool, "required": bool, "latency_ms": float}
+    # TEMPORARY diagnostic mode: when READINESS_DEBUG=1 in the environment,
+    # readiness checks log the exception with full traceback AND surface the
+    # exception type + message in the JSON response so the failing dep can
+    # be identified from a single curl. Leave OFF in steady state — the
+    # response body would otherwise leak internal error details publicly.
+    # Toggle in Render → Environment, redeploy, curl /ready, then unset.
+    _debug_readiness = os.getenv("READINESS_DEBUG", "").lower() in ("1", "true", "yes")
 
-    async def _timed(coro, required: bool) -> CheckResult:
+    CheckResult = dict  # {"ok": bool, "required": bool, "latency_ms": float, "error"?: str}
+
+    async def _timed(coro, required: bool, name: str) -> CheckResult:
         t0 = _time.monotonic()
         try:
             ok = await asyncio.wait_for(coro, timeout=3.0)
@@ -246,13 +255,26 @@ async def readiness() -> dict:
                 "latency_ms": round((_time.monotonic() - t0) * 1000, 1),
             }
         except TimeoutError:
-            return {"ok": False, "required": required, "latency_ms": 3000.0}
-        except Exception:
+            logger.warning("Readiness check %r timed out after 3s", name)
             return {
+                "ok": False,
+                "required": required,
+                "latency_ms": 3000.0,
+                **({"error": "timeout after 3s"} if _debug_readiness else {}),
+            }
+        except Exception as exc:
+            # Always log the full traceback so Sentry + Render logs capture
+            # the real cause; only leak the summary into the HTTP response
+            # when the diagnostic flag is set.
+            logger.exception("Readiness check %r failed: %s", name, exc)
+            result: CheckResult = {
                 "ok": False,
                 "required": required,
                 "latency_ms": round((_time.monotonic() - t0) * 1000, 1),
             }
+            if _debug_readiness:
+                result["error"] = f"{type(exc).__name__}: {str(exc)[:200]}"
+            return result
 
     async def _check_database() -> bool:
         from models.database import SessionLocal
@@ -294,10 +316,10 @@ async def readiness() -> dict:
             return resp.status_code < 500
 
     results = await asyncio.gather(
-        _timed(_check_database(), required=True),
-        _timed(_check_redis(), required=False),
-        _timed(_check_embedding(), required=False),
-        _timed(_check_storage(), required=False),
+        _timed(_check_database(), required=True, name="database"),
+        _timed(_check_redis(), required=False, name="redis"),
+        _timed(_check_embedding(), required=False, name="embedding_service"),
+        _timed(_check_storage(), required=False, name="storage"),
     )
     check_names = ["database", "redis", "embedding_service", "storage"]
     checks: dict[str, CheckResult] = dict(zip(check_names, results, strict=False))

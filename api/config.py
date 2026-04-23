@@ -90,6 +90,12 @@ class Settings(BaseSettings):
     # Application
     environment: str = "development"
     secret_key: str = Field(..., min_length=32)
+    # Comma-separated list of *old* secret keys the app should still use to
+    # DECRYPT existing OAuth tokens (never to encrypt). Set PREVIOUS_SECRET_KEYS
+    # during a rotation window: new writes go through ``secret_key`` and reads
+    # transparently fall back to the list until every row has been re-encrypted
+    # or expired. See docs/deployment/SECRET_ROTATION.md for the rotation flow.
+    previous_secret_keys: str = ""
     # Separate secret for the /internal/* endpoints — must not be the same
     # value as secret_key (which signs JWTs).  Set INTERNAL_API_SECRET in env.
     internal_api_secret: str = ""

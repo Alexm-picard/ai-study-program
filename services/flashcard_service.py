@@ -8,6 +8,7 @@ import logging
 import uuid
 from datetime import datetime, timezone
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from models.database import SessionLocal
@@ -155,6 +156,22 @@ class FlashcardService:
             db.refresh(card)
             logger.info("Created flashcard %s for user %s", card.card_id, user_id)
             return card
+        except IntegrityError:
+            # Unique index (user_id, lower(question)) tripped — another
+            # concurrent generation just persisted the same card. Re-read
+            # the existing row and return it so the caller contract
+            # ("return the existing or the newly-created card") holds.
+            db.rollback()
+            existing = self._find_duplicate(db, user_id, question)
+            if existing is not None:
+                logger.info(
+                    "Flashcard dedup race resolved: returning existing card %s",
+                    existing.card_id,
+                )
+                return existing
+            # Index tripped but we can't find the row — re-raise so the caller
+            # sees a real error instead of silent data loss.
+            raise
         except Exception:
             db.rollback()
             raise

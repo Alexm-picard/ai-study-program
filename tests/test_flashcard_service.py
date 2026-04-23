@@ -261,6 +261,46 @@ def test_create_flashcard_rolls_back_and_reraises_on_commit_error(db_session, te
             )
 
 
+def test_create_flashcard_returns_existing_on_unique_index_race(db_session, test_user):
+    """IntegrityError on the (user_id, lower(question)) unique index should be
+    treated as a concurrent-creation race: rollback, re-read the winner, and
+    return it. This preserves the caller contract that create_flashcard returns
+    either the fresh row or the existing duplicate — never raises on a legitimate
+    dedup race.
+    """
+    from unittest.mock import patch
+
+    from sqlalchemy.exc import IntegrityError
+
+    from models.flashcard import Flashcard
+
+    svc = _service(db_session)
+
+    # Simulate the "winning" row that another process persisted — build it as
+    # a detached instance so the re-fetch path doesn't need live session state.
+    winner = Flashcard(
+        user_id=test_user.user_id,
+        question="Race Q?",
+        answer="Race A — winner.",
+    )
+
+    # Simulate the losing race: pre-check dedup misses (None), commit trips
+    # the DB-level unique index, and the post-rollback re-fetch finds winner.
+    with (
+        patch.object(svc, "_find_duplicate", side_effect=[None, winner]),
+        patch.object(
+            db_session, "commit", side_effect=IntegrityError("stmt", {}, Exception("dup"))
+        ),
+    ):
+        result = svc.create_flashcard(
+            user_id=test_user.user_id,
+            question="Race Q?",
+            answer="Race A — loser.",
+        )
+
+    assert result is winner
+
+
 def test_update_flashcard_rolls_back_and_reraises_on_commit_error(db_session, test_user):
     """When db.commit() raises in update_flashcard, rollback is called and error re-raised."""
     from unittest.mock import patch

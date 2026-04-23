@@ -259,7 +259,6 @@ def vector_search_multi(
 
     document_clause = "AND document_id = :document_id" if document_id else ""
 
-    # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
     sql = f"""
         WITH distances AS (
             SELECT
@@ -280,7 +279,7 @@ def vector_search_multi(
         WHERE 1 - dist >= :similarity_threshold
         ORDER BY dist
         LIMIT :top_k
-    """  # noqa: S608 (see comment above — interpolated parts are code-controlled, not user input)
+    """  # noqa: S608  # nosec B608 - see safety note above: interpolated parts are code-controlled
 
     params: dict = {
         "user_id": str(user_id),
@@ -292,6 +291,7 @@ def vector_search_multi(
     for i, emb in enumerate(query_embeddings):
         params[f"query_embedding_{i}"] = _format_pgvector_literal(emb)
 
+    # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
     rows = db.execute(text(sql), params).fetchall()
 
     search_results = []

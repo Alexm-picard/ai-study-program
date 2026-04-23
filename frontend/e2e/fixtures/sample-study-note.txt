@@ -1,0 +1,26 @@
+Photosynthesis is the biological process by which plants, algae, and some
+bacteria convert light energy — usually from the sun — into chemical energy
+stored in glucose. The overall reaction can be summarized as:
+
+  6 CO2 + 6 H2O + light energy  -->  C6H12O6 + 6 O2
+
+Photosynthesis occurs primarily in the chloroplasts of plant cells, which
+contain the pigment chlorophyll. Chlorophyll absorbs light most strongly in
+the blue and red portions of the visible spectrum, while reflecting green
+light (which is why plants appear green).
+
+There are two main stages of photosynthesis:
+
+1. The light-dependent reactions, which occur in the thylakoid membranes of
+   the chloroplast. These reactions capture light energy and use it to
+   produce ATP and NADPH, while splitting water molecules to release oxygen
+   as a byproduct.
+
+2. The Calvin cycle (light-independent reactions), which occurs in the
+   stroma of the chloroplast. The ATP and NADPH produced in the first stage
+   are used to fix atmospheric CO2 into glucose through a series of enzyme-
+   catalyzed steps, most notably involving the enzyme RuBisCO.
+
+Photosynthesis is the primary source of atmospheric oxygen on Earth and
+forms the base of nearly every food chain, making it one of the most
+important biochemical processes for life on this planet.

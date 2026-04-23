@@ -198,7 +198,7 @@ async def test_query_returns_no_info_response_when_pgvector_empty(engine):
 
     mock_db = MagicMock()
     valid_user_id = str(uuid.uuid4())
-    with patch("services.rag.engine.vector_search", return_value=[]):
+    with patch("services.rag.engine.vector_search_multi", return_value=[]):
         response = await engine.query("What is Python?", user_id=valid_user_id, db=mock_db)
 
     assert "don't have enough information" in response.answer
@@ -222,7 +222,7 @@ async def test_query_runs_full_pipeline_when_pgvector_has_results(engine):
     mock_db = MagicMock()
     valid_user_id = str(uuid.uuid4())
 
-    with patch("services.rag.engine.vector_search", return_value=[result1, result2]):
+    with patch("services.rag.engine.vector_search_multi", return_value=[result1, result2]):
         response = await engine.query("What is Python?", user_id=valid_user_id, db=mock_db)
 
     assert response.answer == "Full answer"
@@ -239,7 +239,7 @@ async def test_query_caches_response_after_llm_call(engine):
     mock_db = MagicMock()
     valid_user_id = str(uuid.uuid4())
 
-    with patch("services.rag.engine.vector_search", return_value=[result1]):
+    with patch("services.rag.engine.vector_search_multi", return_value=[result1]):
         await engine.query("What is Python?", user_id=valid_user_id, db=mock_db)
 
     assert engine.cache_manager.store_cache.called
@@ -253,7 +253,7 @@ async def test_query_skips_cache_when_conversation_history_provided(engine):
     history = [{"role": "user", "content": "prev"}, {"role": "assistant", "content": "ans"}]
     valid_user_id = str(uuid.uuid4())
 
-    with patch("services.rag.engine.vector_search", return_value=[]):
+    with patch("services.rag.engine.vector_search_multi", return_value=[]):
         await engine.query(
             "Follow-up?", user_id=valid_user_id, db=mock_db, conversation_history=history
         )

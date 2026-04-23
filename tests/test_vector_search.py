@@ -439,6 +439,72 @@ class TestGetPartitionInfo:
 
 
 # ---------------------------------------------------------------------------
+# vector_search_multi — consolidated query-expansion search
+# ---------------------------------------------------------------------------
+
+
+class TestVectorSearchMulti:
+    def test_raises_on_empty_list(self, mod):
+        with pytest.raises(ValueError, match="at least one"):
+            mod.vector_search_multi([], uuid4(), MagicMock())
+
+    def test_raises_on_wrong_dim(self, mod):
+        with pytest.raises(ValueError, match="1024-dimensional"):
+            mod.vector_search_multi([[0.1] * 512], uuid4(), MagicMock())
+
+    def test_single_embedding_delegates_to_vector_search(self, mod, monkeypatch):
+        # With one embedding, vector_search_multi should just call vector_search
+        # so we preserve the specialized single-vector SQL path.
+        called = {}
+
+        def fake_single(*args, **kwargs):
+            called["hit"] = True
+            return []
+
+        monkeypatch.setattr(mod, "vector_search", fake_single)
+        emb = _make_embedding()
+        mod.vector_search_multi([emb], uuid4(), MagicMock())
+        assert called.get("hit") is True
+
+    def test_builds_least_expression_for_multiple_embeddings(self, mod):
+        db = MagicMock()
+        # fetchall returns an empty list — we only care about the SQL shape.
+        db.execute.return_value.fetchall.return_value = []
+        emb1 = _make_embedding(value=0.1)
+        emb2 = _make_embedding(value=0.2)
+        emb3 = _make_embedding(value=0.3)
+        mod.vector_search_multi([emb1, emb2, emb3], uuid4(), db)
+        sql_text = str(db.execute.call_args[0][0])
+        assert "LEAST(" in sql_text
+        # One distance term per embedding
+        assert sql_text.count("embedding <=>") == 3
+        # Each bound parameter is distinct
+        for i in range(3):
+            assert f":query_embedding_{i}" in sql_text
+
+    def test_single_round_trip_regardless_of_variant_count(self, mod):
+        db = MagicMock()
+        db.execute.return_value.fetchall.return_value = []
+        embs = [_make_embedding(value=0.1 + 0.01 * i) for i in range(5)]
+        mod.vector_search_multi(embs, uuid4(), db)
+        # One execute for the whole multi-embedding search, not N.
+        assert db.execute.call_count == 1
+
+    def test_adds_document_filter_when_provided(self, mod):
+        db = MagicMock()
+        db.execute.return_value.fetchall.return_value = []
+        mod.vector_search_multi(
+            [_make_embedding(value=0.1), _make_embedding(value=0.2)],
+            uuid4(),
+            db,
+            document_id=uuid4(),
+        )
+        sql_text = str(db.execute.call_args[0][0])
+        assert "document_id = :document_id" in sql_text
+        assert "document_id" in db.execute.call_args[0][1]
+
+
+# ---------------------------------------------------------------------------
 # refresh_query_stats (lines 315-326)
 # ---------------------------------------------------------------------------
 

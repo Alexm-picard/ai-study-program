@@ -169,27 +169,41 @@ class CircuitBreaker:
             self._last_failure_time = None
 
     def _on_failure(self, exc: BaseException) -> None:
+        tripped_to_open = False
         with self._lock:
             self._failure_count += 1
             self._last_failure_time = time.monotonic()
 
             if self._state == CircuitState.HALF_OPEN:
                 self._state = CircuitState.OPEN
+                tripped_to_open = True
                 logger.warning(
                     "Circuit '%s': HALF_OPEN probe failed (%s) → OPEN",
                     self.name,
                     type(exc).__name__,
                 )
-                return
 
-            if self._state == CircuitState.CLOSED and self._failure_count >= self.failure_threshold:
+            elif (
+                self._state == CircuitState.CLOSED and self._failure_count >= self.failure_threshold
+            ):
                 self._state = CircuitState.OPEN
+                tripped_to_open = True
                 logger.error(
                     "Circuit '%s': tripped OPEN after %d consecutive failures. " "Last error: %s",
                     self.name,
                     self._failure_count,
                     exc,
                 )
+
+        # Metrics publish happens outside the lock so a slow Prometheus
+        # registry op can't delay other callers. Best-effort only.
+        if tripped_to_open:
+            try:
+                from api.app_metrics import circuit_breaker_trips_total
+
+                circuit_breaker_trips_total.labels(breaker=self.name).inc()
+            except Exception:
+                pass
 
 
 # ---------------------------------------------------------------------------

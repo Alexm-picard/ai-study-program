@@ -95,3 +95,37 @@ def integration_engine(pg_engine):
 @pytest.fixture
 def integration_db(pg_session):
     return pg_session
+
+
+@pytest.fixture
+def strict_client(pg_session):
+    """FastAPI TestClient with ``raise_server_exceptions=True`` for integration
+    tests that hit the HTTP layer.
+
+    The unit-tier client (``tests/conftest.py::client``) sets this to False on
+    purpose — many unit tests assert on a response code even when the handler
+    internally raised and was mapped to a 500. That's fine for unit coverage
+    but hides regressions in anything the handler delegates to at run time
+    (Sentry wiring, JWT decode, DB connection).
+
+    Integration tests must not hide those, so this fixture propagates server
+    exceptions and binds ``get_db`` to the real containerised Postgres
+    session. Tests opt in by requesting ``strict_client`` as a fixture.
+    """
+    from fastapi.testclient import TestClient
+
+    from api.main import app
+    from models.database import get_db
+
+    def _override_get_db():
+        try:
+            yield pg_session
+        finally:
+            pass  # session lifecycle is owned by the pg_session fixture
+
+    app.dependency_overrides[get_db] = _override_get_db
+    try:
+        with TestClient(app, raise_server_exceptions=True) as client:
+            yield client
+    finally:
+        app.dependency_overrides.pop(get_db, None)

@@ -151,6 +151,7 @@ sys.modules["services.semantic_cache"] = _sem_cache_mod
 # vector_search — stub so tests don't need a real Postgres + pgvector
 _vector_search_mod = ModuleType("services.vector_search")
 _vector_search_mod.vector_search = MagicMock(return_value=[])
+_vector_search_mod.vector_search_multi = MagicMock(return_value=[])
 _vector_search_mod.VectorSearchResult = MagicMock
 _vector_search_mod.create_hnsw_index = MagicMock()
 sys.modules["services.vector_search"] = _vector_search_mod

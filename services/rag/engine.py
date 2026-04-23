@@ -14,7 +14,7 @@ from services.rag.expansion import ExpansionCache, expand_query
 from services.rag.mmr import rerank_chunks_mmr
 from services.rag.prompts import TutoringMode, construct_prompt
 from services.semantic_cache import CacheHit, get_semantic_cache_manager
-from services.vector_search import vector_search
+from services.vector_search import vector_search, vector_search_multi
 from workers.embeddings import get_embedding_generator
 
 logger = logging.getLogger(__name__)
@@ -75,6 +75,23 @@ class RAGQueryEngine:
         from api.correlation import request_id_var as _req_id_var
         from api.tracing import add_stage as _add_stage
 
+        # Metrics import is best-effort: a failed import here must never
+        # break the RAG pipeline, so wrap every publish in a local helper.
+        try:
+            from api import app_metrics as _m
+        except Exception:  # pragma: no cover - defensive
+            _m = None  # type: ignore[assignment]
+
+        def _observe_query(status_label: str, start: float) -> None:
+            if _m is None:
+                return
+            try:
+                _m.rag_query_duration_seconds.labels(cache_status=status_label).observe(
+                    _time.monotonic() - start
+                )
+            except Exception:
+                pass
+
         _req_id = _req_id_var.get("-")
         _query_start = _time.monotonic()
         user_id_str = user_id
@@ -86,6 +103,12 @@ class RAGQueryEngine:
             exact = self.cache_manager.check_exact_match_cache(question, user_id_uuid)
             _add_stage(_req_id, "cache_check", round((_time.monotonic() - _t) * 1000))
             if isinstance(exact, CacheHit):
+                if _m is not None:
+                    try:
+                        _m.rag_cache_hits_total.labels(cache_type="exact").inc()
+                    except Exception:
+                        pass
+                _observe_query("exact_hit", _query_start)
                 return self._build_response_from_cache(exact.response)
 
         _t = _time.monotonic()
@@ -97,30 +120,43 @@ class RAGQueryEngine:
             sem = self.cache_manager.check_cache(query_embedding, user_id_uuid, cache_threshold)
             _add_stage(_req_id, "semantic_cache", round((_time.monotonic() - _t) * 1000))
             if isinstance(sem, CacheHit):
+                if _m is not None:
+                    try:
+                        _m.rag_cache_hits_total.labels(cache_type="semantic").inc()
+                    except Exception:
+                        pass
+                _observe_query("semantic_hit", _query_start)
                 return self._build_response_from_cache(sem.response)
-
-        _t = _time.monotonic()
-        search_results = self._pgvector_search(query_embedding, user_id_str, db, document_id)
-        _add_stage(_req_id, "vector_search", round((_time.monotonic() - _t) * 1000))
+            if _m is not None:
+                try:
+                    _m.rag_cache_misses_total.inc()
+                except Exception:
+                    pass
 
         _expansion_cache_hit = False
+        expanded: list[list[float]] = []
         if enable_query_expansion:
-            t0 = _time.monotonic()
+            t_exp = _time.monotonic()
             hits_before = self._expansion_cache.hit_count
             expanded = await expand_query(
                 question, self.llm_service, self.embedding_generator, self._expansion_cache
             )
             _expansion_cache_hit = self._expansion_cache.hit_count > hits_before
-            seen = {c["chunk_id"] for c in search_results}
-            for alt_emb in expanded:
-                for c in self._pgvector_search(alt_emb, user_id_str, db, document_id):
-                    if c["chunk_id"] not in seen:
-                        seen.add(c["chunk_id"])
-                        search_results.append(c)
+            _add_stage(_req_id, "query_expansion", round((_time.monotonic() - t_exp) * 1000))
+
+        _t = _time.monotonic()
+        # Single-round-trip pgvector search over [base, *expanded] using
+        # LEAST() over the cosine distances — avoids N+1 SQL calls when
+        # query expansion is active.
+        search_results = self._pgvector_search_multi(
+            [query_embedding, *expanded], user_id_str, db, document_id
+        )
+        _add_stage(_req_id, "vector_search", round((_time.monotonic() - _t) * 1000))
+        if expanded:
             logger.info(
-                "Query expansion: total chunks %d (%.0fms)",
+                "Query expansion: %d variants + base → %d chunks",
+                len(expanded),
                 len(search_results),
-                (_time.monotonic() - t0) * 1000,
             )
 
         if not search_results:
@@ -214,6 +250,7 @@ class RAGQueryEngine:
         except Exception as exc:
             logger.warning("A/B outcome tracking failed: %s", exc, exc_info=True)
 
+        _observe_query("miss", _query_start)
         return response
 
     def _rerank_chunks_mmr(self, chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -242,6 +279,41 @@ class RAGQueryEngine:
             return []
         results = vector_search(
             query_embedding=query_embedding,
+            user_id=uid,
+            db=db,
+            top_k=self.top_k,
+            similarity_threshold=self.similarity_threshold,
+            document_id=doc_id,
+        )
+        return [
+            {
+                "chunk_id": str(r.chunk_id),
+                "document_id": str(r.document_id),
+                "content": r.content,
+                "chunk_index": r.chunk_index,
+                "similarity": r.similarity,
+                "metadata": r.chunk_metadata or {},
+                "embedding": r.embedding,
+            }
+            for r in results
+        ]
+
+    def _pgvector_search_multi(
+        self,
+        query_embeddings: list[list[float]],
+        user_id: str,
+        db: Session,
+        document_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        try:
+            uid = UUID(user_id) if isinstance(user_id, str) else user_id
+            doc_id = UUID(document_id) if document_id else None
+        except (ValueError, AttributeError):
+            return []
+        if not query_embeddings:
+            return []
+        results = vector_search_multi(
+            query_embeddings=query_embeddings,
             user_id=uid,
             db=db,
             top_k=self.top_k,

@@ -110,24 +110,42 @@ def validate_prompt(text: str, max_length: int = 1000) -> str:
 
 
 def validate_file_content(content: bytes, file_type: str) -> bool:
-    """Basic magic-number validation that file content matches its declared type."""
+    """Basic magic-number validation that file content matches its declared type.
+
+    Returns True only when the first bytes of ``content`` match a signature
+    expected for ``file_type``. DOCX is treated as a ZIP container. TEXT has
+    no signature, so it is accepted when it decodes as UTF-8/latin-1.
+    """
     if not content or len(content) < 10:
         return False
 
     magic_numbers: dict = {
-        "PDF": b"%PDF",
+        "PDF": [b"%PDF"],
         "IMAGE": [b"\xff\xd8\xff", b"\x89PNG"],
-        "AUDIO": [b"ID3", b"RIFF"],
+        "AUDIO": [b"ID3", b"RIFF", b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"],
+        # DOCX is a ZIP archive. Accept the three ZIP variants: regular,
+        # empty archive, and spanned. Empty/spanned shouldn't occur in a
+        # real DOCX, but matching the canonical ZIP signatures avoids
+        # missing legitimate uploads produced by quirky office suites.
+        "DOCX": [b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08"],
     }
+
+    if file_type == "TEXT":
+        # Text files have no magic number. Reject binaries by requiring
+        # the prefix to decode as UTF-8 (with a small BOM tolerance).
+        sample = content[:4096]
+        if sample.startswith(b"\xef\xbb\xbf"):
+            sample = sample[3:]
+        try:
+            sample.decode("utf-8")
+            return True
+        except UnicodeDecodeError:
+            return False
 
     if file_type in magic_numbers:
         expected = magic_numbers[file_type]
-        if isinstance(expected, list):
-            if not any(content.startswith(magic) for magic in expected):
-                return False
-        else:
-            if not content.startswith(expected):
-                return False
+        if not any(content.startswith(magic) for magic in expected):
+            return False
 
     return True
 

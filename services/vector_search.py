@@ -5,12 +5,28 @@ This module provides vector similarity search functionality with cosine similari
 user-scoped filtering for data isolation, and HNSW indexing for performance.
 """
 
+import math
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from services.pgvector_utils import parse_embedding_text
+
+
+def _format_pgvector_literal(embedding: list[float]) -> str:
+    """Serialize a float vector into pgvector literal form.
+
+    Rejects non-finite components so a NaN/Inf leaking out of an
+    embedding call cannot produce invalid SQL or surprising ordering.
+    """
+    for value in embedding:
+        if not math.isfinite(value):
+            raise ValueError(
+                "Embedding contains a non-finite value (NaN or Inf); "
+                "refusing to build pgvector literal"
+            )
+    return f"[{','.join(map(str, embedding))}]"
 
 
 class VectorSearchResult:
@@ -123,7 +139,7 @@ def vector_search(
         """
         )
         params = {
-            "query_embedding": f"[{','.join(map(str, query_embedding))}]",
+            "query_embedding": _format_pgvector_literal(query_embedding),
             "user_id": str(user_id),
             "document_id": str(document_id),
             "similarity_threshold": similarity_threshold,
@@ -153,7 +169,7 @@ def vector_search(
         """
         )
         params = {
-            "query_embedding": f"[{','.join(map(str, query_embedding))}]",
+            "query_embedding": _format_pgvector_literal(query_embedding),
             "user_id": str(user_id),
             "similarity_threshold": similarity_threshold,
             "top_k": top_k,
@@ -181,6 +197,110 @@ def vector_search(
             )
         )
 
+    return search_results
+
+
+def vector_search_multi(
+    query_embeddings: list[list[float]],
+    user_id: UUID,
+    db: Session,
+    top_k: int = 10,
+    similarity_threshold: float = 0.7,
+    document_id: UUID | None = None,
+) -> list[VectorSearchResult]:
+    """Single-round-trip vector search over multiple query embeddings.
+
+    For query-expansion where the original question is rewritten into N
+    paraphrases, this returns the top_k chunks ranked by the *minimum*
+    (best) cosine distance across all N+1 query vectors in a single SQL
+    query. Compared to calling :func:`vector_search` once per variant, this
+    trades N+1 round-trips for 1 and lets the planner prune partitions once.
+
+    If ``query_embeddings`` has a single element, this is equivalent to
+    :func:`vector_search`.
+    """
+    if not query_embeddings:
+        raise ValueError("query_embeddings must contain at least one vector")
+    for emb in query_embeddings:
+        if len(emb) != 1024:
+            raise ValueError(f"All query embeddings must be 1024-dimensional, got {len(emb)}")
+    if top_k <= 0:
+        raise ValueError(f"top_k must be positive, got {top_k}")
+    if not 0.0 <= similarity_threshold <= 1.0:
+        raise ValueError(
+            f"similarity_threshold must be between 0.0 and 1.0, got {similarity_threshold}"
+        )
+
+    if len(query_embeddings) == 1:
+        return vector_search(
+            query_embeddings[0],
+            user_id,
+            db,
+            top_k=top_k,
+            similarity_threshold=similarity_threshold,
+            document_id=document_id,
+        )
+
+    # Build ``LEAST(embedding <=> :q0, embedding <=> :q1, ...)`` distance.
+    # Parameter names are fixed-format so the SQL is fully parameterized.
+    distance_terms = ", ".join(
+        f"embedding <=> :query_embedding_{i}" for i in range(len(query_embeddings))
+    )
+    distance_expr = f"LEAST({distance_terms})"
+
+    document_clause = "AND document_id = :document_id" if document_id else ""
+
+    sql = f"""
+        WITH distances AS (
+            SELECT
+                chunk_id, document_id, user_id, content,
+                chunk_index, chunk_metadata, embedding,
+                {distance_expr} AS dist
+            FROM chunks
+            WHERE user_id = :user_id
+                {document_clause}
+                AND embedding IS NOT NULL
+        )
+        SELECT
+            chunk_id, document_id, user_id, content,
+            chunk_index, chunk_metadata,
+            embedding::text AS embedding_text,
+            1 - dist AS similarity
+        FROM distances
+        WHERE 1 - dist >= :similarity_threshold
+        ORDER BY dist
+        LIMIT :top_k
+    """
+
+    params: dict = {
+        "user_id": str(user_id),
+        "similarity_threshold": similarity_threshold,
+        "top_k": top_k,
+    }
+    if document_id:
+        params["document_id"] = str(document_id)
+    for i, emb in enumerate(query_embeddings):
+        params[f"query_embedding_{i}"] = _format_pgvector_literal(emb)
+
+    rows = db.execute(text(sql), params).fetchall()
+
+    search_results = []
+    for row in rows:
+        embedding = parse_embedding_text(
+            row.embedding_text if hasattr(row, "embedding_text") else None
+        )
+        search_results.append(
+            VectorSearchResult(
+                chunk_id=row.chunk_id,
+                document_id=row.document_id,
+                user_id=row.user_id,
+                content=row.content,
+                chunk_index=row.chunk_index,
+                similarity=float(row.similarity),
+                chunk_metadata=row.chunk_metadata,
+                embedding=embedding,
+            )
+        )
     return search_results
 
 

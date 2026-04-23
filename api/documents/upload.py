@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from api.auth import get_current_user
 from api.config import settings
 from api.documents.schemas import DocumentUploadResponse
+from api.security import validate_file_content
 from models.database import SessionLocal, get_db
 from models.document import ChunkingStrategy, FileType
 from models.user import SubscriptionTier, User
@@ -117,9 +118,17 @@ def _choose_chunking_strategy(file_type: FileType, user_id: str | None = None) -
     }.get(variant, ChunkingStrategy.SEMANTIC_EMBEDDING)
 
 
-def _publish_to_queue_backend(message: dict, document_id: str) -> None:
+def _publish_to_queue_backend(message: dict, document_id: str) -> bool:
+    """Publish *message* to the configured durable queue backend.
+
+    Returns True when the message was successfully enqueued on the remote
+    queue, False otherwise (including the case where no remote queue is
+    configured). The return value lets the caller decide whether the in-
+    process ``BackgroundTasks`` fallback is still needed, so work is run
+    exactly once per upload.
+    """
     if getattr(settings, "queue_backend", "background") != "sqs":
-        return
+        return False
     try:
         from services.sqs_client import get_sqs_client
 
@@ -129,8 +138,11 @@ def _publish_to_queue_backend(message: dict, document_id: str) -> None:
             logger.info(
                 "Document enqueued via SQS: message_id=%s document_id=%s", message_id, document_id
             )
+            return True
+        return False
     except Exception as exc:
-        logger.warning("SQS publish skipped (non-fatal): %s", exc)
+        logger.warning("SQS publish failed, will fall back to in-process task: %s", exc)
+        return False
 
 
 def _process_document_background(message: dict) -> None:
@@ -171,6 +183,14 @@ async def upload_document(
     file_type = validate_file_type(file.filename, file.content_type)
     file_content = await file.read()
 
+    # Magic-byte check: the declared extension + Content-Type pair can be
+    # spoofed, so verify the first bytes of the payload actually match.
+    if not validate_file_content(file_content, file_type.value):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="File contents do not match the declared type.",
+        )
+
     upload_service = get_document_upload_service()
     try:
         validated = upload_service.validate_upload(
@@ -207,13 +227,25 @@ async def upload_document(
     except Exception as exc:
         logger.warning("Semantic cache invalidation failed (non-fatal): %s", exc)
 
-    background_tasks.add_task(_process_document_background, message_body)
-    logger.info("Document queued for background processing: document_id=%s", document.document_id)
-
+    # Mutually-exclusive dispatch: prefer the durable queue when configured.
+    # Only fall back to BackgroundTasks when the remote publish didn't happen,
+    # so the worker runs exactly once per upload. ``idempotency_store`` in
+    # ``workers/idempotency.py`` remains as a belt-and-braces guard against
+    # retry delivery, but it is no longer the primary dedup mechanism.
     try:
-        _publish_to_queue_backend(message_body, str(document.document_id))
+        published = _publish_to_queue_backend(message_body, str(document.document_id))
     except Exception as exc:
-        logger.warning("Secondary queue publish failed (non-fatal): %s", exc)
+        logger.warning("Queue publish raised unexpectedly, falling back: %s", exc)
+        published = False
+
+    if published:
+        logger.info("Document dispatched via durable queue: document_id=%s", document.document_id)
+    else:
+        background_tasks.add_task(_process_document_background, message_body)
+        logger.info(
+            "Document queued for in-process background processing: document_id=%s",
+            document.document_id,
+        )
 
     audit_logger = get_audit_logger()
     ip_address = request.client.host if request.client else "unknown"

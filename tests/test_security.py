@@ -109,7 +109,24 @@ def test_validate_file_content_validates_wav_magic_bytes():
 def test_validate_file_content_unknown_file_type_returns_true_when_large_enough():
     # Unknown type — no magic number check, only length
     content = b"some unknown file type content that is long enough"
-    assert validate_file_content(content, "DOCX") is True
+    assert validate_file_content(content, "UNKNOWN_TYPE") is True
+
+
+def test_validate_file_content_validates_docx_zip_signature():
+    # DOCX files are ZIP archives and must start with PK\x03\x04
+    valid_docx = b"PK\x03\x04" + b"\x00" * 40
+    assert validate_file_content(valid_docx, "DOCX") is True
+
+
+def test_validate_file_content_rejects_docx_without_zip_signature():
+    bad_docx = b"NOTAZIP random bytes long enough to pass length check here"
+    assert validate_file_content(bad_docx, "DOCX") is False
+
+
+def test_validate_file_content_rejects_binary_masquerading_as_text():
+    # A binary blob (e.g. PE header) should not pass TEXT validation
+    bad_text = b"MZ\x90\x00\x03\x00\x00\x00\x04\x00\x00\x00\xff\xff\x00\x00"
+    assert validate_file_content(bad_text, "TEXT") is False
 
 
 def test_validate_file_content_rejects_audio_with_wrong_magic():

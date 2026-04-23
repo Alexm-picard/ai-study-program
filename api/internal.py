@@ -6,6 +6,7 @@ and are protected by a shared secret header (X-Internal-Secret).
 They are NOT exposed to end users.
 """
 
+import hmac
 import logging
 from typing import Any
 
@@ -44,7 +45,7 @@ def verify_internal_secret(x_internal_secret: str = Header(...)) -> None:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Internal API not configured",
         )
-    if x_internal_secret != expected:
+    if not hmac.compare_digest(x_internal_secret, expected):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Invalid internal secret",

@@ -1,6 +1,23 @@
 import { useState, useEffect, useRef } from 'react';
+import DOMPurify from 'dompurify';
 import { api } from '../../lib/api';
 import type { Document } from '../../types';
+
+// DOCX previews are mammoth-rendered HTML from user-uploaded documents.
+// Mammoth is well-behaved but the source is untrusted, so strip any
+// scriptable or network-fetching constructs before rendering.
+const DOCX_SANITIZE_CONFIG = {
+  ALLOWED_TAGS: [
+    'p', 'br', 'strong', 'em', 'u', 's', 'sub', 'sup',
+    'ul', 'ol', 'li', 'blockquote',
+    'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+    'table', 'thead', 'tbody', 'tr', 'th', 'td',
+    'span', 'div',
+  ],
+  ALLOWED_ATTR: ['class', 'style'],
+  FORBID_ATTR: ['onerror', 'onload', 'onclick', 'src', 'href'],
+  FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'link', 'img'],
+};
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -152,7 +169,8 @@ export function FileCard({
         try {
           const data = await api.getDocumentPreview(doc.documentId);
           if (data.status === 'completed' && data.previewType === 'html' && data.preview) {
-            setDocxHtml(data.preview.content as string);
+            const raw = data.preview.content as string;
+            setDocxHtml(DOMPurify.sanitize(raw, DOCX_SANITIZE_CONFIG));
           }
         } catch {
           // best-effort; icon fallback remains

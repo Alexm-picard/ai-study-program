@@ -184,7 +184,10 @@ def test_upload_document_with_pdf_returns_202(client):
 
 
 def test_upload_document_with_docx_returns_202(client):
-    file_content = b"PK" + b"\x00" * 100  # minimal DOCX-like content
+    # Magic-byte check rejects payloads that lack a full ZIP signature —
+    # include the canonical PK\x03\x04 header so the fixture looks like a
+    # real DOCX container to validate_file_content.
+    file_content = b"PK\x03\x04" + b"\x00" * 100
     response = client.post(
         "/documents/upload",
         files={
@@ -218,9 +221,12 @@ def test_upload_document_with_unsupported_extension_returns_400(client):
 
 def test_upload_document_image_returns_202(client):
     """PNG files are now supported via OCR — should return 202."""
+    # magic-byte check needs the PNG signature + enough body bytes (>= 10)
     response = client.post(
         "/documents/upload",
-        files={"file": ("photo.png", io.BytesIO(b"\x89PNG\r\n"), "image/png")},
+        files={
+            "file": ("photo.png", io.BytesIO(b"\x89PNG\r\n\x1a\n" + b"\x00" * 100), "image/png")
+        },
     )
     assert response.status_code == 202
 
@@ -481,7 +487,8 @@ def test_upload_document_returns_409_when_duplicate_file(client, db_session, tes
     """Uploading a file with an identical SHA-256 hash returns 409 Conflict."""
     import hashlib
 
-    content = b"Unique content " + uuid.uuid4().bytes
+    # Keep content UTF-8-decodable so the magic-byte validator accepts it as TEXT
+    content = f"Unique content {uuid.uuid4().hex}".encode("utf-8")
     file_hash = hashlib.sha256(content).hexdigest()
 
     # Insert existing document with that hash

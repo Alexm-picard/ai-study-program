@@ -1,7 +1,7 @@
 # ============================================================================
 # Stage 1: builder — compiles C extensions and installs all Python deps
 # ============================================================================
-FROM python:3.11-slim AS builder
+FROM python:3.11.9-slim AS builder
 
 # Build tools needed to compile psycopg2, rapidocr-onnxruntime, etc.
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -20,7 +20,7 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.lock
 # ============================================================================
 # Stage 2: runtime — lean image with no build tools
 # ============================================================================
-FROM python:3.11-slim AS runtime
+FROM python:3.11.9-slim AS runtime
 
 # Runtime libpq only (no gcc or dev headers)
 RUN apt-get update && apt-get install -y --no-install-recommends \

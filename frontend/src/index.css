@@ -48,9 +48,10 @@
   --retro-rule-margin:    rgba(239,68,68,0.35);
   --retro-graph-line:     rgba(99,102,241,0.12);
 
-  /* Typography */
-  --font-kalam:   "'Kalam', cursive";
-  --font-patrick: "'Patrick Hand', cursive";
+  /* Typography — legacy aliases retained for any stale call-sites;
+     both now resolve to the classic sans-serif stack. */
+  --font-kalam:   -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, Helvetica, sans-serif;
+  --font-patrick: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, Helvetica, sans-serif;
 
   /* Shadows */
   --shadow-retro:     2px 3px 8px rgba(0,0,0,0.08);
@@ -133,12 +134,16 @@
   --color-outline-variant:          #d4cdb8;
 
   /* ── Typography ──────────────────────────────────────────────────────── */
-  --font-manrope:   "Patrick Hand", "Inter", system-ui, sans-serif;
-  --font-newsreader:"Kalam", cursive;
-  --font-inter:     "Patrick Hand", "Inter", system-ui, sans-serif;
-  --font-headline:  "Kalam", cursive;
-  --font-body:      "Patrick Hand", "Inter", system-ui, sans-serif;
-  --font-label:     "Patrick Hand", "Inter", system-ui, sans-serif;
+  /* Classic sans-serif stack: Arial-equivalent on every platform, with
+     a system-native first preference so macOS shows SF / Windows shows
+     Segoe UI / Linux falls through to Arial. No Google Fonts fetch. */
+  --font-classic:   -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, Helvetica, sans-serif;
+  --font-manrope:   var(--font-classic);
+  --font-newsreader:var(--font-classic);
+  --font-inter:     var(--font-classic);
+  --font-headline:  var(--font-classic);
+  --font-body:      var(--font-classic);
+  --font-label:     var(--font-classic);
   --font-mono:      ui-monospace, "Cascadia Code", "Fira Mono", monospace;
 }
 
@@ -218,7 +223,7 @@ html {
 }
 
 body {
-  font-family: "Patrick Hand", "Inter", system-ui, sans-serif;
+  font-family: var(--font-classic);
   font-optical-sizing: auto;
   background-color: var(--color-background);
   color: var(--color-on-surface);
@@ -383,16 +388,16 @@ input[type="range"] {
   padding: 16px 18px;
 }
 
-/* Retro heading — Kalam font */
+/* Heading — classic sans-serif */
 .retro-heading {
-  font-family: 'Kalam', cursive;
+  font-family: var(--font-classic);
   font-weight: 700;
   color: #1c1410;
 }
 
-/* Retro label — Patrick Hand font */
+/* Label — classic sans-serif */
 .retro-label {
-  font-family: 'Patrick Hand', cursive;
+  font-family: var(--font-classic);
   color: #3d2c22;
 }
 
@@ -547,7 +552,7 @@ input[type="range"] {
   border-radius: 0.625rem;
   color: var(--color-on-surface);
   font-size: 0.875rem;
-  font-family: "Patrick Hand", "Inter", system-ui, sans-serif;
+  font-family: var(--font-classic);
   outline: none;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
@@ -672,7 +677,7 @@ input[type="range"] {
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: #8a7f6e;
-  font-family: "Patrick Hand", "Inter", system-ui, sans-serif;
+  font-family: var(--font-classic);
   margin-bottom: 0.375rem;
 }
 
@@ -682,7 +687,7 @@ input[type="range"] {
   color: #1c1410;
   line-height: 1.15;
   letter-spacing: -0.01em;
-  font-family: "Kalam", cursive;
+  font-family: var(--font-classic);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────

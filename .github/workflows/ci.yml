@@ -103,9 +103,19 @@ jobs:
         #   PYSEC-2022-42974 — expires 2026-07-01
         #     ecdsa side-channel; no patched release available upstream
         #     (https://github.com/tlsfuzzer/python-ecdsa/issues/371).
+        #   CVE-2025-71176 — expires 2026-10-01
+        #     pytest vuln; fix is in pytest 9.0.3 which requires jumping
+        #     two major versions. pytest-asyncio==0.23.3 is not yet
+        #     compatible. Revisit when pytest-asyncio publishes a 9.x-
+        #     compatible release OR when the test suite is migrated off
+        #     any deprecated pytest APIs. Dev-only dependency (not
+        #     shipped in the prod image); exploit surface is limited to
+        #     CI runners executing the test suite.
         run: |
           pip install pip-audit
-          pip-audit --ignore-vuln PYSEC-2022-42974
+          pip-audit \
+            --ignore-vuln PYSEC-2022-42974 \
+            --ignore-vuln CVE-2025-71176
 
       - name: Run unit tests
         env:

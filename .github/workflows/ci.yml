@@ -94,9 +94,18 @@ jobs:
           bandit -r api/ services/ workers/ models/ -ll -x tests/
 
       - name: Dependency audit (pip-audit)
+        # Any ignored CVE below must include: ID, reason, and expiry (YYYY-MM-DD).
+        # Revisit entries on or before their expiry — if a fix or upgrade is
+        # available, remove the ignore. If still blocked upstream, bump the
+        # expiry and cite the tracking issue.
+        #
+        # Current ignores:
+        #   PYSEC-2022-42974 — expires 2026-07-01
+        #     ecdsa side-channel; no patched release available upstream
+        #     (https://github.com/tlsfuzzer/python-ecdsa/issues/371).
         run: |
           pip install pip-audit
-          pip-audit --ignore-vuln PYSEC-2022-42974 || true
+          pip-audit --ignore-vuln PYSEC-2022-42974
 
       - name: Run unit tests
         env:
@@ -109,7 +118,7 @@ jobs:
           SECRET_KEY: ci-test-secret-key-do-not-use-in-prod-xx
           INTERNAL_API_SECRET: ci-internal-secret-for-tests-only
         run: |
-          pytest tests/ --ignore=tests/integration -v --cov=. --cov-report=xml --cov-report=html
+          pytest tests/ --ignore=tests/integration -v --cov=. --cov-report=xml --cov-report=html --cov-fail-under=75
 
       - name: Run integration tests
         env:
@@ -291,34 +300,41 @@ jobs:
 
       # First run: human-readable table in the CI log so we can see which
       # packages are flagged without having to download the SARIF artifact.
-      # Non-blocking — the gating run is below.
-      - name: Run Trivy vulnerability scanner (table output)
+      # Gating run — fails the job on any CRITICAL finding in a fixed
+      # dependency. HIGH is reported (via the SARIF step below → Security
+      # tab) but not gated, because many HIGH CVEs in transitive Python
+      # deps have no patched release yet. `scanners: vuln` disables Trivy
+      # secret-scanning: GitHub's own secret-scanning already covers the
+      # repo, and Trivy's regexes produced false positives against Clerk
+      # publishable keys in .env.example.
+      - name: Run Trivy vulnerability scanner (gating)
         uses: aquasecurity/trivy-action@master
         with:
           scan-type: 'fs'
           scan-ref: '.'
           scanners: 'vuln'
           format: 'table'
-          severity: 'CRITICAL,HIGH'
-          exit-code: '0'
+          severity: 'CRITICAL'
+          exit-code: '1'
           ignore-unfixed: 'true'
 
-      # Gating run — emits SARIF for the Security tab and fails the job on
-      # any CRITICAL finding. HIGH is only reported, not gated, because many
-      # HIGH CVEs in transitive Python deps have no patched release yet.
-      # `scanners: vuln` disables Trivy secret-scanning (GitHub's own
-      # secret-scanning already covers the repo, and Trivy's regexes produced
-      # false positives against Clerk publishable keys in .env.example).
-      - name: Run Trivy vulnerability scanner (SARIF gate)
+      # SARIF run — emits the report for the GitHub Security tab only.
+      # Non-blocking: aquasecurity/trivy-action@master has a known quirk
+      # where SARIF mode scans at "all severities" and exits 1 even when
+      # the configured severity filter matches 0 findings (observed on
+      # commit e3217ed with a 0-vuln package-lock.json). The table run
+      # above is what actually gates on CRITICAL.
+      - name: Run Trivy vulnerability scanner (SARIF → Security tab)
         uses: aquasecurity/trivy-action@master
+        continue-on-error: true
         with:
           scan-type: 'fs'
           scan-ref: '.'
           scanners: 'vuln'
           format: 'sarif'
           output: 'trivy-results.sarif'
-          severity: 'CRITICAL'
-          exit-code: '1'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '0'
           ignore-unfixed: 'true'
 
       - name: Upload Trivy SARIF to GitHub Security tab
@@ -345,13 +361,14 @@ jobs:
           retention-days: 90
 
   # ---------------------------------------------------------------------------
-  # Semgrep SAST — runs on every push and PR; non-blocking on first rollout.
-  # Does not require a Semgrep token; uses OSS rulesets only.
+  # Semgrep SAST — blocking. Uses OSS rulesets (no Semgrep token needed).
+  # To suppress a specific finding, add a targeted `# nosemgrep: <rule-id>`
+  # comment at the offending line with an explanation — never silence the
+  # job as a whole.
   # ---------------------------------------------------------------------------
   semgrep:
     name: Semgrep SAST
     runs-on: ubuntu-latest
-    continue-on-error: true
 
     steps:
       - uses: actions/checkout@v4
@@ -424,11 +441,19 @@ jobs:
         working-directory: frontend
         env:
           CI: 'true'
+          # rag-round-trip.spec.ts is opt-in: if E2E_BACKEND_URL and E2E_CLERK_JWT
+          # are not provisioned as repo secrets, the spec self-skips. Wire them
+          # in once a Clerk testing account is set up to enable the full RAG E2E.
+          E2E_BACKEND_URL: ${{ secrets.E2E_BACKEND_URL }}
+          E2E_CLERK_JWT: ${{ secrets.E2E_CLERK_JWT }}
         run: |
           npx vite preview --port 5173 &
           # Wait for server to be ready
           npx wait-on http://localhost:5173 --timeout 30000
-          npx playwright test --reporter=github e2e/auth.spec.ts e2e/landing.spec.ts
+          npx playwright test --reporter=github \
+            e2e/auth.spec.ts \
+            e2e/landing.spec.ts \
+            e2e/rag-round-trip.spec.ts
 
       - name: Upload Playwright report on failure
         if: failure()

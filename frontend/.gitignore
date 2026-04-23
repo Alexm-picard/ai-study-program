@@ -12,6 +12,8 @@ dist
 dist-ssr
 coverage
 lhci-results
+test-results/
+playwright-report/
 *.local
 .env
 .env.local

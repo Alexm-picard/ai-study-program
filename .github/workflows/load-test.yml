@@ -8,7 +8,7 @@ on:
       target_host:
         description: "Backend host to load test"
         required: false
-        default: "https://studyforesight-api.onrender.com"
+        default: "https://ai-study-program.onrender.com"
 
 jobs:
   load-test:
@@ -17,7 +17,7 @@ jobs:
 
     env:
       # workflow_dispatch sets this via input; scheduled runs use the default
-      LOAD_TEST_HOST: ${{ github.event.inputs.target_host || 'https://studyforesight-api.onrender.com' }}
+      LOAD_TEST_HOST: ${{ github.event.inputs.target_host || 'https://ai-study-program.onrender.com' }}
 
     steps:
       - uses: actions/checkout@v4

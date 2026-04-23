@@ -83,8 +83,16 @@ class ApiClient {
     return response.data;
   }
 
-  async getDocuments(page = 1, pageSize = 20, search?: string): Promise<{ documents: Document[]; total: number }> {
-    const response = await this.client.get('/documents', { params: { page, page_size: pageSize, ...(search ? { search } : {}) } });
+  async getDocuments(
+    page = 1,
+    pageSize = 20,
+    search?: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<{ documents: Document[]; total: number }> {
+    const response = await this.client.get('/documents', {
+      params: { page, page_size: pageSize, ...(search ? { search } : {}) },
+      signal: options?.signal,
+    });
     return response.data;
   }
 
@@ -132,8 +140,11 @@ class ApiClient {
   }
 
   // Flashcard endpoints — all live under /study prefix
-  async getDueFlashcards(limit = 20): Promise<Flashcard[]> {
-    const response = await this.client.get('/study/flashcards/due', { params: { limit } });
+  async getDueFlashcards(limit = 20, options?: { signal?: AbortSignal }): Promise<Flashcard[]> {
+    const response = await this.client.get('/study/flashcards/due', {
+      params: { limit },
+      signal: options?.signal,
+    });
     // Backend returns { cards: [...], total: N }
     return response.data.cards ?? response.data;
   }

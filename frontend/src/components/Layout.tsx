@@ -50,17 +50,17 @@ function NotificationPanel({ onClose }: { onClose: () => void }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     Promise.allSettled([
-      api.getDueFlashcards(100),
-      api.getDocuments(1, 10),
+      api.getDueFlashcards(100, { signal: controller.signal }),
+      api.getDocuments(1, 10, undefined, { signal: controller.signal }),
     ]).then(([cardsRes, docsRes]) => {
-      if (cancelled) return;
+      if (controller.signal.aborted) return;
       if (cardsRes.status === 'fulfilled') setDueCards(cardsRes.value);
       if (docsRes.status === 'fulfilled') setDocs(docsRes.value.documents);
       setLoading(false);
     });
-    return () => { cancelled = true; };
+    return () => controller.abort();
   }, []);
 
   const processing = docs.filter(

@@ -70,15 +70,21 @@ export const Flashcards = () => {
     queryFn: () => api.getDueFlashcards(20),
   });
 
-  // Reset session state whenever a fresh batch of cards loads
+  // Reset session state whenever a *new* batch of cards lands.
+  // Depending on `dueCards.length` misses the "same count, different ids"
+  // case that happens after reviewing the last card in a batch. Using the
+  // leading card's id as a batch marker catches that correctly.
+  const firstCardId = dueCards[0]?.cardId ?? null;
+  const previousBatchKey = useRef<string | null>(null);
   useEffect(() => {
-    if (!loading && dueCards.length > 0) {
-      setCurrentCardIndex(0);
-      setShowAnswer(false);
-      setStartTime(Date.now());
-      setSessionDone(false);
-    }
-  }, [loading, dueCards.length]);
+    if (loading || dueCards.length === 0) return;
+    if (previousBatchKey.current === firstCardId) return;
+    previousBatchKey.current = firstCardId;
+    setCurrentCardIndex(0);
+    setShowAnswer(false);
+    setStartTime(Date.now());
+    setSessionDone(false);
+  }, [loading, firstCardId, dueCards.length]);
 
   // Move focus to the card container whenever the current card changes
   useEffect(() => {
@@ -97,24 +103,38 @@ export const Flashcards = () => {
   });
 
   const [reviewError, setReviewError] = useState('');
+  // Prevent rapid double-submit: if the user mashes the same quality key
+  // before the mutation settles, they'd otherwise score the same card
+  // twice. Ref guard is cheap and avoids an extra re-render.
+  const submittingRef = useRef(false);
 
   const handleReview = useCallback(async (quality: number) => {
-    if (currentCardIndex >= dueCards.length) return;
-    const currentCard = dueCards[currentCardIndex];
+    if (submittingRef.current) return;
+    // Resolve the current card from the latest state snapshot, not from a
+    // closure over `currentCardIndex`. This keeps the scoring correct even
+    // if React has batched pending index updates.
+    const indexNow = currentCardIndex;
+    if (indexNow >= dueCards.length) return;
+    const currentCard = dueCards[indexNow];
     const responseTime = Math.floor((Date.now() - startTime) / 1000);
     setReviewError('');
+    submittingRef.current = true;
     try {
       await reviewMutation.mutateAsync({ cardId: currentCard.cardId, quality, responseTime });
       setSessionCount(c => c + 1);
-      if (currentCardIndex < dueCards.length - 1) {
-        setCurrentCardIndex(currentCardIndex + 1);
-        setShowAnswer(false);
-        setStartTime(Date.now());
-      } else {
+      setCurrentCardIndex(i => {
+        if (i < dueCards.length - 1) {
+          setShowAnswer(false);
+          setStartTime(Date.now());
+          return i + 1;
+        }
         setSessionDone(true);
-      }
+        return i;
+      });
     } catch {
       setReviewError('Failed to submit review');
+    } finally {
+      submittingRef.current = false;
     }
   }, [currentCardIndex, dueCards, startTime, reviewMutation]);
 

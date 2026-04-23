@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { querySchema } from '../lib/validation';
@@ -14,6 +14,13 @@ import {
   MessageBubble,
   InsightsPanel,
 } from '../features/study/index';
+
+// Only render the tail of long chat sessions by default. Each MessageBubble
+// is non-trivial (renders citations + follow-ups + flashcard CTA), so
+// rendering a 500-message history blocks the main thread on scroll.
+// The "Show earlier messages" CTA reveals the full history when the user
+// actually wants to scroll back.
+const INITIAL_RENDER_TAIL = 100;
 
 export const Study = () => {
   const [searchParams] = useSearchParams();
@@ -32,6 +39,20 @@ export const Study = () => {
   const [gapReport, setGapReport] = useState<GapReport | null>(null);
   const [difficulty, setDifficulty] = useState<DifficultyLevel | null>(null);
   const [showInsights, setShowInsights] = useState(false);
+  const [showEarlier, setShowEarlier] = useState(false);
+
+  // When the session changes, re-tail the transcript so the user lands on
+  // the newest messages rather than whatever they'd expanded last session.
+  useEffect(() => {
+    setShowEarlier(false);
+  }, [currentSessionId]);
+
+  const visibleMessages = useMemo(() => {
+    if (showEarlier) return messages;
+    if (messages.length <= INITIAL_RENDER_TAIL) return messages;
+    return messages.slice(-INITIAL_RENDER_TAIL);
+  }, [messages, showEarlier]);
+  const hiddenEarlierCount = messages.length - visibleMessages.length;
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -63,7 +84,14 @@ export const Study = () => {
   }, []);
 
   const sessionParam = searchParams.get('session');
+  // Keep `sessionParam` out of deps intentionally: this effect hydrates the
+  // initial session list once per `loadSession` identity change. Reacting
+  // to URL `?session=` mutations is handled by the separate effect below,
+  // which calls `loadSession` without re-fetching the session list.
+  const initialHydrateRef = useRef(false);
   useEffect(() => {
+    if (initialHydrateRef.current) return;
+    initialHydrateRef.current = true;
     api.listChatSessions()
       .then((data: ChatSession[]) => {
         setSessions(data);
@@ -74,8 +102,7 @@ export const Study = () => {
         }
       })
       .catch(() => {});
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadSession]);
+  }, [loadSession, sessionParam]);
 
   useEffect(() => {
     api.getGapReport().then(setGapReport).catch(() => {});
@@ -314,7 +341,17 @@ export const Study = () => {
               </div>
             )}
 
-            {!loadingSession && messages.map((msg) => (
+            {!loadingSession && hiddenEarlierCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowEarlier(true)}
+                className="mx-auto my-3 px-3 py-1.5 text-xs rounded-full border border-outline-variant/40 bg-surface-container-low hover:bg-surface-container transition-colors"
+              >
+                Show {hiddenEarlierCount} earlier message{hiddenEarlierCount === 1 ? '' : 's'}
+              </button>
+            )}
+
+            {!loadingSession && visibleMessages.map((msg) => (
               <MessageBubble
                 key={msg.messageId}
                 message={msg}

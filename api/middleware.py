@@ -81,16 +81,37 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         return "default"
 
     def _is_premium(self, user_id: str) -> bool:
-        """Check Redis for the premium flag.  Fails open on any error."""
-        if not self.redis_client or not user_id:
+        """Check whether ``user_id`` is on a premium subscription tier.
+
+        Reads through ``services.premium_service.is_premium`` which uses
+        Postgres as the source of truth and Redis as a 60s L2 cache. The
+        old implementation read Redis only and would silently downgrade a
+        premium user to the free-tier rate limit if the cache was cold —
+        this version goes to Postgres on cache miss and warms the cache
+        for next time. Fails closed (returns False) on any error so a
+        Postgres outage doesn't accidentally hand premium privileges to
+        every user.
+        """
+        if not user_id:
             return False
         try:
-            return bool(self.redis_client.get(f"premium:{user_id}"))
-        except Exception:
+            from models.database import SessionLocal
+            from services.premium_service import is_premium as _check
+
+            return _check(user_id, redis_client=self.redis_client, db_session_factory=SessionLocal)
+        except Exception as exc:
+            logger.debug("Premium check failed (non-fatal): %s", exc)
             return False
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
         """Process request with per-user, per-tier rate limiting."""
+        # CORS preflights are browser-generated, anonymous, and must always
+        # reach CORSMiddleware so Access-Control-Allow-* headers are attached.
+        # Counting them against per-user quotas blocks the actual request from
+        # ever firing.
+        if request.method == "OPTIONS":
+            return await call_next(request)
+
         # Skip rate limiting for health / docs / root
         if request.url.path in {"/health", "/", "/docs", "/openapi.json", "/redoc"}:
             return await call_next(request)

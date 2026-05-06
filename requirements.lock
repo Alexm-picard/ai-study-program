@@ -144,7 +144,7 @@ limits==5.8.0
     # via slowapi
 lxml==6.1.0
     # via python-docx
-mako==1.3.11
+mako==1.3.12
     # via alembic
 mammoth==1.12.0
     # via -r requirements.txt
@@ -319,7 +319,7 @@ python-json-logger==4.1.0
     # via -r requirements.txt
 python-magic==0.4.27
     # via -r requirements.txt
-python-multipart==0.0.26
+python-multipart==0.0.27
     # via -r requirements.txt
 pyyaml==6.0.3
     # via

@@ -30,6 +30,8 @@ _local_lock = threading.Lock()
 
 
 from api.config import settings
+from models.database import SessionLocal
+from services.premium_service import is_premium as _is_premium_check
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
@@ -95,10 +97,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if not user_id:
             return False
         try:
-            from models.database import SessionLocal
-            from services.premium_service import is_premium as _check
-
-            return _check(user_id, redis_client=self.redis_client, db_session_factory=SessionLocal)
+            return _is_premium_check(
+                user_id,
+                redis_client=self.redis_client,
+                db_session_factory=SessionLocal,
+            )
         except Exception as exc:
             logger.debug("Premium check failed (non-fatal): %s", exc)
             return False

@@ -12,11 +12,15 @@ from fastapi.responses import JSONResponse
 from redis import Redis
 from starlette.middleware.base import BaseHTTPMiddleware
 
-logger = logging.getLogger(__name__)
+# ``_validate_clerk_token_sync`` is imported at module level so
+# JWTContextMiddleware.dispatch can use it by name and tests can patch
+# ``api.middleware._validate_clerk_token_sync``.
+from api.auth import _validate_clerk_token_sync  # noqa: F401
+from api.config import settings
+from models.database import SessionLocal
+from services.premium_service import is_premium as _is_premium_check
 
-# Imported at module level so JWTContextMiddleware.dispatch can use it by name
-# and tests can patch api.middleware._validate_clerk_token_sync.
-from api.auth import _validate_clerk_token_sync  # noqa: F401,E402
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # In-process fallback rate limiter used when Redis is unavailable.
@@ -27,11 +31,6 @@ from api.auth import _validate_clerk_token_sync  # noqa: F401,E402
 _LOCAL_MAX_KEYS = 10_000
 _local_windows: collections.OrderedDict[str, collections.deque] = collections.OrderedDict()
 _local_lock = threading.Lock()
-
-
-from api.config import settings
-from models.database import SessionLocal
-from services.premium_service import is_premium as _is_premium_check
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):

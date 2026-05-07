@@ -3,6 +3,19 @@
 from pydantic import BaseModel, Field
 
 
+class EditorDocAckResponse(BaseModel):
+    """Plain ``{"detail": "..."}`` ack for delete/revoke actions."""
+
+    detail: str
+
+
+class ShareLinkResponse(BaseModel):
+    """Response shape for ``POST /{doc_id}/share-link``."""
+
+    share_token: str | None
+    doc_id: str
+
+
 class EditorDocCreate(BaseModel):
     title: str | None = Field(None, max_length=200)
 

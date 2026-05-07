@@ -44,7 +44,7 @@ function Toggle({
 // ── Section wrapper ───────────────────────────────────────────────────────
 
 const graphCardStyle: React.CSSProperties = {
-  backgroundColor: '#f8f7ee',
+  backgroundColor: 'var(--retro-graph-bg)',
   backgroundImage: [
     'linear-gradient(rgba(99,102,241,0.12) 1px, transparent 1px)',
     'linear-gradient(to right, rgba(99,102,241,0.12) 1px, transparent 1px)',
@@ -68,13 +68,9 @@ function SettingsSection({
     <section className="overflow-hidden mb-4" style={graphCardStyle}>
       <div className="px-6 py-5" style={{ borderBottom: '1px solid #e0d9c8' }}>
         <h2 className="font-semibold retro-heading">{title}</h2>
-        {description && (
-          <p className="text-sm mt-0.5 retro-label">{description}</p>
-        )}
+        {description && <p className="text-sm mt-0.5 retro-label">{description}</p>}
       </div>
-      <div className="px-6 py-5">
-        {children}
-      </div>
+      <div className="px-6 py-5">{children}</div>
     </section>
   );
 }
@@ -97,8 +93,9 @@ export const Settings = () => {
   const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
-    api.getPreferences()
-      .then(p => {
+    api
+      .getPreferences()
+      .then((p) => {
         setPrefs(p);
         setFlashcardsGoal(p.dailyFlashcardsGoal);
         setMinutesGoal(p.dailyStudyMinutesGoal);
@@ -108,7 +105,8 @@ export const Settings = () => {
   }, []);
 
   useEffect(() => {
-    api.checkDriveConnected()
+    api
+      .checkDriveConnected()
       .then(({ connected }) => setDriveConnected(connected))
       .catch(() => setDriveConnected(false));
   }, []);
@@ -150,7 +148,6 @@ export const Settings = () => {
   return (
     <Layout>
       <div className="max-w-2xl mx-auto">
-
         {/* Header */}
         <div className="mb-8">
           <p className="page-eyebrow">Preferences</p>
@@ -158,10 +155,7 @@ export const Settings = () => {
         </div>
 
         {/* Appearance */}
-        <SettingsSection
-          title="Appearance"
-          description="Choose your preferred interface theme."
-        >
+        <SettingsSection title="Appearance" description="Choose your preferred interface theme.">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-surface-container-high flex items-center justify-center">
@@ -174,7 +168,9 @@ export const Settings = () => {
                   {theme === 'dark' ? 'Dark mode' : 'Light mode'}
                 </p>
                 <p className="text-xs text-on-surface-variant">
-                  {theme === 'dark' ? 'Dark backgrounds, easy on the eyes' : 'Clean light interface'}
+                  {theme === 'dark'
+                    ? 'Dark backgrounds, easy on the eyes'
+                    : 'Clean light interface'}
                 </p>
               </div>
             </div>
@@ -193,7 +189,7 @@ export const Settings = () => {
         >
           {loading ? (
             <div className="space-y-8">
-              {[0, 1].map(i => (
+              {[0, 1].map((i) => (
                 <div key={i} className="space-y-3">
                   <div className="skeleton h-4 w-40 rounded" />
                   <div className="skeleton h-3 rounded-full" />
@@ -228,7 +224,7 @@ export const Settings = () => {
                   max={200}
                   step={5}
                   value={flashcardsGoal}
-                  onChange={e => setFlashcardsGoal(Number(e.target.value))}
+                  onChange={(e) => setFlashcardsGoal(Number(e.target.value))}
                   className="w-full"
                 />
                 <div className="flex justify-between text-xs text-on-surface-variant/50 mt-1.5">
@@ -266,7 +262,7 @@ export const Settings = () => {
                   max={240}
                   step={5}
                   value={minutesGoal}
-                  onChange={e => setMinutesGoal(Number(e.target.value))}
+                  onChange={(e) => setMinutesGoal(Number(e.target.value))}
                   className="w-full"
                 />
                 <div className="flex justify-between text-xs text-on-surface-variant/50 mt-1.5">
@@ -284,14 +280,12 @@ export const Settings = () => {
               )}
 
               <div className="pt-2">
-                <button
-                  onClick={handleSave}
-                  disabled={saving}
-                  className="btn btn-primary btn-md"
-                >
+                <button onClick={handleSave} disabled={saving} className="btn btn-primary btn-md">
                   {saving ? (
                     <>
-                      <span className="material-symbols-outlined text-[17px] animate-spin">progress_activity</span>
+                      <span className="material-symbols-outlined text-[17px] animate-spin">
+                        progress_activity
+                      </span>
                       Saving…
                     </>
                   ) : saved ? (
@@ -334,8 +328,8 @@ export const Settings = () => {
                   {driveConnected === null
                     ? 'Checking…'
                     : driveConnected
-                    ? 'Connected — read-only access'
-                    : 'Not connected'}
+                      ? 'Connected — read-only access'
+                      : 'Not connected'}
                 </p>
               </div>
             </div>
@@ -375,7 +369,6 @@ export const Settings = () => {
             <span className="text-xs text-on-surface-variant/50 font-medium">v1.0</span>
           </div>
         </SettingsSection>
-
       </div>
     </Layout>
   );

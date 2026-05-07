@@ -160,6 +160,11 @@ async def import_file_from_drive(
         )
 
     except Exception as exc:
+        # Last-resort catch: the inner blocks already handle StorageUploadError
+        # and HTTPException explicitly. Everything else (googleapiclient
+        # HttpError, httpx.HTTPError, DB failure) funnels here so the endpoint
+        # never 500s on a user action. Full traceback is logged + captured
+        # by Sentry.
         logger.exception("Google Drive import failed: %s", exc)
         return _gd.ImportFileResponse(
             success=False,

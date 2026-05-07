@@ -3,6 +3,7 @@
 import logging
 import time
 import uuid
+import zlib
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -10,7 +11,8 @@ from typing import Any
 from uuid import UUID
 
 from redis import Redis
-from sqlalchemy import func
+from sqlalchemy import func, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from api.config import settings
@@ -31,6 +33,10 @@ from services.budget_guard_types import (  # noqa: F401 — re-exported
 
 logger = logging.getLogger(__name__)
 
+# Namespace constant for pg_advisory_lock(key1, key2). Any distinct int works;
+# 0x5F is chosen so it doesn't collide with future advisory-lock namespaces.
+_BUDGET_LOCK_NAMESPACE = 0x5F
+
 
 class BudgetGuardService:
     """Enforces API budget limits and tracks per-user and global API costs."""
@@ -41,6 +47,64 @@ class BudgetGuardService:
         self._config_cache: dict[str, Any] = {}
         self._config_cache_time = 0
         self._config_cache_ttl = 60
+
+    # ------------------------------------------------------------------ #
+    # Per-user serialisation lock                                        #
+    # ------------------------------------------------------------------ #
+    # ``check_budget`` reads the user's rolling spend and ``log_api_usage``
+    # writes to it. Under concurrency — two in-flight LLM calls for the same
+    # user — the check-then-charge window allows both to read pre-charge
+    # state, both to pass the cap, and both to charge, blowing the budget.
+    # We close this with a Postgres session-level advisory lock keyed on
+    # (namespace, hash(user_id)) held for the duration of ``guard_api_call``.
+    # On SQLite (test harness) this is a no-op; SQLite uses file-level
+    # locking per transaction, so concurrent budget tests are serialised by
+    # the engine itself.
+
+    def _budget_lock_key(self, user_id: UUID) -> int:
+        """Return a stable signed int32 key derived from user_id.
+
+        ``pg_advisory_lock(int4, int4)`` takes two int4 values. Python's
+        ``hash()`` would be non-deterministic across processes; zlib.crc32
+        gives a stable unsigned int32 which we then coerce into the signed
+        range Postgres expects.
+        """
+        raw = zlib.crc32(str(user_id).encode("utf-8"))
+        # Signed int32 range: -(2**31) .. 2**31 - 1
+        if raw >= 1 << 31:
+            raw -= 1 << 32
+        return raw
+
+    def _acquire_budget_lock(self, user_id: UUID) -> bool:
+        """Acquire a per-user advisory lock; True when held, False otherwise."""
+        if getattr(self.db.bind, "dialect", None) is None:
+            return False
+        if self.db.bind.dialect.name != "postgresql":
+            return False
+        key = self._budget_lock_key(user_id)
+        try:
+            self.db.execute(
+                text("SELECT pg_advisory_lock(:ns, :key)"),
+                {"ns": _BUDGET_LOCK_NAMESPACE, "key": key},
+            )
+            return True
+        except SQLAlchemyError as exc:
+            logger.warning("Could not acquire budget advisory lock: %s", exc)
+            return False
+
+    def _release_budget_lock(self, user_id: UUID) -> None:
+        if getattr(self.db.bind, "dialect", None) is None:
+            return
+        if self.db.bind.dialect.name != "postgresql":
+            return
+        key = self._budget_lock_key(user_id)
+        try:
+            self.db.execute(
+                text("SELECT pg_advisory_unlock(:ns, :key)"),
+                {"ns": _BUDGET_LOCK_NAMESPACE, "key": key},
+            )
+        except SQLAlchemyError as exc:
+            logger.warning("Could not release budget advisory lock: %s", exc)
 
     def get_config(self, key: str, default: Any = None) -> Any:
         """Return a system config value, cached for 60 s."""
@@ -218,7 +282,14 @@ class BudgetGuardService:
         max_completion_tokens: int = 500,
         **kwargs,
     ):
-        """Context manager that enforces kill-switch, budget, and concurrency limits."""
+        """Context manager that enforces kill-switch, budget, and concurrency limits.
+
+        The per-user advisory lock (``_acquire_budget_lock``) serialises the
+        check-then-charge window so two concurrent calls for the same user
+        cannot both pass the cap and then both charge. Other users are
+        unaffected — the lock key is derived from ``user_id``. Released in
+        the outer ``finally`` after the final ``log_api_usage`` has committed.
+        """
         start_time = time.time()
 
         self.check_kill_switch("ai_api")
@@ -239,53 +310,10 @@ class BudgetGuardService:
             **kwargs,
         )
 
-        allowed, reason = self.check_budget(user_id, estimated_cost)
-        if not allowed:
-            self.log_api_usage(
-                user_id=user_id,
-                endpoint=endpoint,
-                api_provider=api_provider,
-                api_operation=api_operation,
-                model_used=model,
-                prompt_tokens=prompt_tokens,
-                completion_tokens=0,
-                estimated_cost=estimated_cost,
-                status=UsageStatus.BLOCKED.value,
-                error_message=reason,
-            )
-            raise BudgetExceededError(reason)
-
-        with self.track_concurrent_requests():
-            guard_context = APICallGuard(
-                budget_guard=self,
-                user_id=user_id,
-                endpoint=endpoint,
-                api_provider=api_provider,
-                api_operation=api_operation,
-                model=model,
-                estimated_prompt_tokens=prompt_tokens,
-                estimated_completion_tokens=completion_tokens,
-                estimated_cost=estimated_cost,
-                start_time=start_time,
-            )
-            try:
-                yield guard_context
-                response_time_ms = int((time.time() - start_time) * 1000)
-                self.log_api_usage(
-                    user_id=user_id,
-                    endpoint=endpoint,
-                    api_provider=api_provider,
-                    api_operation=api_operation,
-                    model_used=model,
-                    prompt_tokens=guard_context.actual_prompt_tokens or prompt_tokens,
-                    completion_tokens=guard_context.actual_completion_tokens or completion_tokens,
-                    estimated_cost=guard_context.actual_cost or estimated_cost,
-                    status=UsageStatus.SUCCESS.value,
-                    response_time_ms=response_time_ms,
-                    metadata=guard_context.metadata,
-                )
-            except Exception as e:
-                response_time_ms = int((time.time() - start_time) * 1000)
+        lock_held = self._acquire_budget_lock(user_id)
+        try:
+            allowed, reason = self.check_budget(user_id, estimated_cost)
+            if not allowed:
                 self.log_api_usage(
                     user_id=user_id,
                     endpoint=endpoint,
@@ -294,12 +322,61 @@ class BudgetGuardService:
                     model_used=model,
                     prompt_tokens=prompt_tokens,
                     completion_tokens=0,
-                    estimated_cost=Decimal("0"),
-                    status=UsageStatus.FAILED.value,
-                    error_message=str(e),
-                    response_time_ms=response_time_ms,
+                    estimated_cost=estimated_cost,
+                    status=UsageStatus.BLOCKED.value,
+                    error_message=reason,
                 )
-                raise
+                raise BudgetExceededError(reason)
+
+            with self.track_concurrent_requests():
+                guard_context = APICallGuard(
+                    budget_guard=self,
+                    user_id=user_id,
+                    endpoint=endpoint,
+                    api_provider=api_provider,
+                    api_operation=api_operation,
+                    model=model,
+                    estimated_prompt_tokens=prompt_tokens,
+                    estimated_completion_tokens=completion_tokens,
+                    estimated_cost=estimated_cost,
+                    start_time=start_time,
+                )
+                try:
+                    yield guard_context
+                    response_time_ms = int((time.time() - start_time) * 1000)
+                    self.log_api_usage(
+                        user_id=user_id,
+                        endpoint=endpoint,
+                        api_provider=api_provider,
+                        api_operation=api_operation,
+                        model_used=model,
+                        prompt_tokens=guard_context.actual_prompt_tokens or prompt_tokens,
+                        completion_tokens=guard_context.actual_completion_tokens
+                        or completion_tokens,
+                        estimated_cost=guard_context.actual_cost or estimated_cost,
+                        status=UsageStatus.SUCCESS.value,
+                        response_time_ms=response_time_ms,
+                        metadata=guard_context.metadata,
+                    )
+                except Exception as e:
+                    response_time_ms = int((time.time() - start_time) * 1000)
+                    self.log_api_usage(
+                        user_id=user_id,
+                        endpoint=endpoint,
+                        api_provider=api_provider,
+                        api_operation=api_operation,
+                        model_used=model,
+                        prompt_tokens=prompt_tokens,
+                        completion_tokens=0,
+                        estimated_cost=Decimal("0"),
+                        status=UsageStatus.FAILED.value,
+                        error_message=str(e),
+                        response_time_ms=response_time_ms,
+                    )
+                    raise
+        finally:
+            if lock_held:
+                self._release_budget_lock(user_id)
 
 
 def get_budget_guard(db: Session) -> BudgetGuardService:

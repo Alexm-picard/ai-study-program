@@ -71,7 +71,12 @@ def test_process_document_returns_200_with_correct_secret(internal_client):
         headers={"X-Internal-Secret": settings.internal_api_secret},
     )
     assert response.status_code == 200
-    assert response.json()["status"] == "ok"
+    # Endpoint now returns the typed ProcessDocumentResponse envelope
+    # (success/message/document_id/total_chunks/...) — not the legacy
+    # ``{"status": "ok"}`` shape. The conftest mock was updated to
+    # match.
+    body = response.json()
+    assert body["success"] is True
 
 
 def test_process_document_returns_500_when_processor_raises(internal_client):

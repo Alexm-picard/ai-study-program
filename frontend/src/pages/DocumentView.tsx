@@ -24,7 +24,8 @@ export const DocumentView = () => {
 
   useEffect(() => {
     if (!documentId) return;
-    api.getDocumentChunks(documentId)
+    api
+      .getDocumentChunks(documentId)
       .then((data) => {
         setTitle(data.documentTitle);
         setChunks(data.chunks);
@@ -64,7 +65,9 @@ export const DocumentView = () => {
                 return (
                   <div
                     key={chunk.chunkId}
-                    ref={(el) => { chunkRefs.current[chunk.chunkId] = el; }}
+                    ref={(el) => {
+                      chunkRefs.current[chunk.chunkId] = el;
+                    }}
                     className={`rounded-lg px-4 py-3 text-sm leading-relaxed transition-colors ${
                       isTarget
                         ? 'bg-primary-container border-2 border-primary text-on-primary-container'

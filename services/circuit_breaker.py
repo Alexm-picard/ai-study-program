@@ -253,11 +253,54 @@ def get_storage_breaker() -> CircuitBreaker:
 
 
 def all_breaker_statuses() -> list[dict]:
-    """Return status snapshots for all registered circuit breakers."""
-    breakers = []
-    for getter in (get_llm_breaker, get_embedding_breaker, get_storage_breaker):
-        try:
-            breakers.append(getter().status())
-        except Exception:
-            pass
+    """Return status snapshots for all registered circuit breakers.
+
+    Historical note: there are two circuit-breaker implementations in this
+    repo. ``services/circuit_breaker.py`` (this file) wraps the Supabase
+    Storage client. ``workers/retry_utils.py`` wraps the Cloudflare LLM
+    and embedding clients with async-aware variants tuned to the retry
+    pattern those services use. The LLM and embedding breakers defined
+    further up in this file are retained for legacy callers of
+    ``get_llm_breaker`` / ``get_embedding_breaker`` but are NOT the
+    breakers actually guarding production traffic — we surface the real
+    (workers/retry_utils) ones here so ``/internal/circuit-breakers``
+    reflects the true system state.
+    """
+    breakers: list[dict] = []
+
+    # Supabase storage — owned by this file.
+    try:
+        breakers.append(get_storage_breaker().status())
+    except Exception as exc:  # pragma: no cover — defensive
+        logger.debug("Failed to collect storage breaker status: %s", exc)
+
+    # Cloudflare LLM + embedding — owned by workers/retry_utils. Surface
+    # them in a shape compatible with this file's ``status()`` dict.
+    try:
+        from workers.retry_utils import (
+            embedding_api_circuit_breaker,
+            llm_api_circuit_breaker,
+        )
+
+        breakers.append(
+            {
+                "name": "cloudflare_llm",
+                "state": llm_api_circuit_breaker.state.value,
+                "failure_count": llm_api_circuit_breaker.failure_count,
+                "failure_threshold": llm_api_circuit_breaker.failure_threshold,
+                "retry_after_seconds": None,
+            }
+        )
+        breakers.append(
+            {
+                "name": "cloudflare_embeddings",
+                "state": embedding_api_circuit_breaker.state.value,
+                "failure_count": embedding_api_circuit_breaker.failure_count,
+                "failure_threshold": embedding_api_circuit_breaker.failure_threshold,
+                "retry_after_seconds": None,
+            }
+        )
+    except Exception as exc:
+        logger.debug("Failed to collect LLM/embedding breaker status: %s", exc)
+
     return breakers

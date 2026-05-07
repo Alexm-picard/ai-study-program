@@ -12,3 +12,5 @@ fakeredis==2.35.1
 testcontainers[postgres]>=4.8.0
 schemathesis>=3.25.0
 locust>=2.20.0
+pytest-benchmark>=4.0.0,<5
+interrogate>=1.5.0

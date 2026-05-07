@@ -23,7 +23,8 @@ export function Analytics() {
     setLoading(true);
     setError(null);
 
-    api.get<AnalyticsData>('/study/analytics')
+    api
+      .get<AnalyticsData>('/study/analytics')
       .then((res) => {
         if (!cancelled) {
           setData(res.data);
@@ -32,8 +33,7 @@ export function Analytics() {
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          const message =
-            err instanceof Error ? err.message : 'Failed to load analytics';
+          const message = err instanceof Error ? err.message : 'Failed to load analytics';
           setError(message);
           setLoading(false);
         }
@@ -49,14 +49,14 @@ export function Analytics() {
     setLoading(true);
     setError(null);
 
-    api.get<AnalyticsData>('/study/analytics')
+    api
+      .get<AnalyticsData>('/study/analytics')
       .then((res) => {
         setData(res.data);
         setLoading(false);
       })
       .catch((err: unknown) => {
-        const message =
-          err instanceof Error ? err.message : 'Failed to load analytics';
+        const message = err instanceof Error ? err.message : 'Failed to load analytics';
         setError(message);
         setLoading(false);
       });
@@ -68,13 +68,13 @@ export function Analytics() {
       <div className="mb-8">
         <h1
           className="text-3xl font-bold"
-          style={{ fontFamily: "'Kalam', cursive", color: '#1c1410' }}
+          style={{ fontFamily: "'Kalam', cursive", color: 'var(--retro-ink)' }}
         >
           Study Analytics
         </h1>
         <p
           className="mt-1 text-sm"
-          style={{ fontFamily: "'Patrick Hand', cursive", color: '#8a7f6e' }}
+          style={{ fontFamily: "'Patrick Hand', cursive", color: 'var(--retro-muted)' }}
         >
           Your learning progress at a glance
         </p>
@@ -166,28 +166,19 @@ export function Analytics() {
 
       {/* Main content grid */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <ReviewsBarChart
-          data={data?.reviewsByDay ?? []}
-          loading={loading}
-        />
+        <ReviewsBarChart data={data?.reviewsByDay ?? []} loading={loading} />
 
         <div style={sectionCardStyle} className="p-5">
           <h2
             className="text-base font-bold mb-5"
-            style={{ fontFamily: "'Kalam', cursive", color: '#1a3a5c' }}
+            style={{ fontFamily: "'Kalam', cursive", color: 'var(--retro-navy)' }}
           >
             Performance Breakdown
           </h2>
 
-          <RetentionBar
-            distribution={data?.retentionDistribution ?? null}
-            loading={loading}
-          />
+          <RetentionBar distribution={data?.retentionDistribution ?? null} loading={loading} />
 
-          <KnowledgeGaps
-            gaps={data?.knowledgeGaps ?? []}
-            loading={loading}
-          />
+          <KnowledgeGaps gaps={data?.knowledgeGaps ?? []} loading={loading} />
         </div>
       </div>
 
@@ -195,7 +186,7 @@ export function Analytics() {
       {!loading && data && (
         <p
           className="mt-4 text-xs text-center"
-          style={{ fontFamily: "'Patrick Hand', cursive", color: '#8a7f6e' }}
+          style={{ fontFamily: "'Patrick Hand', cursive", color: 'var(--retro-muted)' }}
         >
           Average easiness factor: {data.avgEasinessFactor.toFixed(2)} (SM-2 scale 1.3 – 2.5)
         </p>

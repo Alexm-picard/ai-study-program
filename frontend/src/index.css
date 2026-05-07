@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -30,34 +30,38 @@
 
 :root {
   /* Colours */
-  --retro-cream:          #faf9f0;
-  --retro-graph-bg:       #f8f7ee;
-  --retro-ink:            #1c1410;
-  --retro-ink-light:      #3d2c22;
-  --retro-navy:           #1a3a5c;
-  --retro-marker:         #c0392b;
-  --retro-chalk-bg:       #1e3320;
+  --retro-cream: #faf9f0;
+  --retro-paper-dark: #f5f3e8; /* panel backgrounds */
+  --retro-paper-darker: #ede9d8; /* secondary button surface */
+  --retro-tan: #d4cdb8; /* panel borders */
+  --retro-muted: #8a7f6e; /* disabled / secondary text */
+  --retro-graph-bg: #f8f7ee;
+  --retro-ink: #1c1410;
+  --retro-ink-light: #3d2c22;
+  --retro-navy: #1a3a5c;
+  --retro-marker: #c0392b;
+  --retro-chalk-bg: #1e3320;
   --retro-chalk-bg-light: #243d29;
-  --retro-sticky-yellow:  #fef08a;
-  --retro-sticky-pink:    #fda4af;
-  --retro-sticky-blue:    #bae6fd;
-  --retro-paper-clip:     #94a3b8;
-  --retro-border:         #e0d9c8;
-  --retro-tape:           rgba(254,240,138,0.75);
-  --retro-rule-line:      rgba(147,197,253,0.4);
-  --retro-rule-margin:    rgba(239,68,68,0.35);
-  --retro-graph-line:     rgba(99,102,241,0.12);
+  --retro-sticky-yellow: #fef08a;
+  --retro-sticky-pink: #fda4af;
+  --retro-sticky-blue: #bae6fd;
+  --retro-paper-clip: #94a3b8;
+  --retro-border: #e0d9c8;
+  --retro-tape: rgba(254, 240, 138, 0.75);
+  --retro-rule-line: rgba(147, 197, 253, 0.4);
+  --retro-rule-margin: rgba(239, 68, 68, 0.35);
+  --retro-graph-line: rgba(99, 102, 241, 0.12);
 
   /* Typography — legacy aliases retained for any stale call-sites;
      both now resolve to the classic sans-serif stack. */
-  --font-kalam:   -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, Helvetica, sans-serif;
-  --font-patrick: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, Helvetica, sans-serif;
+  --font-kalam: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, Helvetica, sans-serif;
+  --font-patrick: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, Helvetica, sans-serif;
 
   /* Shadows */
-  --shadow-retro:     2px 3px 8px rgba(0,0,0,0.08);
-  --shadow-retro-md:  3px 4px 12px rgba(0,0,0,0.1);
-  --shadow-sticky:    2px 3px 8px rgba(0,0,0,0.15), 0 1px 0 rgba(255,255,255,0.5) inset;
-  --shadow-stamp:     2px 3px 0 rgba(0,0,0,0.18);
+  --shadow-retro: 2px 3px 8px rgba(0, 0, 0, 0.08);
+  --shadow-retro-md: 3px 4px 12px rgba(0, 0, 0, 0.1);
+  --shadow-sticky: 2px 3px 8px rgba(0, 0, 0, 0.15), 0 1px 0 rgba(255, 255, 255, 0.5) inset;
+  --shadow-stamp: 2px 3px 0 rgba(0, 0, 0, 0.18);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -67,84 +71,84 @@
 
 @theme {
   /* ── Accent (Navy — primary interactive) ─────────────────────────────── */
-  --color-primary:                  #1a3a5c;   /* navy — active states */
-  --color-on-primary:               #ffffff;
-  --color-primary-container:        #bae6fd;   /* stickyBlue */
-  --color-on-primary-container:     #1a3a5c;
-  --color-primary-fixed:            #bae6fd;
-  --color-primary-fixed-dim:        #93c5fd;
-  --color-on-primary-fixed:         #1a3a5c;
+  --color-primary: #1a3a5c; /* navy — active states */
+  --color-on-primary: #ffffff;
+  --color-primary-container: #bae6fd; /* stickyBlue */
+  --color-on-primary-container: #1a3a5c;
+  --color-primary-fixed: #bae6fd;
+  --color-primary-fixed-dim: #93c5fd;
+  --color-on-primary-fixed: #1a3a5c;
   --color-on-primary-fixed-variant: #1e3a5f;
-  --color-inverse-primary:          #93c5fd;
-  --color-primary-glow:             rgba(26, 58, 92, 0.12);
+  --color-inverse-primary: #93c5fd;
+  --color-primary-glow: rgba(26, 58, 92, 0.12);
 
   /* ── Secondary (muted warm brown) ────────────────────────────────────── */
-  --color-secondary:                #5a4a3a;
-  --color-on-secondary:             #ffffff;
-  --color-secondary-container:      #ede9d8;
-  --color-on-secondary-container:   #1c1410;
-  --color-secondary-fixed:          #ede9d8;
-  --color-secondary-fixed-dim:      #ddd7c0;
-  --color-on-secondary-fixed:       #1c1410;
+  --color-secondary: #5a4a3a;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #ede9d8;
+  --color-on-secondary-container: #1c1410;
+  --color-secondary-fixed: #ede9d8;
+  --color-secondary-fixed-dim: #ddd7c0;
+  --color-on-secondary-fixed: #1c1410;
   --color-on-secondary-fixed-variant: #3d2c22;
 
   /* ── Tertiary (teal — for success/complementary accents) ─────────────── */
-  --color-tertiary:                 #0d9488;
-  --color-on-tertiary:              #ffffff;
-  --color-tertiary-container:       #ccfbf1;
-  --color-on-tertiary-container:    #134e4a;
-  --color-tertiary-fixed:           #ccfbf1;
-  --color-tertiary-fixed-dim:       #99f6e4;
-  --color-on-tertiary-fixed:        #134e4a;
-  --color-on-tertiary-fixed-variant:#0f766e;
+  --color-tertiary: #0d9488;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-container: #ccfbf1;
+  --color-on-tertiary-container: #134e4a;
+  --color-tertiary-fixed: #ccfbf1;
+  --color-tertiary-fixed-dim: #99f6e4;
+  --color-on-tertiary-fixed: #134e4a;
+  --color-on-tertiary-fixed-variant: #0f766e;
 
   /* ── Warning (Amber) ─────────────────────────────────────────────────── */
-  --color-warning:                  #d97706;
-  --color-warning-container:        #fef3c7;
-  --color-on-warning-container:     #78350f;
+  --color-warning: #d97706;
+  --color-warning-container: #fef3c7;
+  --color-on-warning-container: #78350f;
 
   /* ── Error ────────────────────────────────────────────────────────────── */
-  --color-error:                    #dc2626;
-  --color-on-error:                 #ffffff;
-  --color-error-container:          #fee2e2;
-  --color-on-error-container:       #991b1b;
+  --color-error: #dc2626;
+  --color-on-error: #ffffff;
+  --color-error-container: #fee2e2;
+  --color-on-error-container: #991b1b;
 
   /* ── Surface & Background — cream notebook palette ───────────────────── */
-  --color-background:               #faf9f0;   /* cream */
-  --color-on-background:            #1c1410;   /* ink */
-  --color-surface:                  #faf9f0;   /* cream */
-  --color-on-surface:               #1c1410;   /* ink */
-  --color-surface-variant:          #f0ede0;
-  --color-on-surface-variant:       #3d2c22;   /* inkLight */
-  --color-surface-tint:             #1a3a5c;
-  --color-inverse-surface:          #1c1410;
-  --color-inverse-on-surface:       #faf9f0;
-  --color-surface-bright:           #faf9f0;
-  --color-surface-dim:              #ddd7c0;
+  --color-background: #faf9f0; /* cream */
+  --color-on-background: #1c1410; /* ink */
+  --color-surface: #faf9f0; /* cream */
+  --color-on-surface: #1c1410; /* ink */
+  --color-surface-variant: #f0ede0;
+  --color-on-surface-variant: #3d2c22; /* inkLight */
+  --color-surface-tint: #1a3a5c;
+  --color-inverse-surface: #1c1410;
+  --color-inverse-on-surface: #faf9f0;
+  --color-surface-bright: #faf9f0;
+  --color-surface-dim: #ddd7c0;
 
   /* Surface containers */
   --color-surface-container-lowest: #faf9f0;
-  --color-surface-container-low:    #f5f3e8;
-  --color-surface-container:        #ede9d8;
-  --color-surface-container-high:   #e5e0cc;
-  --color-surface-container-highest:#ddd7c0;
+  --color-surface-container-low: #f5f3e8;
+  --color-surface-container: #ede9d8;
+  --color-surface-container-high: #e5e0cc;
+  --color-surface-container-highest: #ddd7c0;
 
   /* ── Outline / Border ────────────────────────────────────────────────── */
-  --color-outline:                  #8a7f6e;
-  --color-outline-variant:          #d4cdb8;
+  --color-outline: #8a7f6e;
+  --color-outline-variant: #d4cdb8;
 
   /* ── Typography ──────────────────────────────────────────────────────── */
   /* Classic sans-serif stack: Arial-equivalent on every platform, with
      a system-native first preference so macOS shows SF / Windows shows
      Segoe UI / Linux falls through to Arial. No Google Fonts fetch. */
-  --font-classic:   -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, Helvetica, sans-serif;
-  --font-manrope:   var(--font-classic);
-  --font-newsreader:var(--font-classic);
-  --font-inter:     var(--font-classic);
-  --font-headline:  var(--font-classic);
-  --font-body:      var(--font-classic);
-  --font-label:     var(--font-classic);
-  --font-mono:      ui-monospace, "Cascadia Code", "Fira Mono", monospace;
+  --font-classic: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, Helvetica, sans-serif;
+  --font-manrope: var(--font-classic);
+  --font-newsreader: var(--font-classic);
+  --font-inter: var(--font-classic);
+  --font-headline: var(--font-classic);
+  --font-body: var(--font-classic);
+  --font-label: var(--font-classic);
+  --font-mono: ui-monospace, 'Cascadia Code', 'Fira Mono', monospace;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -153,73 +157,75 @@
 
 .dark {
   /* ── Accent (lighter violet for dark bg) ─────────────────────────────── */
-  --color-primary:                  #a78bfa;   /* violet-400 */
-  --color-on-primary:               #1c0d4e;
-  --color-primary-container:        #2e1065;   /* violet-950 */
-  --color-on-primary-container:     #c4b5fd;   /* violet-300 */
-  --color-primary-fixed:            #ede9fe;
-  --color-primary-fixed-dim:        #c4b5fd;
-  --color-on-primary-fixed:         #1c0d4e;
+  --color-primary: #a78bfa; /* violet-400 */
+  --color-on-primary: #1c0d4e;
+  --color-primary-container: #2e1065; /* violet-950 */
+  --color-on-primary-container: #c4b5fd; /* violet-300 */
+  --color-primary-fixed: #ede9fe;
+  --color-primary-fixed-dim: #c4b5fd;
+  --color-on-primary-fixed: #1c0d4e;
   --color-on-primary-fixed-variant: #7c3aed;
-  --color-inverse-primary:          #6d28d9;
+  --color-inverse-primary: #6d28d9;
 
   /* ── Secondary ───────────────────────────────────────────────────────── */
-  --color-secondary:                #a1a1aa;   /* zinc-400 */
-  --color-on-secondary:             #09090b;
-  --color-secondary-container:      #27272a;   /* zinc-800 */
-  --color-on-secondary-container:   #e4e4e7;
+  --color-secondary: #a1a1aa; /* zinc-400 */
+  --color-on-secondary: #09090b;
+  --color-secondary-container: #27272a; /* zinc-800 */
+  --color-on-secondary-container: #e4e4e7;
 
   /* ── Tertiary ────────────────────────────────────────────────────────── */
-  --color-tertiary:                 #2dd4bf;   /* teal-400 */
-  --color-on-tertiary:              #042f2e;
-  --color-tertiary-container:       #134e4a;
-  --color-on-tertiary-container:    #99f6e4;
+  --color-tertiary: #2dd4bf; /* teal-400 */
+  --color-on-tertiary: #042f2e;
+  --color-tertiary-container: #134e4a;
+  --color-on-tertiary-container: #99f6e4;
 
   /* ── Warning ────────────────────────────────────────────────────────── */
-  --color-warning:                  #fbbf24;   /* amber-400 — bright on dark bg */
-  --color-warning-container:        #451a03;   /* amber-950 */
-  --color-on-warning-container:     #fde68a;   /* amber-200 */
+  --color-warning: #fbbf24; /* amber-400 — bright on dark bg */
+  --color-warning-container: #451a03; /* amber-950 */
+  --color-on-warning-container: #fde68a; /* amber-200 */
 
   /* ── Error ───────────────────────────────────────────────────────────── */
-  --color-error:                    #f87171;   /* red-400 */
-  --color-on-error:                 #450a0a;
-  --color-error-container:          #7f1d1d;
-  --color-on-error-container:       #fecaca;
+  --color-error: #f87171; /* red-400 */
+  --color-on-error: #450a0a;
+  --color-error-container: #7f1d1d;
+  --color-on-error-container: #fecaca;
 
   /* ── Surface & Background ────────────────────────────────────────────── */
-  --color-background:               #09090b;   /* zinc-950 */
-  --color-on-background:            #fafafa;   /* zinc-50 */
-  --color-surface:                  #09090b;
-  --color-on-surface:               #fafafa;
-  --color-surface-variant:          #1f1f23;
-  --color-on-surface-variant:       #a1a1aa;   /* zinc-400 */
-  --color-inverse-surface:          #e4e4e7;
-  --color-inverse-on-surface:       #18181b;
-  --color-surface-bright:           #2a2a30;
-  --color-surface-dim:              #09090b;
+  --color-background: #09090b; /* zinc-950 */
+  --color-on-background: #fafafa; /* zinc-50 */
+  --color-surface: #09090b;
+  --color-on-surface: #fafafa;
+  --color-surface-variant: #1f1f23;
+  --color-on-surface-variant: #a1a1aa; /* zinc-400 */
+  --color-inverse-surface: #e4e4e7;
+  --color-inverse-on-surface: #18181b;
+  --color-surface-bright: #2a2a30;
+  --color-surface-dim: #09090b;
 
   --color-surface-container-lowest: #050507;
-  --color-surface-container-low:    #111116;   /* bespoke near-zinc-900 */
-  --color-surface-container:        #1a1a1f;
-  --color-surface-container-high:   #26262d;
-  --color-surface-container-highest:#333339;
+  --color-surface-container-low: #111116; /* bespoke near-zinc-900 */
+  --color-surface-container: #1a1a1f;
+  --color-surface-container-high: #26262d;
+  --color-surface-container-highest: #333339;
 
   /* ── Outline / Border ────────────────────────────────────────────────── */
-  --color-outline:                  #52525b;   /* zinc-600 */
-  --color-outline-variant:          #27272a;   /* zinc-800 */
+  --color-outline: #52525b; /* zinc-600 */
+  --color-outline-variant: #27272a; /* zinc-800 */
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
    BASE STYLES
 ───────────────────────────────────────────────────────────────────────────── */
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 html {
   scroll-behavior: smooth;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11"; /* Inter OpenType alternates */
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11'; /* Inter OpenType alternates */
 }
 
 body {
@@ -237,7 +243,11 @@ body {
 ───────────────────────────────────────────────────────────────────────────── */
 
 .material-symbols-outlined {
-  font-variation-settings: 'FILL' 0, 'wght' 350, 'GRAD' 0, 'opsz' 24;
+  font-variation-settings:
+    'FILL' 0,
+    'wght' 350,
+    'GRAD' 0,
+    'opsz' 24;
   vertical-align: middle;
   line-height: 1;
   user-select: none;
@@ -247,10 +257,20 @@ body {
    SCROLLBARS — refined, minimal
 ───────────────────────────────────────────────────────────────────────────── */
 
-::-webkit-scrollbar          { width: 5px; height: 5px; }
-::-webkit-scrollbar-track    { background: transparent; }
-::-webkit-scrollbar-thumb    { background: var(--color-outline-variant); border-radius: 999px; }
-::-webkit-scrollbar-thumb:hover { background: var(--color-outline); }
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-outline-variant);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-outline);
+}
 
 /* ─────────────────────────────────────────────────────────────────────────────
    FOCUS — beautiful, accessible
@@ -283,7 +303,7 @@ body {
    RANGE INPUT — accent color
 ───────────────────────────────────────────────────────────────────────────── */
 
-input[type="range"] {
+input[type='range'] {
   accent-color: var(--color-primary);
 }
 
@@ -292,8 +312,14 @@ input[type="range"] {
 ───────────────────────────────────────────────────────────────────────────── */
 
 @keyframes fade-up {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .animate-fade-up {
@@ -301,42 +327,84 @@ input[type="range"] {
 }
 
 /* Staggered children */
-.animate-fade-up > *:nth-child(1) { animation-delay: 0ms; }
-.animate-fade-up > *:nth-child(2) { animation-delay: 40ms; }
-.animate-fade-up > *:nth-child(3) { animation-delay: 80ms; }
-.animate-fade-up > *:nth-child(4) { animation-delay: 120ms; }
-.animate-fade-up > *:nth-child(5) { animation-delay: 160ms; }
+.animate-fade-up > *:nth-child(1) {
+  animation-delay: 0ms;
+}
+.animate-fade-up > *:nth-child(2) {
+  animation-delay: 40ms;
+}
+.animate-fade-up > *:nth-child(3) {
+  animation-delay: 80ms;
+}
+.animate-fade-up > *:nth-child(4) {
+  animation-delay: 120ms;
+}
+.animate-fade-up > *:nth-child(5) {
+  animation-delay: 160ms;
+}
 
 /* ─────────────────────────────────────────────────────────────────────────────
    RETRO NOTEBOOK — global keyframes and utility classes
 ───────────────────────────────────────────────────────────────────────────── */
 
 @keyframes wiggle {
-  0%   { transform: rotate(-1deg); }
-  25%  { transform: rotate(1.5deg); }
-  50%  { transform: rotate(-1deg); }
-  75%  { transform: rotate(1deg); }
-  100% { transform: rotate(-1deg); }
+  0% {
+    transform: rotate(-1deg);
+  }
+  25% {
+    transform: rotate(1.5deg);
+  }
+  50% {
+    transform: rotate(-1deg);
+  }
+  75% {
+    transform: rotate(1deg);
+  }
+  100% {
+    transform: rotate(-1deg);
+  }
 }
 
 @keyframes peel {
-  0%   { transform: perspective(300px) rotateX(0deg) rotate(-1deg); }
-  100% { transform: perspective(300px) rotateX(-12deg) rotate(-1deg); box-shadow: 4px 10px 20px rgba(0,0,0,0.25); }
+  0% {
+    transform: perspective(300px) rotateX(0deg) rotate(-1deg);
+  }
+  100% {
+    transform: perspective(300px) rotateX(-12deg) rotate(-1deg);
+    box-shadow: 4px 10px 20px rgba(0, 0, 0, 0.25);
+  }
 }
 
 @keyframes float-slow {
-  0%, 100% { transform: translateY(0px) rotate(-1deg); }
-  50%       { transform: translateY(-6px) rotate(-1deg); }
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(-1deg);
+  }
 }
 
 @keyframes chalk-draw {
-  from { opacity: 0; letter-spacing: 0.2em; }
-  to   { opacity: 1; letter-spacing: 0.05em; }
+  from {
+    opacity: 0;
+    letter-spacing: 0.2em;
+  }
+  to {
+    opacity: 1;
+    letter-spacing: 0.05em;
+  }
 }
 
-.sticky-wiggle:hover { animation: wiggle 0.4s ease-in-out; }
-.sticky-peel:hover   { animation: peel 0.3s ease-out forwards; }
-.card-float          { animation: float-slow 4s ease-in-out infinite; }
+.sticky-wiggle:hover {
+  animation: wiggle 0.4s ease-in-out;
+}
+.sticky-peel:hover {
+  animation: peel 0.3s ease-out forwards;
+}
+.card-float {
+  animation: float-slow 4s ease-in-out infinite;
+}
 
 /* Notebook lined paper background */
 .notebook-bg {
@@ -346,14 +414,14 @@ input[type="range"] {
       to bottom,
       transparent 0px,
       transparent 31px,
-      rgba(147,197,253,0.4) 31px,
-      rgba(147,197,253,0.4) 32px
+      rgba(147, 197, 253, 0.4) 31px,
+      rgba(147, 197, 253, 0.4) 32px
     ),
     linear-gradient(
       to right,
       transparent 51px,
-      rgba(239,68,68,0.35) 51px,
-      rgba(239,68,68,0.35) 52px,
+      rgba(239, 68, 68, 0.35) 51px,
+      rgba(239, 68, 68, 0.35) 52px,
       transparent 52px
     );
 }
@@ -362,8 +430,8 @@ input[type="range"] {
 .graph-bg {
   background-color: #f8f7ee;
   background-image:
-    linear-gradient(rgba(99,102,241,0.12) 1px, transparent 1px),
-    linear-gradient(to right, rgba(99,102,241,0.12) 1px, transparent 1px);
+    linear-gradient(rgba(99, 102, 241, 0.12) 1px, transparent 1px),
+    linear-gradient(to right, rgba(99, 102, 241, 0.12) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 
@@ -371,19 +439,19 @@ input[type="range"] {
 .retro-card {
   background-color: #f8f7ee;
   background-image:
-    linear-gradient(rgba(99,102,241,0.12) 1px, transparent 1px),
-    linear-gradient(to right, rgba(99,102,241,0.12) 1px, transparent 1px);
+    linear-gradient(rgba(99, 102, 241, 0.12) 1px, transparent 1px),
+    linear-gradient(to right, rgba(99, 102, 241, 0.12) 1px, transparent 1px);
   background-size: 24px 24px;
   border: 1px solid #e0d9c8;
   border-radius: 3px;
-  box-shadow: 2px 3px 8px rgba(0,0,0,0.08);
+  box-shadow: 2px 3px 8px rgba(0, 0, 0, 0.08);
 }
 
 /* Sticky note */
 .sticky-note {
   background-color: #fef08a;
   border-radius: 2px;
-  box-shadow: 2px 3px 8px rgba(0,0,0,0.15);
+  box-shadow: 2px 3px 8px rgba(0, 0, 0, 0.15);
   transform: rotate(-1deg);
   padding: 16px 18px;
 }
@@ -406,16 +474,20 @@ input[type="range"] {
 ───────────────────────────────────────────────────────────────────────────── */
 
 @keyframes shimmer {
-  0%   { background-position: -400px 0; }
-  100% { background-position: 400px 0; }
+  0% {
+    background-position: -400px 0;
+  }
+  100% {
+    background-position: 400px 0;
+  }
 }
 
 .skeleton {
   background: linear-gradient(
     90deg,
-    var(--color-surface-container)     25%,
+    var(--color-surface-container) 25%,
     var(--color-surface-container-high) 50%,
-    var(--color-surface-container)     75%
+    var(--color-surface-container) 75%
   );
   background-size: 800px 100%;
   animation: shimmer 1.4s infinite linear;
@@ -427,12 +499,17 @@ input[type="range"] {
 ───────────────────────────────────────────────────────────────────────────── */
 
 .card-hover {
-  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
 }
 
 .card-hover:hover {
   border-color: var(--color-outline);
-  box-shadow: 0 4px 12px -2px rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.04);
+  box-shadow:
+    0 4px 12px -2px rgb(0 0 0 / 0.08),
+    0 2px 4px -2px rgb(0 0 0 / 0.04);
   transform: translateY(-1px);
 }
 
@@ -484,7 +561,11 @@ input[type="range"] {
   border-radius: 0.625rem;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: opacity 120ms ease, transform 120ms ease, background-color 120ms ease, border-color 120ms ease;
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease,
+    background-color 120ms ease,
+    border-color 120ms ease;
   white-space: nowrap;
   outline: none;
   text-decoration: none;
@@ -499,9 +580,17 @@ input[type="range"] {
   cursor: not-allowed;
 }
 
-.btn-sm  { padding: 0.375rem 0.875rem; font-size: 0.8125rem; }
-.btn-md  { padding: 0.5rem 1.125rem; }
-.btn-lg  { padding: 0.75rem 1.5rem; font-size: 0.9375rem; }
+.btn-sm {
+  padding: 0.375rem 0.875rem;
+  font-size: 0.8125rem;
+}
+.btn-md {
+  padding: 0.5rem 1.125rem;
+}
+.btn-lg {
+  padding: 0.75rem 1.5rem;
+  font-size: 0.9375rem;
+}
 
 .btn-primary {
   background-color: var(--color-primary);
@@ -554,7 +643,9 @@ input[type="range"] {
   font-size: 0.875rem;
   font-family: var(--font-classic);
   outline: none;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .input::placeholder {
@@ -583,7 +674,9 @@ input[type="range"] {
 ───────────────────────────────────────────────────────────────────────────── */
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .spinner {
@@ -705,8 +798,14 @@ input[type="range"] {
 ───────────────────────────────────────────────────────────────────────────── */
 
 @keyframes slide-in-right {
-  from { opacity: 0; transform: translateX(1rem); }
-  to   { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: 0;
+    transform: translateX(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 .toast {
@@ -753,7 +852,7 @@ input[type="range"] {
   transform: translateX(-60%);
   width: 600px;
   height: 500px;
-  background: radial-gradient(ellipse at center, rgba(139, 92, 246, 0.10) 0%, transparent 70%);
+  background: radial-gradient(ellipse at center, rgba(139, 92, 246, 0.1) 0%, transparent 70%);
   pointer-events: none;
   z-index: 0;
 }
@@ -827,7 +926,10 @@ input[type="range"] {
   border: 1px solid rgba(139, 92, 246, 0.4);
   cursor: pointer;
   text-decoration: none;
-  transition: opacity 120ms ease, transform 120ms ease, box-shadow 120ms ease;
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease,
+    box-shadow 120ms ease;
   box-shadow: 0 4px 14px rgba(109, 40, 217, 0.35);
   white-space: nowrap;
 }
@@ -855,7 +957,10 @@ input[type="range"] {
   border: 1px solid rgba(255, 255, 255, 0.08);
   cursor: pointer;
   text-decoration: none;
-  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    transform 120ms ease;
   white-space: nowrap;
 }
 
@@ -926,7 +1031,10 @@ input[type="range"] {
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 1rem;
   padding: 1.75rem;
-  transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    transform 150ms ease;
 }
 
 .landing-card:hover {
@@ -1088,7 +1196,10 @@ input[type="range"] {
   color: #d4d4d8; /* zinc-300 — boosted from zinc-400 for WCAG AA */
   background: transparent;
   cursor: pointer;
-  transition: color 0.15s, background 0.15s, border-color 0.15s;
+  transition:
+    color 0.15s,
+    background 0.15s,
+    border-color 0.15s;
 }
 .landing-theme-toggle:hover {
   color: #ffffff;
@@ -1105,10 +1216,14 @@ input[type="range"] {
   transition: color 0.15s;
   text-decoration: none;
 }
-.landing-nav-link:hover { color: #ffffff; }
+.landing-nav-link:hover {
+  color: #ffffff;
+}
 
 /* Brand name */
-.landing-brand-name { color: #ffffff; }
+.landing-brand-name {
+  color: #ffffff;
+}
 
 /* ─── Landing page — light mode overrides ────────────────────────────────── */
 
@@ -1127,7 +1242,9 @@ html:not(.dark) .landing-gradient-glow-secondary {
 }
 
 /* 3. Headline: force dark text (base class hardcodes #ffffff) */
-html:not(.dark) .landing-headline { color: #09090b; }
+html:not(.dark) .landing-headline {
+  color: #09090b;
+}
 
 /* 4. Footer: slight violet tint + more visible border */
 html:not(.dark) .landing-footer {
@@ -1137,20 +1254,26 @@ html:not(.dark) .landing-footer {
 
 /* 5. Badge: stronger violet tint */
 html:not(.dark) .landing-badge {
-  background-color: rgba(109, 40, 217, 0.10);
+  background-color: rgba(109, 40, 217, 0.1);
   border-color: rgba(109, 40, 217, 0.18);
   color: #6d28d9;
 }
 
-html:not(.dark) .landing-subheadline { color: #3f3f46; } /* zinc-700 */
-html:not(.dark) .landing-trust-note  { color: #52525b; } /* zinc-600 */
+html:not(.dark) .landing-subheadline {
+  color: #3f3f46;
+} /* zinc-700 */
+html:not(.dark) .landing-trust-note {
+  color: #52525b;
+} /* zinc-600 */
 
 /* 6. Ghost button: light mode contrast */
 html:not(.dark) .landing-btn-ghost {
   border-color: rgba(0, 0, 0, 0.12);
   color: #3f3f46;
 }
-html:not(.dark) .landing-btn-ghost:hover { background-color: rgba(0, 0, 0, 0.04); }
+html:not(.dark) .landing-btn-ghost:hover {
+  background-color: rgba(0, 0, 0, 0.04);
+}
 
 /* 7. Social proof strip: give it a tinted background with visible border */
 html:not(.dark) .landing-social-strip {
@@ -1158,9 +1281,15 @@ html:not(.dark) .landing-social-strip {
   border-bottom-color: rgba(0, 0, 0, 0.07);
   background: #f0eff5;
 }
-html:not(.dark) .landing-social-strip .text-white  { color: #18181b !important; }
-html:not(.dark) .landing-social-strip .text-zinc-500 { color: #52525b !important; }
-html:not(.dark) .landing-social-strip .divide-white\/\[0\.06\] { border-color: rgba(0,0,0,0.08) !important; }
+html:not(.dark) .landing-social-strip .text-white {
+  color: #18181b !important;
+}
+html:not(.dark) .landing-social-strip .text-zinc-500 {
+  color: #52525b !important;
+}
+html:not(.dark) .landing-social-strip .divide-white\/\[0\.06\] {
+  border-color: rgba(0, 0, 0, 0.08) !important;
+}
 
 /* 8. Section alt: subtle violet tint to create clear section break */
 html:not(.dark) .landing-section-alt {
@@ -1169,46 +1298,73 @@ html:not(.dark) .landing-section-alt {
   border-bottom-color: rgba(109, 40, 217, 0.08);
 }
 
-html:not(.dark) .landing-eyebrow     { color: #7c3aed; font-weight: 800; }
-html:not(.dark) .landing-section-title { color: #09090b; }
-html:not(.dark) .landing-section-sub   { color: #3f3f46; }
+html:not(.dark) .landing-eyebrow {
+  color: #7c3aed;
+  font-weight: 800;
+}
+html:not(.dark) .landing-section-title {
+  color: #09090b;
+}
+html:not(.dark) .landing-section-sub {
+  color: #3f3f46;
+}
 
 /* 9. Feature cards: white bg, real box-shadow so they lift off #f9f9fb */
 html:not(.dark) .landing-card {
   background-color: #ffffff;
   border-color: rgba(0, 0, 0, 0.07);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.08),
+    0 1px 2px rgba(0, 0, 0, 0.04);
 }
 html:not(.dark) .landing-card:hover {
   background-color: #ffffff;
-  border-color: rgba(109, 40, 217, 0.20);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.10), 0 2px 4px rgba(0, 0, 0, 0.06);
+  border-color: rgba(109, 40, 217, 0.2);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.1),
+    0 2px 4px rgba(0, 0, 0, 0.06);
   transform: translateY(-2px);
 }
-html:not(.dark) .landing-card-title { color: #09090b; }
-html:not(.dark) .landing-card-desc  { color: #3f3f46; }
+html:not(.dark) .landing-card-title {
+  color: #09090b;
+}
+html:not(.dark) .landing-card-desc {
+  color: #3f3f46;
+}
 
 /* 10. Step numbers: violet halo ring */
 html:not(.dark) .landing-step-number {
-  border-color: rgba(109, 40, 217, 0.20);
-  background: linear-gradient(135deg, rgba(109, 40, 217, 0.10), rgba(139, 92, 246, 0.07));
+  border-color: rgba(109, 40, 217, 0.2);
+  background: linear-gradient(135deg, rgba(109, 40, 217, 0.1), rgba(139, 92, 246, 0.07));
   box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.08);
 }
-html:not(.dark) .landing-step-number span { color: #7c3aed; }
-html:not(.dark) .landing-step-content { border-bottom-color: rgba(0, 0, 0, 0.07); }
-html:not(.dark) .landing-step-title   { color: #09090b; }
-html:not(.dark) .landing-step-desc    { color: #3f3f46; }
+html:not(.dark) .landing-step-number span {
+  color: #7c3aed;
+}
+html:not(.dark) .landing-step-content {
+  border-bottom-color: rgba(0, 0, 0, 0.07);
+}
+html:not(.dark) .landing-step-title {
+  color: #09090b;
+}
+html:not(.dark) .landing-step-desc {
+  color: #3f3f46;
+}
 
 /* 11. CTA card: violet gradient instead of flat grey */
 html:not(.dark) .landing-cta-card {
   background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
-  border-color: rgba(109, 40, 217, 0.20);
+  border-color: rgba(109, 40, 217, 0.2);
 }
 html:not(.dark) .landing-cta-glow {
   background: radial-gradient(ellipse at center, rgba(109, 40, 217, 0.18) 0%, transparent 70%);
 }
-html:not(.dark) .landing-cta-title { color: #09090b; }
-html:not(.dark) .landing-cta-sub   { color: #3f3f46; }
+html:not(.dark) .landing-cta-title {
+  color: #09090b;
+}
+html:not(.dark) .landing-cta-sub {
+  color: #3f3f46;
+}
 
 html:not(.dark) .landing-theme-toggle {
   border-color: rgba(0, 0, 0, 0.1);
@@ -1219,25 +1375,47 @@ html:not(.dark) .landing-theme-toggle:hover {
   background: rgba(0, 0, 0, 0.05);
   border-color: rgba(0, 0, 0, 0.18);
 }
-html:not(.dark) .landing-nav-link        { color: #3f3f46; }
-html:not(.dark) .landing-nav-link:hover  { color: #18181b; }
-html:not(.dark) .landing-brand-name      { color: #18181b; }
+html:not(.dark) .landing-nav-link {
+  color: #3f3f46;
+}
+html:not(.dark) .landing-nav-link:hover {
+  color: #18181b;
+}
+html:not(.dark) .landing-brand-name {
+  color: #18181b;
+}
 
 /* ── Footer inline class overrides — light mode ──────────────────────────── */
 /* These Tailwind utilities are hardcoded inline and don't flip automatically */
-html:not(.dark) .landing-footer .text-zinc-400 { color: #3f3f46; } /* brand name: zinc-700 on light bg */
-html:not(.dark) .landing-footer .text-zinc-600 { color: #3f3f46; } /* copyright: zinc-700 */
-html:not(.dark) .landing-footer .text-zinc-500 { color: #52525b; } /* links: zinc-600 */
-html:not(.dark) .landing-footer .hover\:text-zinc-300:hover { color: #18181b; }
+html:not(.dark) .landing-footer .text-zinc-400 {
+  color: #3f3f46;
+} /* brand name: zinc-700 on light bg */
+html:not(.dark) .landing-footer .text-zinc-600 {
+  color: #3f3f46;
+} /* copyright: zinc-700 */
+html:not(.dark) .landing-footer .text-zinc-500 {
+  color: #52525b;
+} /* links: zinc-600 */
+html:not(.dark) .landing-footer .hover\:text-zinc-300:hover {
+  color: #18181b;
+}
 
 /* ── Footer inline class overrides — dark mode ───────────────────────────── */
 /* The landing page defaults to dark; zinc-600 (#52525b) on zinc-950 is ~3:1, fails AA */
-.landing-footer .text-zinc-600 { color: #a1a1aa; } /* copyright: boost to zinc-400 */
-.landing-footer .text-zinc-500 { color: #a1a1aa; } /* links: boost to zinc-400 */
-.landing-footer .text-zinc-400 { color: #a1a1aa; } /* brand name: zinc-400 is fine */
+.landing-footer .text-zinc-600 {
+  color: #a1a1aa;
+} /* copyright: boost to zinc-400 */
+.landing-footer .text-zinc-500 {
+  color: #a1a1aa;
+} /* links: boost to zinc-400 */
+.landing-footer .text-zinc-400 {
+  color: #a1a1aa;
+} /* brand name: zinc-400 is fine */
 
 /* ── Social proof strip label — dark mode boost ──────────────────────────── */
-.landing-social-strip .text-zinc-500 { color: #a1a1aa; } /* boost from zinc-500 to zinc-400 */
+.landing-social-strip .text-zinc-500 {
+  color: #a1a1aa;
+} /* boost from zinc-500 to zinc-400 */
 
 /* ─────────────────────────────────────────────────────────────────────────────
    BRAND WORDMARK — Study (400) + Foresight (700) typographic lockup
@@ -1285,9 +1463,11 @@ html:not(.dark) .landing-footer .hover\:text-zinc-300:hover { color: #18181b; }
 
 /* Hero CTA button — hover via CSS instead of JS DOM mutation */
 .cta-sticky {
-  transition: transform 150ms ease, box-shadow 150ms ease;
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease;
 }
 .cta-sticky:hover {
   transform: rotate(0deg) translateY(-3px) !important;
-  box-shadow: 4px 7px 0 rgba(0,0,0,0.22) !important;
+  box-shadow: 4px 7px 0 rgba(0, 0, 0, 0.22) !important;
 }

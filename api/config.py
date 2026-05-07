@@ -107,6 +107,15 @@ class Settings(BaseSettings):
     free_tier_storage_limit: int = 104857600  # 100MB
     premium_tier_storage_limit: int = 10737418240  # 10GB
 
+    # Stripe — payments. Webhook signing secret ("whsec_...") plus the
+    # configured price IDs we recognise. The webhook handler verifies
+    # signatures with ``stripe.Webhook.construct_event`` and updates the
+    # user's ``subscription_tier`` accordingly. Both empty by default —
+    # endpoint logs a warning and returns 503 until configured.
+    stripe_webhook_secret: str = ""
+    stripe_premium_price_id: str = ""
+    stripe_enterprise_price_id: str = ""
+
     # Vector search
     embedding_dim: int = 1024  # dimensions for pgvector Vector column
 

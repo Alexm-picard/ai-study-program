@@ -7,13 +7,16 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css,json}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css,json}\"",
     "preview": "vite preview",
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:run": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:report": "playwright show-report",
-    "type-check": "tsc -b --noEmit"
+    "type-check": "tsc -b --noEmit",
+    "check-bundle-size": "node scripts/check-bundle-size.mjs"
   },
   "dependencies": {
     "@clerk/clerk-react": "^5.61.4",
@@ -22,6 +25,7 @@
     "@sentry/react": "^8.55.0",
     "@tailwindcss/postcss": "^4.2.2",
     "@tanstack/react-query": "^5.99.0",
+    "@tanstack/react-virtual": "^3.13.24",
     "@tiptap/extension-collaboration": "^3.22.3",
     "@tiptap/extension-collaboration-cursor": "^3.0.0",
     "@tiptap/extension-mathematics": "^3.22.3",
@@ -63,6 +67,7 @@
     "jest-axe": "^10.0.0",
     "jsdom": "^28.1.0",
     "postcss": "^8.5.8",
+    "prettier": "^3.8.3",
     "tailwindcss": "^4.2.1",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.48.0",

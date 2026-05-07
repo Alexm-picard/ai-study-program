@@ -35,12 +35,20 @@ class DocumentStatusResponse(BaseModel):
 
 
 class DocumentListResponse(BaseModel):
-    """Document list response with pagination."""
+    """Document list response with dual-mode pagination.
+
+    ``next_cursor`` is populated when the caller used keyset pagination
+    (by supplying ``?cursor=...``). Clients on the legacy ``?page=``
+    contract can ignore it. Clients that prefer keyset pagination pass the
+    previous response's ``next_cursor`` back and eventually receive
+    ``next_cursor=None`` when the end of the list is reached.
+    """
 
     documents: list[DocumentStatusResponse]
     total: int
     page: int
     page_size: int
+    next_cursor: str | None = None
 
 
 class DocumentDeletionResponse(BaseModel):
@@ -51,6 +59,20 @@ class DocumentDeletionResponse(BaseModel):
     deleted_at: datetime
     permanent_delete_at: datetime
     recovery_period_days: int
+
+
+class ReprocessAckResponse(BaseModel):
+    """Acknowledgment shape for the ``POST /{id}/reprocess`` endpoint."""
+
+    message: str
+    document_id: str
+
+
+class DownloadUrlResponse(BaseModel):
+    """Response shape for ``GET /{id}/download-url`` — short-lived signed URL."""
+
+    signed_url: str
+    file_type: str
 
 
 class DocumentRecoveryResponse(BaseModel):

@@ -1,7 +1,12 @@
 # ADR 0011: FastAPI BackgroundTasks as Primary Document Processing Path
 
-**Status:** Accepted
+**Status:** Accepted (partially superseded by ADR-0015)
 **Date:** 2026-04-21
+**See also:** [ADR-0015](./0015-queue-consolidation.md) corrects the dispatch
+story below — QStash is not an app-publish target; the production
+alternative to BackgroundTasks is SQS behind `QUEUE_BACKEND=sqs`, and
+dispatch is mutually exclusive (not dual-write). The BackgroundTasks-vs-queue
+trade-off analysis in this ADR remains valid.
 
 ## Context
 

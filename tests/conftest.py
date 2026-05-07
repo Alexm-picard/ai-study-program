@@ -100,7 +100,27 @@ _sentry_sdk.init = lambda *a, **kw: None
 
 # Stripe
 if "stripe" not in sys.modules:
-    _install_stub("stripe")
+    # Stripe needs a real-shaped stub (not a generic MagicMock) so the
+    # webhook handler's ``stripe.Webhook.construct_event`` and
+    # ``stripe.error.SignatureVerificationError`` references work.
+    # Tests then patch the construct_event method per-case.
+    _stripe_mod = ModuleType("stripe")
+    _stripe_error_mod = ModuleType("stripe.error")
+
+    class _StubSignatureVerificationError(Exception):
+        pass
+
+    _stripe_error_mod.SignatureVerificationError = _StubSignatureVerificationError
+
+    class _StubWebhook:
+        @staticmethod
+        def construct_event(payload, sig_header, secret):
+            raise NotImplementedError("test-only stub — patch this in your test")
+
+    _stripe_mod.error = _stripe_error_mod
+    _stripe_mod.Webhook = _StubWebhook
+    sys.modules["stripe"] = _stripe_mod
+    sys.modules["stripe.error"] = _stripe_error_mod
 
 # Resend
 if "resend" not in sys.modules:
@@ -174,19 +194,26 @@ class _MockStorageClient:
         return f"https://example.com/{path}?token=mock"
 
 
-class StorageUploadError(Exception):
+class StorageError(Exception):
+    """Base class for storage failures (mirrors services/storage_client.py)."""
+
     pass
 
 
-class StorageDownloadError(Exception):
+class StorageUploadError(StorageError):
     pass
 
 
-class StorageDeleteError(Exception):
+class StorageDownloadError(StorageError):
+    pass
+
+
+class StorageDeleteError(StorageError):
     pass
 
 
 _storage_client_mod.StorageClient = _MockStorageClient
+_storage_client_mod.StorageError = StorageError
 _storage_client_mod.StorageUploadError = StorageUploadError
 _storage_client_mod.StorageDownloadError = StorageDownloadError
 _storage_client_mod.StorageDeleteError = StorageDeleteError
@@ -257,12 +284,35 @@ sys.modules["workers.embeddings"] = _embeddings_mod
 
 # workers.document_processor — heavy dep, stub it
 _doc_processor_mod = ModuleType("workers.document_processor")
-_doc_processor_mod.process_document_message = MagicMock(return_value={"status": "ok"})
+_doc_processor_mod.process_document_message = MagicMock(
+    return_value={"success": True, "message": "ok", "document_id": "test-doc"}
+)
 sys.modules["workers.document_processor"] = _doc_processor_mod
 
 # workers.idempotency
 _idempotency_mod = ModuleType("workers.idempotency")
 _idempotency_mod.try_claim = MagicMock(return_value=True)
+
+
+# DurableIdempotencyStore — Postgres-backed dedup. The stub mimics the
+# real interface (try_claim/mark_completed/mark_failed) so the Stripe
+# webhook handler and document processor work in unit tests without a
+# real DB.
+class _DurableIdempotencyStoreStub:
+    def __init__(self, *_args, **_kwargs):
+        pass
+
+    def try_claim(self, db, message_id, source):
+        return True
+
+    def mark_completed(self, db, message_id, result_hash=None):
+        return None
+
+    def mark_failed(self, db, message_id):
+        return None
+
+
+_idempotency_mod.DurableIdempotencyStore = _DurableIdempotencyStoreStub
 sys.modules["workers.idempotency"] = _idempotency_mod
 
 # PyMuPDF (fitz) — heavy native dep, stub it

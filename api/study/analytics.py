@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy import func
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from api.auth import get_current_user
@@ -156,13 +157,13 @@ async def get_study_analytics(
     today_naive = datetime.now(timezone.utc).replace(tzinfo=None)
 
     reviews_by_day = compute_reviews_by_day(current_user.user_id, db, today_naive)
-    retention, total_cards, due_today, avg_ef, all_cards = compute_flashcard_aggregates(
+    retention, total_cards, due_today, avg_ef, review_dates = compute_flashcard_aggregates(
         current_user.user_id, db, today_naive
     )
-    total_sessions, total_questions, session_rows = compute_session_aggregates(
+    total_sessions, total_questions, session_dates = compute_session_aggregates(
         current_user.user_id, db
     )
-    study_streak_days = compute_study_streak(session_rows, all_cards, today_naive)
+    study_streak_days = compute_study_streak(session_dates, review_dates, today_naive)
     knowledge_gaps = compute_knowledge_gaps(current_user.user_id, db)
 
     # Reference `now` to avoid unused-variable lint (kept for potential
@@ -201,10 +202,14 @@ async def export_study_data(
             return None
         try:
             return dt.isoformat()
-        except Exception:
+        except AttributeError:
+            # Fallback for non-datetime objects that somehow slipped through.
             return str(dt)
 
     def _safe_collect(label: str, rows_fn, row_to_dict):
+        # Export-all endpoint: we deliberately swallow per-aggregate errors
+        # so one broken table doesn't nuke the whole export. Each failure
+        # is logged with a label so ops can pinpoint the bad aggregate.
         try:
             return [row_to_dict(r) for r in rows_fn()]
         except Exception as exc:
@@ -229,9 +234,12 @@ async def export_study_data(
         }
 
     def _chat_row(cs) -> dict:
+        # ``cs.messages`` is a lazy relationship that may fail to load if
+        # the parent session was detached mid-export. Treat as 0 messages
+        # rather than crash the whole row.
         try:
             msg_count = len(cs.messages) if cs.messages is not None else 0
-        except Exception:
+        except SQLAlchemyError:
             msg_count = 0
         return {
             "id": str(cs.session_id),

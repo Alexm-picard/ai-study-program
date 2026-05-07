@@ -50,24 +50,11 @@ _INDIRECT_OWNER_TABLES = frozenset({"chat_messages"})
 # corresponding RLS-backfill migration — once RLS is enabled + policy
 # attached + policy references app.current_user_id, drop the entry.
 #
-# Tracked via issue TODO-RLS-BACKFILL. The 3 tables flagged by Supabase
-# Advisor as CRITICAL (study_packs, pack_memberships, editor_documents)
-# are top priority.
-_KNOWN_RLS_GAPS = frozenset(
-    {
-        "api_usage",
-        "audit_logs",
-        "budget_limits",
-        "editor_doc_chunks",
-        "editor_document_collaborators",
-        "editor_documents",
-        "oauth_tokens",
-        "pack_memberships",
-        "study_sessions",
-        "user_preferences",
-        "users",
-    }
-)
+# Tracked via issue TODO-RLS-BACKFILL. Fully backfilled in migration
+# 0007_rls_backfill.py (2026-04-23) — this set is now empty. If a new
+# user-scoped table lands without RLS, add it to ``_KNOWN_RLS_GAPS`` with
+# a justification AND open a ticket to close the gap.
+_KNOWN_RLS_GAPS: frozenset[str] = frozenset()
 
 
 def _public_tables_with_user_id(conn) -> list[str]:

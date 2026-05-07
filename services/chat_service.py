@@ -2,6 +2,12 @@
 
 Extracts the message-send business logic from the route handler so the
 handler is a thin adapter and this service is independently testable.
+
+Reads go through :class:`ChatRepository` so the service is decoupled
+from the ORM access pattern and easier to mock in tests. Writes still
+use ``db.add`` directly — the service owns the transaction boundary
+so user + assistant messages commit together, which is stronger than
+``repo.save_message()``'s per-call flush.
 """
 
 import logging
@@ -13,9 +19,15 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from models.chat import ChatMessage, ChatSession
+from models.jsonb_schemas import (
+    validate_follow_up_questions,
+    validate_generated_flashcards,
+    validate_source_chunks,
+)
 from services.analytics import track_query_made
 from services.llm_service import get_llm_service
 from services.rag import RAGResponse, TutoringMode, get_rag_engine
+from services.repositories import ChatRepository
 
 logger = logging.getLogger(__name__)
 
@@ -47,10 +59,18 @@ class ChatService:
     MAX_HISTORY_TURNS = 20
 
     def _build_conversation_history(
-        self, session: ChatSession
+        self,
+        session: ChatSession,
+        db: Session,
     ) -> tuple[list[dict[str, str]], bool]:
-        """Return (history list, is_first_message) from the session's messages."""
-        loaded = list(session.messages)
+        """Return (history list, is_first_message) for the session.
+
+        Reads through :class:`ChatRepository` rather than ``session.messages``
+        so the query is explicit and the service can be tested with a
+        repository mock.
+        """
+        repo = ChatRepository(db)
+        loaded = repo.list_messages(session.session_id, limit=self.MAX_HISTORY_TURNS * 2)
         prior = loaded[-self.MAX_HISTORY_TURNS :]
         history = [{"role": m.role, "content": m.content} for m in prior]
         return history, len(loaded) == 0
@@ -77,7 +97,7 @@ class ChatService:
             ValueError: If the RAG engine rejects the question.
             Exception: Re-raised from RAG/LLM calls for the handler to translate.
         """
-        conversation_history, is_first_message = self._build_conversation_history(session)
+        conversation_history, is_first_message = self._build_conversation_history(session, db)
 
         # Persist user message first so it's in the DB even if RAG fails
         user_msg = ChatMessage(
@@ -116,14 +136,25 @@ class ChatService:
             for c in rag_response.source_chunks
         ]
 
+        # Validate JSONB payloads before persistence — see
+        # ``models/jsonb_schemas.py``. Catches schema drift in RAG output
+        # at the write boundary rather than at a later read site.
+        validated_source_chunks = validate_source_chunks(source_chunks_data)
+        validated_generated_flashcards = validate_generated_flashcards(
+            rag_response.generated_flashcards
+        )
+        validated_follow_up_questions = validate_follow_up_questions(
+            rag_response.follow_up_questions
+        )
+
         # Persist assistant message
         assistant_msg = ChatMessage(
             session_id=session.session_id,
             role="assistant",
             content=rag_response.answer,
-            source_chunks=source_chunks_data,
-            generated_flashcards=rag_response.generated_flashcards,
-            follow_up_questions=rag_response.follow_up_questions,
+            source_chunks=validated_source_chunks,
+            generated_flashcards=validated_generated_flashcards,
+            follow_up_questions=validated_follow_up_questions,
             confidence=rag_response.confidence,
         )
         db.add(assistant_msg)

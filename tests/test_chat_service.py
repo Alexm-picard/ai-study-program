@@ -53,7 +53,7 @@ class TestBuildConversationHistory:
     def test_empty_session_returns_empty_history_and_is_first_true(self, db_session, test_user):
         session = _make_session(db_session, test_user)
         svc = ChatService()
-        history, is_first = svc._build_conversation_history(session)
+        history, is_first = svc._build_conversation_history(session, db_session)
         assert history == []
         assert is_first is True
 
@@ -76,7 +76,7 @@ class TestBuildConversationHistory:
         db_session.refresh(session)
 
         svc = ChatService()
-        history, is_first = svc._build_conversation_history(session)
+        history, is_first = svc._build_conversation_history(session, db_session)
         assert len(history) == 2
         assert history[0] == {"role": "user", "content": "Hello"}
         assert history[1] == {"role": "assistant", "content": "Hi there"}
@@ -97,7 +97,7 @@ class TestBuildConversationHistory:
         db_session.refresh(session)
 
         svc = ChatService()
-        history, is_first = svc._build_conversation_history(session)
+        history, is_first = svc._build_conversation_history(session, db_session)
         assert len(history) <= ChatService.MAX_HISTORY_TURNS
         assert is_first is False
 

@@ -28,6 +28,7 @@ class CacheMiss:
 
 
 def cosine_similarity(vec1: list[float], vec2: list[float]) -> float:
+    """Return cosine similarity in [-1, 1]; 0.0 when either vector is zero-length."""
     v1, v2 = np.array(vec1), np.array(vec2)
     n1, n2 = np.linalg.norm(v1), np.linalg.norm(v2)
     if n1 == 0 or n2 == 0:
@@ -36,4 +37,5 @@ def cosine_similarity(vec1: list[float], vec2: list[float]) -> float:
 
 
 def validate_cache_entry(entry: dict[str, Any]) -> bool:
+    """Sanity-check a deserialised Redis cache entry has the required fields."""
     return all(f in entry for f in ("query_embedding", "response", "user_id", "timestamp"))

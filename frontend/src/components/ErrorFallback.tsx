@@ -1,4 +1,4 @@
-import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Component, type ErrorInfo, type ReactNode } from 'react';
 
 interface Props {
   children: ReactNode;
@@ -30,7 +30,7 @@ export class RouteErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     // In production this is picked up by Sentry via its React integration
-    console.error("[RouteErrorBoundary]", error, info.componentStack);
+    console.error('[RouteErrorBoundary]', error, info.componentStack);
   }
 
   reset = () => this.setState({ hasError: false, error: null });
@@ -49,7 +49,7 @@ export class RouteErrorBoundary extends Component<Props, State> {
             Something went wrong
           </h2>
           <p className="text-gray-500 dark:text-gray-400 max-w-md">
-            {this.state.error?.message ?? "An unexpected error occurred."}
+            {this.state.error?.message ?? 'An unexpected error occurred.'}
           </p>
           <div className="flex gap-3 mt-2">
             <button
@@ -66,11 +66,8 @@ export class RouteErrorBoundary extends Component<Props, State> {
             </a>
           </div>
           <p className="text-xs text-gray-400 mt-4">
-            If this keeps happening,{" "}
-            <a
-              href="mailto:support@studyforesight.com"
-              className="underline hover:text-gray-600"
-            >
+            If this keeps happening,{' '}
+            <a href="mailto:support@studyforesight.com" className="underline hover:text-gray-600">
               contact support
             </a>
             .

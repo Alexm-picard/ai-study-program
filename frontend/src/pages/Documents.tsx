@@ -1,15 +1,20 @@
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import { Layout } from '../components/Layout';
 import { api } from '../lib/api';
+import { apiErrorMessage } from '../lib/apiError';
 import { uploadDocumentSchema } from '../lib/validation';
 import type { Document } from '../types/index';
 import type { SortKey } from '../features/documents/index';
-import {
-  FileCard,
-  SORT_OPTIONS,
-} from '../features/documents/index';
+import { FileCard, SORT_OPTIONS } from '../features/documents/index';
+
+// Approximate FileCard height including the gap. Used by the virtualizer
+// to decide how many rows fit in the viewport. Off by a few pixels is
+// fine — react-virtual's overscan covers the discrepancy.
+const ROW_HEIGHT_PX = 220;
+const VIRTUALIZE_THRESHOLD = 30; // skip the virtualizer overhead for small libraries
 
 export const Documents = () => {
   const [searchParams] = useSearchParams();
@@ -26,10 +31,7 @@ export const Documents = () => {
   const browseMenuRef = useRef<HTMLDivElement>(null);
 
   // ── Documents query with dynamic polling ────────────────────────────────
-  const {
-    data: documentsData,
-    isLoading: loading,
-  } = useQuery({
+  const { data: documentsData, isLoading: loading } = useQuery({
     queryKey: ['documents', 'list', searchQuery],
     queryFn: () => api.getDocuments(1, 100, searchQuery || undefined),
     // Poll every 3 s while any document is still processing
@@ -63,8 +65,7 @@ export const Documents = () => {
       void queryClient.invalidateQueries({ queryKey: ['documents', 'list'] });
     },
     onError: (err: unknown) => {
-      const e = err as { response?: { data?: { detail?: string } } };
-      setError(e.response?.data?.detail || 'Upload failed');
+      setError(apiErrorMessage(err, 'Upload failed'));
     },
   });
 
@@ -86,8 +87,7 @@ export const Documents = () => {
       void queryClient.invalidateQueries({ queryKey: ['documents', 'list'] });
     },
     onError: (err: unknown) => {
-      const e = err as { response?: { data?: { detail?: string } } };
-      setError(e.response?.data?.detail || 'Failed to reprocess document');
+      setError(apiErrorMessage(err, 'Failed to reprocess document'));
     },
   });
 
@@ -107,11 +107,14 @@ export const Documents = () => {
   };
 
   const handleDrag = (e: React.DragEvent) => {
-    e.preventDefault(); e.stopPropagation();
+    e.preventDefault();
+    e.stopPropagation();
     setDragActive(e.type === 'dragenter' || e.type === 'dragover');
   };
   const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault(); e.stopPropagation(); setDragActive(false);
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
     if (e.dataTransfer.files?.[0]) void handleFileUpload(e.dataTransfer.files[0]);
   };
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -146,22 +149,29 @@ export const Documents = () => {
     await deleteMutation.mutateAsync(documentId);
   };
 
-  const handleRetry = useCallback(async (documentId: string) => {
-    setRetrying(documentId);
-    setError('');
-    try {
-      await reprocessMutation.mutateAsync(documentId);
-    } finally {
-      setRetrying(null);
-    }
-  }, [reprocessMutation]);
+  const handleRetry = useCallback(
+    async (documentId: string) => {
+      setRetrying(documentId);
+      setError('');
+      try {
+        await reprocessMutation.mutateAsync(documentId);
+      } finally {
+        setRetrying(null);
+      }
+    },
+    [reprocessMutation],
+  );
 
   const sorted = [...documents].sort((a, b) => {
     switch (sortKey) {
-      case 'name': return a.title.localeCompare(b.title);
-      case 'size': return b.fileSize - a.fileSize;
-      case 'type': return a.fileType.localeCompare(b.fileType);
-      default:     return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      case 'name':
+        return a.title.localeCompare(b.title);
+      case 'size':
+        return b.fileSize - a.fileSize;
+      case 'type':
+        return a.fileType.localeCompare(b.fileType);
+      default:
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     }
   });
 
@@ -175,7 +185,9 @@ export const Documents = () => {
         </div>
         <div className="flex items-center gap-2 text-sm text-on-surface-variant">
           {!loading && (
-            <span>{documents.length} file{documents.length !== 1 ? 's' : ''}</span>
+            <span>
+              {documents.length} file{documents.length !== 1 ? 's' : ''}
+            </span>
           )}
         </div>
       </div>
@@ -189,8 +201,8 @@ export const Documents = () => {
         className="mb-6 border-2 border-dashed transition-all duration-150"
         style={{
           borderRadius: 3,
-          backgroundColor: dragActive ? 'rgba(26,58,92,0.05)' : '#f5f3e8',
-          borderColor: dragActive ? '#1a3a5c' : '#d4cdb8',
+          backgroundColor: dragActive ? 'rgba(26,58,92,0.05)' : 'var(--retro-paper-dark)',
+          borderColor: dragActive ? 'var(--retro-navy)' : 'var(--retro-tan)',
           transform: dragActive ? 'scale(1.005)' : undefined,
         }}
       >
@@ -206,9 +218,17 @@ export const Documents = () => {
           disabled={uploading}
         />
         <div className="flex items-center gap-4 px-6 py-5">
-          <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors" style={{ backgroundColor: dragActive ? '#1a3a5c' : 'rgba(26,58,92,0.1)', color: dragActive ? '#ffffff' : '#1a3a5c' }}>
+          <div
+            className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors"
+            style={{
+              backgroundColor: dragActive ? 'var(--retro-navy)' : 'rgba(26,58,92,0.1)',
+              color: dragActive ? '#ffffff' : 'var(--retro-navy)',
+            }}
+          >
             {uploading ? (
-              <span className="material-symbols-outlined text-[22px] animate-spin">progress_activity</span>
+              <span className="material-symbols-outlined text-[22px] animate-spin">
+                progress_activity
+              </span>
             ) : (
               <span className="material-symbols-outlined text-[22px]">upload_file</span>
             )}
@@ -225,9 +245,14 @@ export const Documents = () => {
             <div className="relative flex-shrink-0" ref={browseMenuRef}>
               <button
                 type="button"
-                onClick={() => setBrowseOpen(v => !v)}
+                onClick={() => setBrowseOpen((v) => !v)}
                 className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors sticky-wiggle"
-                style={{ backgroundColor: '#fef08a', color: '#1c1410', boxShadow: '2px 3px 0 rgba(0,0,0,0.12)', fontFamily: "'Patrick Hand', cursive" }}
+                style={{
+                  backgroundColor: 'var(--retro-sticky-yellow)',
+                  color: 'var(--retro-ink)',
+                  boxShadow: '2px 3px 0 rgba(0,0,0,0.12)',
+                  fontFamily: "'Patrick Hand', cursive",
+                }}
               >
                 Browse
                 <span className="material-symbols-outlined text-[14px]">
@@ -235,13 +260,21 @@ export const Documents = () => {
                 </span>
               </button>
               {browseOpen && (
-                <div className="absolute right-0 top-full mt-1.5 w-44 rounded-xl shadow-lg overflow-hidden z-20" style={{ backgroundColor: '#f5f3e8', border: '1px solid #d4cdb8' }}>
+                <div
+                  className="absolute right-0 top-full mt-1.5 w-44 rounded-xl shadow-lg overflow-hidden z-20"
+                  style={{
+                    backgroundColor: 'var(--retro-paper-dark)',
+                    border: '1px solid #d4cdb8',
+                  }}
+                >
                   <button
                     type="button"
                     onClick={handleFromDevice}
                     className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm text-on-surface hover:bg-surface-container transition-colors"
                   >
-                    <span className="material-symbols-outlined text-[17px] text-on-surface-variant">computer</span>
+                    <span className="material-symbols-outlined text-[17px] text-on-surface-variant">
+                      computer
+                    </span>
                     From device
                   </button>
                   <button
@@ -249,7 +282,9 @@ export const Documents = () => {
                     onClick={handleFromDrive}
                     className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm text-on-surface hover:bg-surface-container transition-colors border-t border-outline-variant"
                   >
-                    <span className="material-symbols-outlined text-[17px] text-on-surface-variant">add_to_drive</span>
+                    <span className="material-symbols-outlined text-[17px] text-on-surface-variant">
+                      add_to_drive
+                    </span>
                     Google Drive
                   </button>
                 </div>
@@ -287,7 +322,9 @@ export const Documents = () => {
           {/* Search */}
           <div className="relative">
             <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-              <span className="material-symbols-outlined text-[15px] text-on-surface-variant">search</span>
+              <span className="material-symbols-outlined text-[15px] text-on-surface-variant">
+                search
+              </span>
             </span>
             <input
               id="documents-search"
@@ -295,14 +332,22 @@ export const Documents = () => {
               type="search"
               placeholder="Filter files…"
               value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
+              onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-9 pr-3 py-2 h-8 rounded-lg text-sm focus:outline-none transition-all w-44"
-              style={{ backgroundColor: '#faf9f0', border: '1px solid #8a7f6e', color: '#1c1410', fontFamily: "'Patrick Hand', cursive" }}
+              style={{
+                backgroundColor: 'var(--retro-cream)',
+                border: '1px solid #8a7f6e',
+                color: 'var(--retro-ink)',
+                fontFamily: "'Patrick Hand', cursive",
+              }}
             />
           </div>
 
           {/* Sort */}
-          <div className="flex items-center gap-0.5 rounded-lg p-1" style={{ backgroundColor: '#f5f3e8', border: '1px solid #d4cdb8' }}>
+          <div
+            className="flex items-center gap-0.5 rounded-lg p-1"
+            style={{ backgroundColor: 'var(--retro-paper-dark)', border: '1px solid #d4cdb8' }}
+          >
             {SORT_OPTIONS.map(({ key, icon, label }) => (
               <button
                 key={key}
@@ -311,8 +356,8 @@ export const Documents = () => {
                 className="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-all"
                 style={{
                   fontFamily: "'Patrick Hand', cursive",
-                  backgroundColor: sortKey === key ? '#faf9f0' : 'transparent',
-                  color: sortKey === key ? '#1a3a5c' : '#3d2c22',
+                  backgroundColor: sortKey === key ? 'var(--retro-cream)' : 'transparent',
+                  color: sortKey === key ? 'var(--retro-navy)' : 'var(--retro-ink-light)',
                   boxShadow: sortKey === key ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
                 }}
               >
@@ -333,8 +378,16 @@ export const Documents = () => {
         </div>
       ) : sorted.length === 0 ? (
         <div className="text-center py-24">
-          <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4" style={{ backgroundColor: '#e5e0cc' }}>
-            <span className="material-symbols-outlined text-3xl" style={{ color: '#8a7f6e' }}>folder_open</span>
+          <div
+            className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4"
+            style={{ backgroundColor: '#e5e0cc' }}
+          >
+            <span
+              className="material-symbols-outlined text-3xl"
+              style={{ color: 'var(--retro-muted)' }}
+            >
+              folder_open
+            </span>
           </div>
           <p className="font-semibold retro-label">
             {searchQuery ? `No files match "${searchQuery}"` : 'No files yet'}
@@ -345,9 +398,11 @@ export const Documents = () => {
             </p>
           )}
         </div>
-      ) : (
+      ) : sorted.length < VIRTUALIZE_THRESHOLD ? (
+        // Small libraries — direct render. Virtualizing < 30 cards just
+        // adds layout complexity for no measurable win.
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-          {sorted.map(doc => (
+          {sorted.map((doc) => (
             <FileCard
               key={doc.documentId}
               doc={doc}
@@ -358,7 +413,109 @@ export const Documents = () => {
             />
           ))}
         </div>
+      ) : (
+        <VirtualizedDocumentGrid
+          documents={sorted}
+          retrying={retrying}
+          driveConnected={driveConnected}
+          onDelete={handleDelete}
+          onRetry={handleRetry}
+        />
       )}
     </Layout>
   );
 };
+
+// Row-based window virtualizer for the documents grid. Renders only the
+// rows currently in viewport (plus a small overscan), keeping DOM size
+// bounded regardless of library size. Approximates row height at
+// ROW_HEIGHT_PX; off-by-a-few-pixels is fine — react-virtual's overscan
+// (5 rows by default) covers measurement drift.
+function VirtualizedDocumentGrid({
+  documents,
+  retrying,
+  driveConnected,
+  onDelete,
+  onRetry,
+}: {
+  documents: Document[];
+  retrying: string | null;
+  driveConnected: boolean;
+  onDelete: (id: string) => void;
+  onRetry: (id: string) => void;
+}) {
+  // Detect column count from the same Tailwind breakpoints the
+  // non-virtualized grid uses. Re-compute on resize.
+  const [cols, setCols] = useState(() => columnsForViewport());
+  useEffect(() => {
+    const onResize = () => setCols(columnsForViewport());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Chunk the flat list into rows of N columns.
+  const rows = useMemo(() => {
+    const out: Document[][] = [];
+    for (let i = 0; i < documents.length; i += cols) {
+      out.push(documents.slice(i, i + cols));
+    }
+    return out;
+  }, [documents, cols]);
+
+  const virtualizer = useWindowVirtualizer({
+    count: rows.length,
+    estimateSize: () => ROW_HEIGHT_PX,
+    overscan: 5,
+  });
+
+  const items = virtualizer.getVirtualItems();
+  const totalSize = virtualizer.getTotalSize();
+  const offsetTop = items[0]?.start ?? 0;
+
+  return (
+    <div style={{ height: totalSize, position: 'relative', width: '100%' }}>
+      <div style={{ transform: `translateY(${offsetTop}px)` }}>
+        {items.map((virtualRow) => {
+          const rowDocs = rows[virtualRow.index] ?? [];
+          return (
+            <div
+              key={virtualRow.key}
+              data-index={virtualRow.index}
+              ref={virtualizer.measureElement}
+              className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 pb-4"
+            >
+              {rowDocs.map((doc) => (
+                <FileCard
+                  key={doc.documentId}
+                  doc={doc}
+                  retrying={retrying}
+                  driveConnected={driveConnected}
+                  onDelete={onDelete}
+                  onRetry={onRetry}
+                />
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Match the Tailwind breakpoints used by the grid above:
+ *   default → 2 cols
+ *   sm (640px) → 3
+ *   md (768px) → 4
+ *   lg (1024px) → 5
+ *   xl (1280px) → 6
+ */
+function columnsForViewport(): number {
+  if (typeof window === 'undefined') return 5;
+  const w = window.innerWidth;
+  if (w >= 1280) return 6;
+  if (w >= 1024) return 5;
+  if (w >= 768) return 4;
+  if (w >= 640) return 3;
+  return 2;
+}

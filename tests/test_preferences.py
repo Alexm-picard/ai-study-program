@@ -120,9 +120,14 @@ def test_patch_preferences_creates_row_if_not_exists(client):
 
 
 def test_get_preferences_returns_500_when_db_raises(client):
+    # The handler narrowed its except to SQLAlchemyError — use a real DB
+    # error class so the test still covers the 500 path.
     from unittest.mock import patch
 
-    with patch("api.preferences._get_or_create_preferences", side_effect=RuntimeError("DB down")):
+    from sqlalchemy.exc import OperationalError
+
+    db_err = OperationalError("SELECT 1", {}, Exception("DB down"))
+    with patch("api.preferences._get_or_create_preferences", side_effect=db_err):
         response = client.get("/user/preferences")
 
     assert response.status_code == 500
@@ -132,7 +137,10 @@ def test_get_preferences_returns_500_when_db_raises(client):
 def test_patch_preferences_returns_500_when_db_raises(client):
     from unittest.mock import patch
 
-    with patch("api.preferences._get_or_create_preferences", side_effect=RuntimeError("DB down")):
+    from sqlalchemy.exc import OperationalError
+
+    db_err = OperationalError("SELECT 1", {}, Exception("DB down"))
+    with patch("api.preferences._get_or_create_preferences", side_effect=db_err):
         response = client.patch("/user/preferences", json={"daily_flashcards_goal": 30})
 
     assert response.status_code == 500

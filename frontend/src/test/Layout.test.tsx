@@ -31,7 +31,7 @@ function renderLayout(path = '/dashboard') {
           <div data-testid="page-content">Page content</div>
         </Layout>
       </AuthProvider>
-    </MemoryRouter>
+    </MemoryRouter>,
   );
 }
 
@@ -69,7 +69,7 @@ describe('Layout', () => {
     const hamburger = menuButtons.find(
       (btn) =>
         btn.getAttribute('aria-label')?.toLowerCase().includes('menu') ||
-        btn.querySelector('[class*="menu"]') !== null
+        btn.querySelector('[class*="menu"]') !== null,
     );
     // If we find a hamburger button, clicking should not throw
     if (hamburger) {

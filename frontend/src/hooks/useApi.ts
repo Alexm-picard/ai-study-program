@@ -12,8 +12,8 @@ import {
   useQueryClient,
   type UseQueryResult,
   type UseMutationResult,
-} from "@tanstack/react-query";
-import { api as apiClient } from "../lib/api";
+} from '@tanstack/react-query';
+import { api as apiClient } from '../lib/api';
 import type {
   Document,
   Flashcard,
@@ -21,20 +21,19 @@ import type {
   ReviewResponse,
   ChatSession,
   ChatSessionDetail,
-} from "../types";
+} from '../types';
 
 // ---------------------------------------------------------------------------
 // Query keys
 // ---------------------------------------------------------------------------
 
 export const queryKeys = {
-  documents: (page?: number, search?: string) =>
-    ["documents", { page, search }] as const,
-  document: (id: string) => ["documents", id] as const,
-  documentPreview: (id: string) => ["documents", id, "preview"] as const,
-  flashcards: () => ["flashcards", "due"] as const,
-  chatSessions: () => ["chatSessions"] as const,
-  chatSession: (id: string) => ["chatSessions", id] as const,
+  documents: (page?: number, search?: string) => ['documents', { page, search }] as const,
+  document: (id: string) => ['documents', id] as const,
+  documentPreview: (id: string) => ['documents', id, 'preview'] as const,
+  flashcards: () => ['flashcards', 'due'] as const,
+  chatSessions: () => ['chatSessions'] as const,
+  chatSession: (id: string) => ['chatSessions', id] as const,
 };
 
 // ---------------------------------------------------------------------------
@@ -43,7 +42,7 @@ export const queryKeys = {
 
 export function useDocuments(
   page = 1,
-  search?: string
+  search?: string,
 ): UseQueryResult<{ documents: Document[]; total: number }> {
   return useQuery({
     queryKey: queryKeys.documents(page, search),
@@ -70,7 +69,7 @@ export function useUploadDocument(): UseMutationResult<
     mutationFn: ({ file, title }) => apiClient.uploadDocument(file, title),
     onSuccess: () => {
       // Invalidate all document list queries so the new document appears
-      qc.invalidateQueries({ queryKey: ["documents"] });
+      qc.invalidateQueries({ queryKey: ['documents'] });
     },
   });
 }
@@ -87,18 +86,21 @@ export function useDeleteDocument(): UseMutationResult<
 
     // Optimistic update: remove the document from cache immediately
     onMutate: async (documentId) => {
-      await qc.cancelQueries({ queryKey: ["documents"] });
+      await qc.cancelQueries({ queryKey: ['documents'] });
       const previousDocs = qc.getQueryData<{ documents: Document[]; total: number }>(
-        queryKeys.documents(1)
+        queryKeys.documents(1),
       );
-      qc.setQueryData(queryKeys.documents(1), (old: { documents: Document[]; total: number } | undefined) => {
-        if (!old) return old;
-        return {
-          ...old,
-          documents: old.documents.filter((d) => d.documentId !== documentId),
-          total: old.total - 1,
-        };
-      });
+      qc.setQueryData(
+        queryKeys.documents(1),
+        (old: { documents: Document[]; total: number } | undefined) => {
+          if (!old) return old;
+          return {
+            ...old,
+            documents: old.documents.filter((d) => d.documentId !== documentId),
+            total: old.total - 1,
+          };
+        },
+      );
       return { previousDocs };
     },
 
@@ -110,7 +112,7 @@ export function useDeleteDocument(): UseMutationResult<
     },
 
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: ["documents"] });
+      qc.invalidateQueries({ queryKey: ['documents'] });
     },
   });
 }
@@ -156,9 +158,7 @@ export function useChatSessions(): UseQueryResult<ChatSession[]> {
   });
 }
 
-export function useChatSession(
-  sessionId: string
-): UseQueryResult<ChatSessionDetail> {
+export function useChatSession(sessionId: string): UseQueryResult<ChatSessionDetail> {
   return useQuery({
     queryKey: queryKeys.chatSession(sessionId),
     queryFn: () => apiClient.getChatSession(sessionId),

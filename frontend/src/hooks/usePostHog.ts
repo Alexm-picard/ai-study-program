@@ -5,9 +5,9 @@
  * they simply become no-ops or return sensible defaults.
  */
 
-import { useEffect } from 'react'
-import { useLocation } from 'react-router-dom'
-import posthog from 'posthog-js'
+import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
+import posthog from 'posthog-js';
 
 /**
  * Captures a `$pageview` event whenever the route changes.
@@ -21,13 +21,13 @@ import posthog from 'posthog-js'
  * }
  */
 export function usePageView(): void {
-  const location = useLocation()
+  const location = useLocation();
 
   useEffect(() => {
     try {
-      posthog.capture('$pageview', { path: location.pathname })
+      posthog.capture('$pageview', { path: location.pathname });
     } catch {
       // PostHog not initialised — ignore
     }
-  }, [location.pathname])
+  }, [location.pathname]);
 }

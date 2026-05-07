@@ -37,6 +37,12 @@ class PackUpdate(BaseModel):
     description: str | None = None
 
 
+class StudyPackAckResponse(BaseModel):
+    """Plain ``{"detail": "..."}`` ack for delete/leave actions."""
+
+    detail: str
+
+
 class JoinRequest(BaseModel):
     invite_code: str
 
@@ -172,12 +178,12 @@ async def join_pack(
     return _build_pack_out(pack, current_user, db)
 
 
-@router.delete("/{pack_id}/leave", status_code=200)
+@router.delete("/{pack_id}/leave", response_model=StudyPackAckResponse, status_code=200)
 async def leave_pack(
     pack_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> dict:
+) -> StudyPackAckResponse:
     membership = get_membership(pack_id, current_user.user_id, db)
     if not membership:
         raise HTTPException(
@@ -190,15 +196,15 @@ async def leave_pack(
         )
     db.delete(membership)
     db.commit()
-    return {"detail": "Successfully left the study pack"}
+    return StudyPackAckResponse(detail="Successfully left the study pack")
 
 
-@router.delete("/{pack_id}", status_code=200)
+@router.delete("/{pack_id}", response_model=StudyPackAckResponse, status_code=200)
 async def delete_pack(
     pack_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> dict:
+) -> StudyPackAckResponse:
     pack = db.query(StudyPack).filter(StudyPack.pack_id == pack_id).first()
     if not pack:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Study pack not found")
@@ -209,7 +215,7 @@ async def delete_pack(
         )
     db.delete(pack)
     db.commit()
-    return {"detail": "Study pack deleted"}
+    return StudyPackAckResponse(detail="Study pack deleted")
 
 
 @router.post("/{pack_id}/refresh-streak", response_model=PackOut)

@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
@@ -59,9 +60,11 @@ async def get_preferences(
     """
     try:
         prefs = _get_or_create_preferences(db, current_user.user_id)
-    except Exception as exc:
+    except SQLAlchemyError as exc:
+        # DB-level failures only — anything else (e.g. AttributeError on a
+        # renamed column) is a programmer bug and must surface.
         logger.error(
-            "Failed to retrieve preferences for user_id=%s: %s",
+            "DB error retrieving preferences for user_id=%s: %s",
             current_user.user_id,
             exc,
             exc_info=True,
@@ -108,9 +111,12 @@ async def update_preferences(
             current_user.user_id,
             list(update_data.keys()),
         )
-    except Exception as exc:
+    except SQLAlchemyError as exc:
+        # Matches the GET handler's semantics: the global dependency teardown
+        # handles session rollback. Calling it here in tests that run under
+        # the test harness's ad-hoc session can delete fixture data.
         logger.error(
-            "Failed to update preferences for user_id=%s: %s",
+            "DB error updating preferences for user_id=%s: %s",
             current_user.user_id,
             exc,
             exc_info=True,

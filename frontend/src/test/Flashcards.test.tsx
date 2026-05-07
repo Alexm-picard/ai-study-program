@@ -42,7 +42,7 @@ const renderFlashcards = () => {
           <Flashcards />
         </AuthProvider>
       </BrowserRouter>
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
 };
 
@@ -137,7 +137,7 @@ describe('Flashcards', () => {
     });
 
     // Click the "Easy" rating button (quality 5) — text is split across spans
-    const easyButton = screen.getAllByRole('button').find(b => b.textContent?.includes('Easy'));
+    const easyButton = screen.getAllByRole('button').find((b) => b.textContent?.includes('Easy'));
     if (easyButton) fireEvent.click(easyButton);
 
     await waitFor(() => {

@@ -19,7 +19,7 @@ from services.email_service import send_document_processed_email
 from services.monitoring import get_metrics_collector
 from workers.chunking import TextChunker
 from workers.embeddings import EmbeddingGenerationError, EmbeddingGenerator
-from workers.idempotency import IdempotencyStore, ProcessingState
+from workers.idempotency import DurableIdempotencyStore, IdempotencyStore, ProcessingState
 from workers.text_extraction import TextExtractionError, TextExtractor
 
 logger = logging.getLogger(__name__)
@@ -44,24 +44,39 @@ class DocumentProcessor:
         self,
         db_session: Session,
         idempotency_store: IdempotencyStore | None = None,
+        durable_idempotency_store: DurableIdempotencyStore | None = None,
         text_extractor: TextExtractor | None = None,
         text_chunker: TextChunker | None = None,
         embedding_generator: EmbeddingGenerator | None = None,
         max_retries: int = 3,
+        idempotency_source: str = "qstash",
     ):
-        """
-        Initialize the document processor.
+        """Initialize the document processor.
+
+        Two-tier idempotency:
+          * ``idempotency_store`` (Redis ``SET NX``) is the fast path — sub-ms
+            dedup that handles 99% of duplicate deliveries.
+          * ``durable_idempotency_store`` (Postgres ``INSERT ... ON CONFLICT
+            DO NOTHING`` on ``processed_messages``) is the authoritative
+            safety net that catches duplicates after Redis key eviction or
+            outage. Failures to claim on the DB layer short-circuit
+            processing the same way Redis does.
 
         Args:
             db_session: Database session for storing results
-            idempotency_store: Optional idempotency store
+            idempotency_store: Optional Redis-backed fast-path store
+            durable_idempotency_store: Optional Postgres-backed durable store
             text_extractor: Optional text extractor
             text_chunker: Optional text chunker
             embedding_generator: Optional embedding generator
-            max_retries: Maximum number of retry attempts for failed processing
+            max_retries: Maximum retry attempts for failed processing
+            idempotency_source: Label recorded in processed_messages.source
+                so ops queries can filter by queue/webhook producer.
         """
         self.db = db_session
         self.idempotency_store = idempotency_store or IdempotencyStore()
+        self.durable_idempotency_store = durable_idempotency_store or DurableIdempotencyStore()
+        self.idempotency_source = idempotency_source
         self.text_extractor = text_extractor or TextExtractor()
         self.text_chunker = text_chunker or TextChunker()
         self.embedding_generator = embedding_generator or EmbeddingGenerator()
@@ -88,12 +103,30 @@ class DocumentProcessor:
         processing_id = message["processing_id"]
 
         # Step 1: Atomically claim this processing_id.
-        # try_claim() uses Redis SET NX in a single round-trip, eliminating the
-        # TOCTOU race that the old is_already_processed() + mark_processing_id()
-        # two-step pattern had when two workers arrived at the same time.
+        #
+        # Two-tier dedup — Redis SET NX (fast path) + Postgres INSERT ...
+        # ON CONFLICT DO NOTHING (durable safety net).  If Redis evicts the
+        # key or is briefly unavailable, the DB claim still prevents a
+        # duplicate from reprocessing the document.  Both must succeed for
+        # this worker to own the message.
         if not self.idempotency_store.try_claim(processing_id):
             logger.info(
-                "Skipping duplicate processing for processing_id=%s document_id=%s",
+                "Skipping duplicate (redis) for processing_id=%s document_id=%s",
+                processing_id,
+                document_id,
+            )
+            return {
+                "success": True,
+                "message": "Already processed or in progress",
+                "document_id": str(document_id),
+            }
+
+        durable_key = f"{self.idempotency_source}:{processing_id}"
+        if not self.durable_idempotency_store.try_claim(
+            self.db, durable_key, source=self.idempotency_source
+        ):
+            logger.info(
+                "Skipping duplicate (durable) for processing_id=%s document_id=%s",
                 processing_id,
                 document_id,
             )
@@ -163,8 +196,10 @@ class DocumentProcessor:
             document.error_message = None
             self.db.commit()
 
-            # Mark processing as completed
+            # Mark processing as completed on both idempotency stores so a
+            # later retry short-circuits on either tier.
             self.idempotency_store.mark_processing_id(processing_id, ProcessingState.COMPLETED)
+            self.durable_idempotency_store.mark_completed(self.db, durable_key)
 
             # Record successful processing metric
             metrics = get_metrics_collector()
@@ -206,6 +241,9 @@ class DocumentProcessor:
                 self.db.commit()
 
                 self.idempotency_store.mark_processing_id(processing_id, ProcessingState.FAILED)
+                # Clear the durable claim so a manual re-queue with the same
+                # processing_id is allowed to retry after permanent failure.
+                self.durable_idempotency_store.mark_failed(self.db, durable_key)
 
                 # Record failed processing metric
                 metrics = get_metrics_collector()
@@ -260,6 +298,7 @@ class DocumentProcessor:
             self.db.commit()
 
             self.idempotency_store.mark_processing_id(processing_id, ProcessingState.FAILED)
+            self.durable_idempotency_store.mark_failed(self.db, durable_key)
 
             raise
 

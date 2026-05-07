@@ -234,11 +234,17 @@ async def test_fetch_clerk_user_email_returns_first_email_when_no_primary():
 
 @pytest.mark.asyncio
 async def test_fetch_clerk_user_email_returns_none_on_http_error():
+    # Simulate a real-world network failure: the helper catches httpx.HTTPError
+    # (the base class of ConnectError, ReadTimeout, HTTPStatusError, etc.) and
+    # returns None. Unexpected exceptions propagate by design so programmer
+    # bugs are not silently swallowed.
+    import httpx as _httpx
+
     original = settings.clerk_secret_key
     try:
         settings.clerk_secret_key = "sk_test_fake"
         mock_client = AsyncMock()
-        mock_client.get = AsyncMock(side_effect=Exception("connection refused"))
+        mock_client.get = AsyncMock(side_effect=_httpx.ConnectError("connection refused"))
         mock_async_context = AsyncMock()
         mock_async_context.__aenter__ = AsyncMock(return_value=mock_client)
         mock_async_context.__aexit__ = AsyncMock(return_value=False)

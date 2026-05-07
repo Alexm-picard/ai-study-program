@@ -14,7 +14,9 @@ export const Login = () => {
             </span>
           </div>
           <h1 className="text-2xl font-bold text-on-surface tracking-tight">Welcome back</h1>
-          <p className="text-sm text-on-surface-variant mt-1">Sign in to your StudyForesight account</p>
+          <p className="text-sm text-on-surface-variant mt-1">
+            Sign in to your StudyForesight account
+          </p>
         </div>
         <SignIn routing="path" path="/login" signUpUrl="/register" forceRedirectUrl="/dashboard" />
       </div>

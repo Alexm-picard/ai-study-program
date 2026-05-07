@@ -49,8 +49,11 @@ async def disconnect_drive(
                 "https://oauth2.googleapis.com/revoke", params={"token": access_token}, timeout=5
             )
         )
-    except Exception as exc:
-        # Logs only the exception message from httpx (e.g. timeout) — never the token itself.
+    except httpx.HTTPError as exc:
+        # Network / status failures from the Google revocation endpoint are
+        # the only expected failure mode here. Narrower than Exception so a
+        # decrypt error or programmer bug still propagates.
+        # Logs only the httpx error message — never the token itself.
         # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
         logger.warning("Google token revocation failed (proceeding with local delete): %s", exc)
 

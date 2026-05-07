@@ -25,28 +25,32 @@ const REVIEW_OPTIONS = [
     quality: 0,
     label: 'Again',
     sublabel: 'Forgot completely',
-    className: 'bg-error-container text-error border-error/30 hover:bg-error/15 active:scale-[0.97]',
+    className:
+      'bg-error-container text-error border-error/30 hover:bg-error/15 active:scale-[0.97]',
     key: '1',
   },
   {
     quality: 2,
     label: 'Hard',
     sublabel: 'With difficulty',
-    className: 'bg-warning-container text-on-warning-container border-warning/25 hover:bg-warning/15 active:scale-[0.97]',
+    className:
+      'bg-warning-container text-on-warning-container border-warning/25 hover:bg-warning/15 active:scale-[0.97]',
     key: '2',
   },
   {
     quality: 4,
     label: 'Good',
     sublabel: 'Remembered',
-    className: 'bg-tertiary-container text-on-tertiary-container border-tertiary/30 hover:bg-tertiary/15 active:scale-[0.97]',
+    className:
+      'bg-tertiary-container text-on-tertiary-container border-tertiary/30 hover:bg-tertiary/15 active:scale-[0.97]',
     key: '3',
   },
   {
     quality: 5,
     label: 'Easy',
     sublabel: 'Perfect recall',
-    className: 'bg-primary/10 text-primary border-primary/25 hover:bg-primary/20 active:scale-[0.97]',
+    className:
+      'bg-primary/10 text-primary border-primary/25 hover:bg-primary/20 active:scale-[0.97]',
     key: '4',
   },
 ];
@@ -92,8 +96,15 @@ export const Flashcards = () => {
   }, [currentCardIndex]);
 
   const reviewMutation = useMutation({
-    mutationFn: ({ cardId, quality, responseTime }: { cardId: string; quality: number; responseTime: number }) =>
-      api.reviewFlashcard(cardId, { quality, responseTime }),
+    mutationFn: ({
+      cardId,
+      quality,
+      responseTime,
+    }: {
+      cardId: string;
+      quality: number;
+      responseTime: number;
+    }) => api.reviewFlashcard(cardId, { quality, responseTime }),
     onSuccess: () => {
       // Invalidate the due-cards query so the next refetch gets fresh SRS data
       void queryClient.invalidateQueries({ queryKey: ['flashcards', 'due'] });
@@ -108,35 +119,39 @@ export const Flashcards = () => {
   // twice. Ref guard is cheap and avoids an extra re-render.
   const submittingRef = useRef(false);
 
-  const handleReview = useCallback(async (quality: number) => {
-    if (submittingRef.current) return;
-    // Resolve the current card from the latest state snapshot, not from a
-    // closure over `currentCardIndex`. This keeps the scoring correct even
-    // if React has batched pending index updates.
-    const indexNow = currentCardIndex;
-    if (indexNow >= dueCards.length) return;
-    const currentCard = dueCards[indexNow];
-    const responseTime = Math.floor((Date.now() - startTime) / 1000);
-    setReviewError('');
-    submittingRef.current = true;
-    try {
-      await reviewMutation.mutateAsync({ cardId: currentCard.cardId, quality, responseTime });
-      setSessionCount(c => c + 1);
-      setCurrentCardIndex(i => {
-        if (i < dueCards.length - 1) {
-          setShowAnswer(false);
-          setStartTime(Date.now());
-          return i + 1;
-        }
-        setSessionDone(true);
-        return i;
-      });
-    } catch {
-      setReviewError('Failed to submit review');
-    } finally {
-      submittingRef.current = false;
-    }
-  }, [currentCardIndex, dueCards, startTime, reviewMutation]);
+  const handleReview = useCallback(
+    async (quality: number) => {
+      if (submittingRef.current) return;
+      // Resolve the current card from the latest state snapshot, not from a
+      // closure over `currentCardIndex`. This keeps the scoring correct even
+      // if React has batched pending index updates.
+      const indexNow = currentCardIndex;
+      if (indexNow >= dueCards.length) return;
+      const currentCard = dueCards[indexNow];
+      if (!currentCard) return;
+      const responseTime = Math.floor((Date.now() - startTime) / 1000);
+      setReviewError('');
+      submittingRef.current = true;
+      try {
+        await reviewMutation.mutateAsync({ cardId: currentCard.cardId, quality, responseTime });
+        setSessionCount((c) => c + 1);
+        setCurrentCardIndex((i) => {
+          if (i < dueCards.length - 1) {
+            setShowAnswer(false);
+            setStartTime(Date.now());
+            return i + 1;
+          }
+          setSessionDone(true);
+          return i;
+        });
+      } catch {
+        setReviewError('Failed to submit review');
+      } finally {
+        submittingRef.current = false;
+      }
+    },
+    [currentCardIndex, dueCards, startTime, reviewMutation],
+  );
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -147,7 +162,7 @@ export const Flashcards = () => {
         if (!showAnswer) setShowAnswer(true);
       }
       if (showAnswer) {
-        const opt = REVIEW_OPTIONS.find(o => o.key === e.key);
+        const opt = REVIEW_OPTIONS.find((o) => o.key === e.key);
         if (opt) void handleReview(opt.quality);
       }
     };
@@ -166,6 +181,9 @@ export const Flashcards = () => {
   const currentCard = dueCards[currentCardIndex];
   const totalCards = dueCards.length + sessionCount;
   const progress = totalCards > 0 ? (sessionCount / totalCards) * 100 : 0;
+  // Early-return guard so every subsequent reference to ``currentCard`` is
+  // non-nullable for TypeScript. The sessionDone render path below covers
+  // the empty state; this branch only fires while we're mid-session.
 
   if (loading) {
     return (
@@ -224,7 +242,11 @@ export const Flashcards = () => {
             </h2>
             {sessionCount > 0 && (
               <p className="text-sm text-on-surface-variant mb-2">
-                You reviewed <span className="font-semibold text-on-surface">{sessionCount} card{sessionCount !== 1 ? 's' : ''}</span> in this session.
+                You reviewed{' '}
+                <span className="font-semibold text-on-surface">
+                  {sessionCount} card{sessionCount !== 1 ? 's' : ''}
+                </span>{' '}
+                in this session.
               </p>
             )}
             <p className="text-sm text-on-surface-variant leading-relaxed mb-8 max-w-xs mx-auto">
@@ -233,17 +255,11 @@ export const Flashcards = () => {
                 : 'No cards are due right now. Come back later or generate new ones from your study sessions.'}
             </p>
             <div className="flex items-center justify-center gap-3 flex-wrap">
-              <button
-                onClick={handleRefresh}
-                className="btn btn-primary btn-md"
-              >
+              <button onClick={handleRefresh} className="btn btn-primary btn-md">
                 <span className="material-symbols-outlined text-[17px]">refresh</span>
                 Refresh
               </button>
-              <Link
-                to="/study?mode=generate"
-                className="btn btn-secondary btn-md"
-              >
+              <Link to="/study?mode=generate" className="btn btn-secondary btn-md">
                 <span className="material-symbols-outlined text-[17px]">style</span>
                 Generate Cards
               </Link>
@@ -256,10 +272,26 @@ export const Flashcards = () => {
 
   const remaining = dueCards.length - currentCardIndex;
 
+  // Narrowing guard — the ``sessionDone`` branch above covers the
+  // legitimately-empty case; reaching this point with no card is a
+  // programmer bug rather than a user-visible state, so fail loud-ish
+  // with a retry CTA rather than crash.
+  if (!currentCard) {
+    return (
+      <Layout>
+        <div className="max-w-2xl mx-auto text-center py-16">
+          <p className="text-sm text-on-surface-variant mb-4">Couldn't load the next flashcard.</p>
+          <button onClick={handleRefresh} className="btn btn-primary btn-md">
+            Try again
+          </button>
+        </div>
+      </Layout>
+    );
+  }
+
   return (
     <Layout>
       <div className="max-w-2xl mx-auto">
-
         {/* Header */}
         <div className="mb-8 flex items-start justify-between gap-4">
           <div>
@@ -267,9 +299,7 @@ export const Flashcards = () => {
             <h1 className="page-title">Flashcards</h1>
           </div>
           <div className="flex items-center gap-2 text-sm text-on-surface-variant mt-1">
-            <span
-              className="text-xs font-semibold text-primary bg-primary/10 px-3 py-1.5 rounded-full"
-            >
+            <span className="text-xs font-semibold text-primary bg-primary/10 px-3 py-1.5 rounded-full">
               {remaining} remaining
             </span>
           </div>
@@ -278,15 +308,16 @@ export const Flashcards = () => {
         {/* Progress bar */}
         <div className="mb-7">
           <div className="flex items-center justify-between text-xs text-on-surface-variant mb-2">
-            <span className="font-medium">
-              {sessionCount} reviewed
-            </span>
+            <span className="font-medium">{sessionCount} reviewed</span>
             <span>{Math.round(progress)}% complete</span>
           </div>
-          <div className="w-full rounded-full h-2 overflow-hidden" style={{ backgroundColor: '#e5e0cc' }}>
+          <div
+            className="w-full rounded-full h-2 overflow-hidden"
+            style={{ backgroundColor: '#e5e0cc' }}
+          >
             <div
               className="h-full rounded-full transition-all duration-500"
-              style={{ width: `${progress}%`, backgroundColor: '#1a3a5c' }}
+              style={{ width: `${progress}%`, backgroundColor: 'var(--retro-navy)' }}
             />
           </div>
         </div>
@@ -306,8 +337,13 @@ export const Flashcards = () => {
             aria-atomic="true"
           >
             {/* Front — question */}
-            <div className="flip-card-front flex flex-col justify-center px-10 py-8 sticky-peel" style={indexCardStyle}>
-              <p className="text-[10px] font-bold uppercase tracking-widest mb-4 retro-label">Question</p>
+            <div
+              className="flip-card-front flex flex-col justify-center px-10 py-8 sticky-peel"
+              style={indexCardStyle}
+            >
+              <p className="text-[10px] font-bold uppercase tracking-widest mb-4 retro-label">
+                Question
+              </p>
               <p className="text-xl leading-relaxed retro-heading">{currentCard.question}</p>
               <p className="text-xs mt-auto pt-6 text-center retro-label" style={{ opacity: 0.5 }}>
                 Press Space or Enter to reveal answer
@@ -315,12 +351,22 @@ export const Flashcards = () => {
             </div>
 
             {/* Back — answer */}
-            <div className="flip-card-back flex flex-col justify-center px-10 py-8" style={{ ...indexCardStyle, border: '1px solid rgba(26,58,92,0.3)' }}>
+            <div
+              className="flip-card-back flex flex-col justify-center px-10 py-8"
+              style={{ ...indexCardStyle, border: '1px solid rgba(26,58,92,0.3)' }}
+            >
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest mb-4 retro-label">Question</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest mb-4 retro-label">
+                  Question
+                </p>
                 <p className="text-base leading-relaxed mb-6 retro-label">{currentCard.question}</p>
                 <div className="pt-5" style={{ borderTop: '1px solid rgba(212,205,184,0.4)' }}>
-                  <p className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: '#1a3a5c', fontFamily: "'Patrick Hand', cursive" }}>Answer</p>
+                  <p
+                    className="text-[10px] font-bold uppercase tracking-widest mb-3"
+                    style={{ color: 'var(--retro-navy)', fontFamily: "'Patrick Hand', cursive" }}
+                  >
+                    Answer
+                  </p>
                   <p className="text-xl leading-relaxed retro-heading">{currentCard.answer}</p>
                 </div>
               </div>
@@ -335,7 +381,10 @@ export const Flashcards = () => {
           </span>
           <span className="w-px h-3 bg-outline-variant" />
           <span className="text-xs text-on-surface-variant">
-            Ease: <span className="font-semibold text-on-surface">{currentCard.easinessFactor.toFixed(2)}</span>
+            Ease:{' '}
+            <span className="font-semibold text-on-surface">
+              {currentCard.easinessFactor.toFixed(2)}
+            </span>
           </span>
           <span className="w-px h-3 bg-outline-variant" />
           <span className="text-xs text-on-surface-variant">
@@ -366,7 +415,9 @@ export const Flashcards = () => {
                   onClick={() => void handleReview(quality)}
                   className={`py-3.5 px-2 border rounded-xl transition-all active:scale-[0.97] flex flex-col items-center gap-0.5 ${className}`}
                 >
-                  <span className="text-[10px] font-bold text-on-surface-variant/60 mb-0.5">[{key}]</span>
+                  <span className="text-[10px] font-bold text-on-surface-variant/60 mb-0.5">
+                    [{key}]
+                  </span>
                   <p className="text-sm font-bold">{label}</p>
                   <p className="text-xs opacity-60">{sublabel}</p>
                 </button>
@@ -374,7 +425,6 @@ export const Flashcards = () => {
             </div>
           </div>
         )}
-
       </div>
     </Layout>
   );

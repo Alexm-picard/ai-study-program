@@ -151,6 +151,93 @@ def validate_file_content(content: bytes, file_type: str) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Content-hazard scanning (macro + JS detection for office formats)
+# ---------------------------------------------------------------------------
+
+# PDF structural tokens that indicate active content. Individually these are
+# not proof of malicious intent (a benign PDF may embed a form or link), but
+# on a study platform they are high-signal and low-utility: we reject rather
+# than sandbox. Applied to the first 2 MB only — larger PDFs fall through
+# and are accepted; the rationale is that the hazardous tokens live in the
+# trailer/catalog which is near the start for most authoring tools.
+_PDF_HAZARD_MARKERS = (
+    b"/JavaScript",
+    b"/JS",
+    b"/Launch",
+    b"/OpenAction",
+    b"/AA",  # Additional Actions
+    b"/EmbeddedFile",
+)
+
+# DOCX archive members that indicate macros or ActiveX controls. python-docx
+# ignores macros so there's no text-extraction upside — reject the upload.
+_DOCX_HAZARD_MEMBERS = (
+    "word/vbaProject.bin",  # VBA macros
+    "word/vbaData.xml",
+)
+
+
+def scan_file_content(content: bytes, file_type: str) -> tuple[bool, str]:
+    """Return ``(ok, reason)`` for uploaded file content.
+
+    Complements :func:`validate_file_content` (which only checks magic
+    bytes) by looking for active content that is out-of-scope for a
+    note-study platform: JavaScript inside PDFs, VBA macros or ActiveX
+    inside DOCX, executable members in DOCX ZIP archives.
+
+    When ``ok=False`` the reason is a short human-readable string safe to
+    surface to the user. Callers should raise HTTP 400 with that string.
+    """
+    if not content:
+        return False, "empty file"
+
+    file_type = file_type.upper()
+
+    if file_type == "PDF":
+        sample = content[:2_000_000]
+        for marker in _PDF_HAZARD_MARKERS:
+            if marker in sample:
+                return False, (
+                    f"PDF contains disallowed active content "
+                    f"({marker.decode('ascii', errors='replace')})"
+                )
+        return True, "ok"
+
+    if file_type == "DOCX":
+        import zipfile
+        from io import BytesIO
+
+        try:
+            with zipfile.ZipFile(BytesIO(content)) as zf:
+                names = set(zf.namelist())
+        except zipfile.BadZipFile:
+            return False, "DOCX is not a valid ZIP archive"
+
+        for hazard in _DOCX_HAZARD_MEMBERS:
+            if hazard in names:
+                return False, f"DOCX contains macros ({hazard})"
+
+        # Any executable extension inside the archive is suspicious — there
+        # are no legitimate office documents that embed these.
+        blocked_exts = (".exe", ".bat", ".cmd", ".com", ".scr", ".vbs", ".js", ".jse", ".ps1")
+        for name in names:
+            lowered = name.lower()
+            if lowered.endswith(blocked_exts):
+                return False, f"DOCX embeds a disallowed file type: {name}"
+
+        # ActiveX membership is a strong signal — XLSX uses similar folders
+        # but our pipeline only accepts DOCX so reject on sight.
+        if any(n.startswith("word/activeX/") for n in names):
+            return False, "DOCX contains ActiveX controls"
+
+        return True, "ok"
+
+    # Other file types have no additional scan defined — return ok so the
+    # caller treats them like before.
+    return True, "ok"
+
+
+# ---------------------------------------------------------------------------
 # Filename sanitization (path-traversal prevention)
 # ---------------------------------------------------------------------------
 

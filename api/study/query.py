@@ -66,6 +66,10 @@ async def query_study_materials(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid query parameters"
         )
     except Exception as exc:
+        # Last-resort catch: the RAG engine aggregates DB + embedding +
+        # LLM calls, any of which may raise their own exception class.
+        # We never 500 uncontrolled on a user query — Sentry captures the
+        # traceback via the global handler + sentry_sdk integration.
         logger.exception("Error processing query: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

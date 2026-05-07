@@ -4,7 +4,15 @@ import { Layout } from '../components/Layout';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../lib/api';
 import type { Document, Flashcard, ChatSession } from '../types/index';
-import { timeAgo, getDocMeta, getStatusMeta, StatCard, graphCardStyle, MODE_CHIP, MODE_LABELS } from '../features/home/index';
+import {
+  timeAgo,
+  getDocMeta,
+  getStatusMeta,
+  StatCard,
+  graphCardStyle,
+  MODE_CHIP,
+  MODE_LABELS,
+} from '../features/home/index';
 
 export const Home = () => {
   const { user } = useAuth();
@@ -61,17 +69,11 @@ export const Home = () => {
           )}
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
-          <Link
-            to="/study"
-            className="btn btn-secondary btn-md"
-          >
+          <Link to="/study" className="btn btn-secondary btn-md">
             <span className="material-symbols-outlined text-[17px]">chat</span>
             Study
           </Link>
-          <Link
-            to="/documents"
-            className="btn btn-primary btn-md"
-          >
+          <Link to="/documents" className="btn btn-primary btn-md">
             <span className="material-symbols-outlined text-[17px]">upload_file</span>
             Upload
           </Link>
@@ -82,7 +84,10 @@ export const Home = () => {
       {isNewUser && (
         <section className="mb-8 p-7" style={{ ...graphCardStyle, borderRadius: 3 }}>
           <div className="flex items-start gap-5">
-            <div className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'rgba(26,58,92,0.12)' }}>
+            <div
+              className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0"
+              style={{ backgroundColor: 'rgba(26,58,92,0.12)' }}
+            >
               <span
                 className="material-symbols-outlined text-primary text-2xl"
                 style={{ fontVariationSettings: "'FILL' 1" }}
@@ -91,9 +96,13 @@ export const Home = () => {
               </span>
             </div>
             <div className="flex-1">
-              <h2 className="font-semibold text-on-surface text-base mb-1">Welcome to StudyForesight</h2>
+              <h2 className="font-semibold text-on-surface text-base mb-1">
+                Welcome to StudyForesight
+              </h2>
               <p className="text-sm text-on-surface-variant leading-relaxed mb-5 max-w-prose">
-                Upload a document to get started — StudyForesight will extract key concepts, generate flashcards with spaced repetition scheduling, and let you chat with your notes using AI.
+                Upload a document to get started — StudyForesight will extract key concepts,
+                generate flashcards with spaced repetition scheduling, and let you chat with your
+                notes using AI.
               </p>
               <div className="flex items-center gap-3 flex-wrap">
                 <Link to="/documents" className="btn btn-primary btn-md">
@@ -173,10 +182,15 @@ export const Home = () => {
 
       {/* ── Two-column content area ─────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-
         {/* ── Recent documents — col-span-3 ──────────────────────────── */}
-        <section className="lg:col-span-3 overflow-hidden" style={{ ...graphCardStyle, borderRadius: 3 }}>
-          <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: '1px solid #e0d9c8' }}>
+        <section
+          className="lg:col-span-3 overflow-hidden"
+          style={{ ...graphCardStyle, borderRadius: 3 }}
+        >
+          <div
+            className="flex items-center justify-between px-6 py-4"
+            style={{ borderBottom: '1px solid #e0d9c8' }}
+          >
             <h2 className="text-sm retro-heading">Recent Documents</h2>
             <Link
               to="/documents"
@@ -189,7 +203,7 @@ export const Home = () => {
 
           {loading ? (
             <div className="divide-y" style={{ borderColor: '#e0d9c8' }}>
-              {[1, 2, 3].map(i => (
+              {[1, 2, 3].map((i) => (
                 <div key={i} className="flex items-center gap-4 px-6 py-4">
                   <div className="skeleton w-10 h-11 rounded-lg flex-shrink-0" />
                   <div className="flex-1 space-y-2">
@@ -201,11 +215,21 @@ export const Home = () => {
             </div>
           ) : recentDocs.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center px-6">
-              <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-4" style={{ backgroundColor: '#e5e0cc' }}>
-                <span className="material-symbols-outlined text-2xl" style={{ color: '#8a7f6e' }}>folder_open</span>
+              <div
+                className="w-14 h-14 rounded-2xl flex items-center justify-center mb-4"
+                style={{ backgroundColor: '#e5e0cc' }}
+              >
+                <span
+                  className="material-symbols-outlined text-2xl"
+                  style={{ color: 'var(--retro-muted)' }}
+                >
+                  folder_open
+                </span>
               </div>
               <p className="font-semibold text-on-surface-variant text-sm">No documents yet</p>
-              <p className="text-xs text-on-surface-variant/60 mt-1 max-w-xs">Upload a PDF, DOCX, or text file to start generating flashcards.</p>
+              <p className="text-xs text-on-surface-variant/60 mt-1 max-w-xs">
+                Upload a PDF, DOCX, or text file to start generating flashcards.
+              </p>
               <Link to="/documents" className="btn btn-primary btn-sm mt-5">
                 <span className="material-symbols-outlined text-[15px]">upload_file</span>
                 Upload document
@@ -213,7 +237,7 @@ export const Home = () => {
             </div>
           ) : (
             <div className="divide-y" style={{ borderColor: '#e0d9c8' }}>
-              {recentDocs.map(doc => {
+              {recentDocs.map((doc) => {
                 const { icon, bg, text } = getDocMeta(doc.fileType);
                 const { label, chip } = getStatusMeta(doc.processingStatus);
                 return (
@@ -221,16 +245,27 @@ export const Home = () => {
                     key={doc.documentId}
                     className="flex items-center gap-4 px-6 py-4 hover:bg-black/5 transition-colors group cursor-default"
                   >
-                    <div className={`w-10 h-11 rounded-lg flex items-center justify-center flex-shrink-0 ${bg}`}>
-                      <span className={`material-symbols-outlined text-[19px] ${text}`}>{icon}</span>
+                    <div
+                      className={`w-10 h-11 rounded-lg flex items-center justify-center flex-shrink-0 ${bg}`}
+                    >
+                      <span className={`material-symbols-outlined text-[19px] ${text}`}>
+                        {icon}
+                      </span>
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-on-surface truncate" title={doc.title}>
+                      <p
+                        className="text-sm font-semibold text-on-surface truncate"
+                        title={doc.title}
+                      >
                         {doc.title}
                       </p>
-                      <p className="text-xs text-on-surface-variant mt-0.5">{timeAgo(doc.createdAt)}</p>
+                      <p className="text-xs text-on-surface-variant mt-0.5">
+                        {timeAgo(doc.createdAt)}
+                      </p>
                     </div>
-                    <span className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full flex-shrink-0 ${chip}`}>
+                    <span
+                      className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full flex-shrink-0 ${chip}`}
+                    >
                       {label}
                     </span>
                   </div>
@@ -251,11 +286,23 @@ export const Home = () => {
 
         {/* ── Right column — col-span-2 ────────────────────────────── */}
         <div className="lg:col-span-2 space-y-4">
-
           {/* ── Flashcard CTA ──────────────────────────────────────── */}
-          <section className="p-6 relative overflow-hidden" style={{ backgroundColor: '#1e3320', borderRadius: 3, boxShadow: '2px 3px 8px rgba(0,0,0,0.15)' }}>
-            <div className="absolute -top-8 -right-8 w-32 h-32 rounded-full pointer-events-none" style={{ backgroundColor: 'rgba(255,255,255,0.04)' }} />
-            <div className="absolute -bottom-10 -left-6 w-28 h-28 rounded-full pointer-events-none" style={{ backgroundColor: 'rgba(255,255,255,0.04)' }} />
+          <section
+            className="p-6 relative overflow-hidden"
+            style={{
+              backgroundColor: '#1e3320',
+              borderRadius: 3,
+              boxShadow: '2px 3px 8px rgba(0,0,0,0.15)',
+            }}
+          >
+            <div
+              className="absolute -top-8 -right-8 w-32 h-32 rounded-full pointer-events-none"
+              style={{ backgroundColor: 'rgba(255,255,255,0.04)' }}
+            />
+            <div
+              className="absolute -bottom-10 -left-6 w-28 h-28 rounded-full pointer-events-none"
+              style={{ backgroundColor: 'rgba(255,255,255,0.04)' }}
+            />
             <div className="relative">
               <span
                 className="material-symbols-outlined text-3xl mb-3 block"
@@ -263,12 +310,20 @@ export const Home = () => {
               >
                 quiz
               </span>
-              <h3 className="font-bold text-lg leading-tight mb-1 retro-heading" style={{ color: '#f0f0e0' }}>
-                {loading ? '…' : dueCount > 0
-                  ? `${dueCount} card${dueCount !== 1 ? 's' : ''} to review`
-                  : 'All caught up'}
+              <h3
+                className="font-bold text-lg leading-tight mb-1 retro-heading"
+                style={{ color: '#f0f0e0' }}
+              >
+                {loading
+                  ? '…'
+                  : dueCount > 0
+                    ? `${dueCount} card${dueCount !== 1 ? 's' : ''} to review`
+                    : 'All caught up'}
               </h3>
-              <p className="text-sm leading-relaxed mb-4 retro-label" style={{ color: 'rgba(240,240,224,0.7)' }}>
+              <p
+                className="text-sm leading-relaxed mb-4 retro-label"
+                style={{ color: 'rgba(240,240,224,0.7)' }}
+              >
                 {dueCount > 0
                   ? 'Your spaced repetition queue is ready. Review now to lock in your learning.'
                   : 'No flashcards are due right now. Check back later or generate new cards.'}
@@ -276,7 +331,11 @@ export const Home = () => {
               <Link
                 to="/flashcards"
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors"
-                style={{ backgroundColor: 'rgba(255,255,255,0.15)', color: '#f0f0e0', fontFamily: "'Patrick Hand', cursive" }}
+                style={{
+                  backgroundColor: 'rgba(255,255,255,0.15)',
+                  color: '#f0f0e0',
+                  fontFamily: "'Patrick Hand', cursive",
+                }}
               >
                 {dueCount > 0 ? 'Start review' : 'Browse flashcards'}
                 <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
@@ -286,7 +345,10 @@ export const Home = () => {
 
           {/* ── Recent sessions ────────────────────────────────────── */}
           <section className="overflow-hidden" style={{ ...graphCardStyle, borderRadius: 3 }}>
-            <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid #e0d9c8' }}>
+            <div
+              className="flex items-center justify-between px-5 py-4"
+              style={{ borderBottom: '1px solid #e0d9c8' }}
+            >
               <h2 className="text-sm retro-heading">Recent Sessions</h2>
               <Link
                 to="/history"
@@ -299,7 +361,9 @@ export const Home = () => {
 
             {loading ? (
               <div className="p-3 space-y-2">
-                {[1, 2].map(i => <div key={i} className="skeleton h-14 w-full rounded-xl" />)}
+                {[1, 2].map((i) => (
+                  <div key={i} className="skeleton h-14 w-full rounded-xl" />
+                ))}
               </div>
             ) : sessions.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-10 text-center px-5">
@@ -313,7 +377,7 @@ export const Home = () => {
               </div>
             ) : (
               <div className="p-2 space-y-0.5">
-                {sessions.map(session => {
+                {sessions.map((session) => {
                   const modeKey = session.tutoringMode?.toLowerCase() ?? '';
                   const modeLabel = MODE_LABELS[modeKey] ?? 'Chat';
                   const modeChip = MODE_CHIP[modeKey] ?? 'chip-muted';
@@ -324,8 +388,16 @@ export const Home = () => {
                       to={`/study?session=${session.sessionId}`}
                       className="flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-black/5 transition-colors group"
                     >
-                      <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'rgba(26,58,92,0.1)' }}>
-                        <span className="material-symbols-outlined text-[16px]" style={{ color: '#1a3a5c' }}>chat</span>
+                      <div
+                        className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0"
+                        style={{ backgroundColor: 'rgba(26,58,92,0.1)' }}
+                      >
+                        <span
+                          className="material-symbols-outlined text-[16px]"
+                          style={{ color: 'var(--retro-navy)' }}
+                        >
+                          chat
+                        </span>
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold text-on-surface truncate">
@@ -333,7 +405,9 @@ export const Home = () => {
                         </p>
                         <p className="text-xs text-on-surface-variant">{timeAgo(dateStr)}</p>
                       </div>
-                      <span className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full flex-shrink-0 ${modeChip}`}>
+                      <span
+                        className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full flex-shrink-0 ${modeChip}`}
+                      >
                         {modeLabel}
                       </span>
                     </Link>

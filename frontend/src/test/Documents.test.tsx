@@ -38,7 +38,7 @@ const renderDocuments = () => {
           <Documents />
         </AuthProvider>
       </BrowserRouter>
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
 };
 

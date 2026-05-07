@@ -5,7 +5,7 @@ import type { StudyPack as StudyPackType, PackMember } from '../../types/index';
 // ── Shared retro style constants ─────────────────────────────────────────────
 
 export const graphCardStyle: React.CSSProperties = {
-  backgroundColor: '#f8f7ee',
+  backgroundColor: 'var(--retro-graph-bg)',
   backgroundImage: [
     'linear-gradient(rgba(99,102,241,0.12) 1px, transparent 1px)',
     'linear-gradient(to right, rgba(99,102,241,0.12) 1px, transparent 1px)',
@@ -17,8 +17,8 @@ export const graphCardStyle: React.CSSProperties = {
 };
 
 export const stickyYellowBtn: React.CSSProperties = {
-  backgroundColor: '#fef08a',
-  color: '#1c1410',
+  backgroundColor: 'var(--retro-sticky-yellow)',
+  color: 'var(--retro-ink)',
   boxShadow: '2px 3px 0 rgba(0,0,0,0.18)',
   borderRadius: 3,
   fontFamily: "'Patrick Hand', cursive",
@@ -35,7 +35,7 @@ export const stickyYellowBtn: React.CSSProperties = {
 
 export const outlineBtn: React.CSSProperties = {
   backgroundColor: 'transparent',
-  color: '#1a3a5c',
+  color: 'var(--retro-navy)',
   border: '1.5px solid #1a3a5c',
   borderRadius: 3,
   fontFamily: "'Patrick Hand', cursive",
@@ -51,7 +51,7 @@ export const outlineBtn: React.CSSProperties = {
 
 export const redBtn: React.CSSProperties = {
   backgroundColor: 'transparent',
-  color: '#c0392b',
+  color: 'var(--retro-marker)',
   border: '1.5px solid #c0392b',
   borderRadius: 3,
   fontFamily: "'Patrick Hand', cursive",
@@ -68,8 +68,11 @@ export const redBtn: React.CSSProperties = {
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 export function getInitials(email: string): string {
-  const parts = email.split('@')[0].split(/[._-]/);
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  const local = email.split('@')[0] ?? email;
+  const parts = local.split(/[._-]/);
+  const first = parts[0];
+  const second = parts[1];
+  if (first && second) return (first.charAt(0) + second.charAt(0)).toUpperCase();
   return email.slice(0, 2).toUpperCase();
 }
 
@@ -95,7 +98,9 @@ export function ModalOverlay({
 }) {
   // Close on Escape
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
   }, [onClose]);
@@ -106,7 +111,9 @@ export function ModalOverlay({
       aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ backgroundColor: 'rgba(28,20,16,0.55)', backdropFilter: 'blur(2px)' }}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       {children}
     </div>
@@ -133,7 +140,10 @@ export function CreatePackModal({
     setLoading(true);
     setError(null);
     try {
-      const pack = await api.createStudyPack({ name: name.trim(), description: description.trim() || undefined });
+      const pack = await api.createStudyPack({
+        name: name.trim(),
+        description: description.trim() || undefined,
+      });
       onCreated(pack);
     } catch {
       setError('Failed to create pack. Please try again.');
@@ -147,8 +157,8 @@ export function CreatePackModal({
     padding: '0.5rem 0.75rem',
     border: '1.5px solid #d4cdb8',
     borderRadius: 3,
-    backgroundColor: '#faf9f0',
-    color: '#1c1410',
+    backgroundColor: 'var(--retro-cream)',
+    color: 'var(--retro-ink)',
     fontFamily: "'Patrick Hand', cursive",
     fontSize: '0.95rem',
     outline: 'none',
@@ -162,13 +172,26 @@ export function CreatePackModal({
         className="p-6"
       >
         <div className="flex items-center justify-between mb-5">
-          <h2 style={{ fontFamily: "'Kalam', cursive", fontWeight: 700, fontSize: '1.4rem', color: '#1a3a5c' }}>
+          <h2
+            style={{
+              fontFamily: "'Kalam', cursive",
+              fontWeight: 700,
+              fontSize: '1.4rem',
+              color: 'var(--retro-navy)',
+            }}
+          >
             Create a Pack
           </h2>
           <button
             onClick={onClose}
             aria-label="Close modal"
-            style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#8a7f6e', padding: 4 }}
+            style={{
+              cursor: 'pointer',
+              background: 'none',
+              border: 'none',
+              color: 'var(--retro-muted)',
+              padding: 4,
+            }}
             className="hover:opacity-70 transition-opacity"
           >
             <span className="material-symbols-outlined text-[20px]">close</span>
@@ -178,7 +201,12 @@ export function CreatePackModal({
         {error && (
           <p
             className="mb-4 text-sm px-3 py-2 rounded"
-            style={{ backgroundColor: '#fee2e2', color: '#991b1b', border: '1px solid #fca5a5', fontFamily: "'Patrick Hand', cursive" }}
+            style={{
+              backgroundColor: '#fee2e2',
+              color: '#991b1b',
+              border: '1px solid #fca5a5',
+              fontFamily: "'Patrick Hand', cursive",
+            }}
           >
             {error}
           </p>
@@ -188,9 +216,15 @@ export function CreatePackModal({
           <div>
             <label
               htmlFor="pack-name"
-              style={{ fontFamily: "'Patrick Hand', cursive", fontSize: '0.85rem', color: '#3d2c22', display: 'block', marginBottom: 4 }}
+              style={{
+                fontFamily: "'Patrick Hand', cursive",
+                fontSize: '0.85rem',
+                color: 'var(--retro-ink-light)',
+                display: 'block',
+                marginBottom: 4,
+              }}
             >
-              Pack Name <span style={{ color: '#c0392b' }}>*</span>
+              Pack Name <span style={{ color: 'var(--retro-marker)' }}>*</span>
             </label>
             <input
               id="pack-name"
@@ -198,30 +232,45 @@ export function CreatePackModal({
               required
               maxLength={60}
               value={name}
-              onChange={e => setName(e.target.value)}
+              onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Biology Study Squad"
               style={inputStyle}
-              onFocus={e => { e.currentTarget.style.borderColor = '#1a3a5c'; }}
-              onBlur={e => { e.currentTarget.style.borderColor = '#d4cdb8'; }}
+              onFocus={(e) => {
+                e.currentTarget.style.borderColor = 'var(--retro-navy)';
+              }}
+              onBlur={(e) => {
+                e.currentTarget.style.borderColor = 'var(--retro-tan)';
+              }}
             />
           </div>
           <div>
             <label
               htmlFor="pack-description"
-              style={{ fontFamily: "'Patrick Hand', cursive", fontSize: '0.85rem', color: '#3d2c22', display: 'block', marginBottom: 4 }}
+              style={{
+                fontFamily: "'Patrick Hand', cursive",
+                fontSize: '0.85rem',
+                color: 'var(--retro-ink-light)',
+                display: 'block',
+                marginBottom: 4,
+              }}
             >
-              Description <span style={{ color: '#8a7f6e', fontSize: '0.8rem' }}>(optional)</span>
+              Description{' '}
+              <span style={{ color: 'var(--retro-muted)', fontSize: '0.8rem' }}>(optional)</span>
             </label>
             <textarea
               id="pack-description"
               rows={3}
               maxLength={200}
               value={description}
-              onChange={e => setDescription(e.target.value)}
+              onChange={(e) => setDescription(e.target.value)}
               placeholder="What are you studying together?"
               style={{ ...inputStyle, resize: 'vertical', minHeight: 72 }}
-              onFocus={e => { e.currentTarget.style.borderColor = '#1a3a5c'; }}
-              onBlur={e => { e.currentTarget.style.borderColor = '#d4cdb8'; }}
+              onFocus={(e) => {
+                e.currentTarget.style.borderColor = 'var(--retro-navy)';
+              }}
+              onBlur={(e) => {
+                e.currentTarget.style.borderColor = 'var(--retro-tan)';
+              }}
             />
           </div>
           <div className="flex gap-3 pt-1">
@@ -232,12 +281,14 @@ export function CreatePackModal({
                 ...stickyYellowBtn,
                 flex: 1,
                 justifyContent: 'center',
-                opacity: (loading || !name.trim()) ? 0.6 : 1,
+                opacity: loading || !name.trim() ? 0.6 : 1,
               }}
             >
               {loading ? (
                 <>
-                  <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+                  <span className="material-symbols-outlined text-[16px] animate-spin">
+                    progress_activity
+                  </span>
                   Creating…
                 </>
               ) : (
@@ -292,13 +343,26 @@ export function JoinPackModal({
         className="p-6"
       >
         <div className="flex items-center justify-between mb-5">
-          <h2 style={{ fontFamily: "'Kalam', cursive", fontWeight: 700, fontSize: '1.4rem', color: '#1a3a5c' }}>
+          <h2
+            style={{
+              fontFamily: "'Kalam', cursive",
+              fontWeight: 700,
+              fontSize: '1.4rem',
+              color: 'var(--retro-navy)',
+            }}
+          >
             Join a Pack
           </h2>
           <button
             onClick={onClose}
             aria-label="Close modal"
-            style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#8a7f6e', padding: 4 }}
+            style={{
+              cursor: 'pointer',
+              background: 'none',
+              border: 'none',
+              color: 'var(--retro-muted)',
+              padding: 4,
+            }}
             className="hover:opacity-70 transition-opacity"
           >
             <span className="material-symbols-outlined text-[20px]">close</span>
@@ -308,7 +372,12 @@ export function JoinPackModal({
         {error && (
           <p
             className="mb-4 text-sm px-3 py-2 rounded"
-            style={{ backgroundColor: '#fee2e2', color: '#991b1b', border: '1px solid #fca5a5', fontFamily: "'Patrick Hand', cursive" }}
+            style={{
+              backgroundColor: '#fee2e2',
+              color: '#991b1b',
+              border: '1px solid #fca5a5',
+              fontFamily: "'Patrick Hand', cursive",
+            }}
           >
             {error}
           </p>
@@ -318,9 +387,15 @@ export function JoinPackModal({
           <div>
             <label
               htmlFor="invite-code"
-              style={{ fontFamily: "'Patrick Hand', cursive", fontSize: '0.85rem', color: '#3d2c22', display: 'block', marginBottom: 4 }}
+              style={{
+                fontFamily: "'Patrick Hand', cursive",
+                fontSize: '0.85rem',
+                color: 'var(--retro-ink-light)',
+                display: 'block',
+                marginBottom: 4,
+              }}
             >
-              Invite Code <span style={{ color: '#c0392b' }}>*</span>
+              Invite Code <span style={{ color: 'var(--retro-marker)' }}>*</span>
             </label>
             <input
               id="invite-code"
@@ -328,15 +403,15 @@ export function JoinPackModal({
               required
               maxLength={8}
               value={code}
-              onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
               placeholder="ABCD1234"
               style={{
                 width: '100%',
                 padding: '0.6rem 0.75rem',
                 border: '1.5px solid #d4cdb8',
                 borderRadius: 3,
-                backgroundColor: '#faf9f0',
-                color: '#1c1410',
+                backgroundColor: 'var(--retro-cream)',
+                color: 'var(--retro-ink)',
                 fontFamily: "'Patrick Hand', cursive",
                 fontSize: '1.3rem',
                 letterSpacing: '0.2em',
@@ -344,10 +419,21 @@ export function JoinPackModal({
                 textAlign: 'center',
                 transition: 'border-color 150ms ease',
               }}
-              onFocus={e => { e.currentTarget.style.borderColor = '#1a3a5c'; }}
-              onBlur={e => { e.currentTarget.style.borderColor = '#d4cdb8'; }}
+              onFocus={(e) => {
+                e.currentTarget.style.borderColor = 'var(--retro-navy)';
+              }}
+              onBlur={(e) => {
+                e.currentTarget.style.borderColor = 'var(--retro-tan)';
+              }}
             />
-            <p style={{ fontFamily: "'Patrick Hand', cursive", fontSize: '0.78rem', color: '#8a7f6e', marginTop: 4 }}>
+            <p
+              style={{
+                fontFamily: "'Patrick Hand', cursive",
+                fontSize: '0.78rem',
+                color: 'var(--retro-muted)',
+                marginTop: 4,
+              }}
+            >
               Enter the 8-character code shared by your pack leader.
             </p>
           </div>
@@ -359,12 +445,14 @@ export function JoinPackModal({
                 ...stickyYellowBtn,
                 flex: 1,
                 justifyContent: 'center',
-                opacity: (loading || code.trim().length !== 8) ? 0.6 : 1,
+                opacity: loading || code.trim().length !== 8 ? 0.6 : 1,
               }}
             >
               {loading ? (
                 <>
-                  <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+                  <span className="material-symbols-outlined text-[16px] animate-spin">
+                    progress_activity
+                  </span>
                   Joining…
                 </>
               ) : (
@@ -397,8 +485,8 @@ export function MemberAvatar({ member, size = 28 }: { member: PackMember; size?:
           width: size,
           height: size,
           borderRadius: '50%',
-          backgroundColor: '#bae6fd',
-          color: '#1a3a5c',
+          backgroundColor: 'var(--retro-sticky-blue)',
+          color: 'var(--retro-navy)',
           fontFamily: "'Patrick Hand', cursive",
           fontSize: size * 0.38,
           fontWeight: 700,
@@ -419,7 +507,7 @@ export function MemberAvatar({ member, size = 28 }: { member: PackMember; size?:
           width: size * 0.35,
           height: size * 0.35,
           borderRadius: '50%',
-          backgroundColor: member.hasStudiedToday ? '#16a34a' : '#c0392b',
+          backgroundColor: member.hasStudiedToday ? '#16a34a' : 'var(--retro-marker)',
           border: '1.5px solid #f8f7ee',
         }}
       />
@@ -448,7 +536,7 @@ export function PackCard({
   const isOwner = pack.myRole === 'owner';
 
   const cardRotation = pack.packId
-    ? (parseInt(pack.packId.replace(/\D/g, '').slice(-3) || '0', 10) % 3 - 1) * 0.6
+    ? ((parseInt(pack.packId.replace(/\D/g, '').slice(-3) || '0', 10) % 3) - 1) * 0.6
     : 0;
 
   return (
@@ -466,7 +554,12 @@ export function PackCard({
       tabIndex={0}
       role="button"
       aria-label={`View details for ${pack.name}`}
-      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(); } }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
     >
       {/* Tape strip at top */}
       <div
@@ -491,7 +584,7 @@ export function PackCard({
             fontFamily: "'Kalam', cursive",
             fontWeight: 700,
             fontSize: '1.25rem',
-            color: '#1a3a5c',
+            color: 'var(--retro-navy)',
             marginBottom: 4,
             lineHeight: 1.2,
           }}
@@ -503,7 +596,7 @@ export function PackCard({
             style={{
               fontFamily: "'Patrick Hand', cursive",
               fontSize: '0.82rem',
-              color: '#3d2c22',
+              color: 'var(--retro-ink-light)',
               marginBottom: 8,
               opacity: 0.8,
               lineHeight: 1.4,
@@ -522,22 +615,34 @@ export function PackCard({
               gap: 6,
               padding: '4px 12px',
               borderRadius: 3,
-              backgroundColor: streakActive ? '#1e3320' : '#fda4af',
-              color: streakActive ? '#faf9f0' : '#1c1410',
+              backgroundColor: streakActive ? '#1e3320' : 'var(--retro-sticky-pink)',
+              color: streakActive ? 'var(--retro-cream)' : 'var(--retro-ink)',
               fontFamily: "'Kalam', cursive",
               fontWeight: 700,
               fontSize: '1.5rem',
               boxShadow: streakActive ? 'inset 0 1px 0 rgba(255,255,255,0.06)' : 'none',
             }}
           >
-            <span className="material-symbols-outlined text-[20px]" style={{ color: streakActive ? '#fbbf24' : '#c0392b', fontVariationSettings: "'FILL' 1" }}>
+            <span
+              className="material-symbols-outlined text-[20px]"
+              style={{
+                color: streakActive ? '#fbbf24' : 'var(--retro-marker)',
+                fontVariationSettings: "'FILL' 1",
+              }}
+            >
               local_fire_department
             </span>
             {pack.currentStreak}
           </div>
-          <div style={{ fontFamily: "'Patrick Hand', cursive", fontSize: '0.8rem', color: '#3d2c22' }}>
+          <div
+            style={{
+              fontFamily: "'Patrick Hand', cursive",
+              fontSize: '0.8rem',
+              color: 'var(--retro-ink-light)',
+            }}
+          >
             <div>{streakActive ? 'day streak' : 'streak broken'}</div>
-            <div style={{ color: '#8a7f6e' }}>best: {pack.longestStreak}d</div>
+            <div style={{ color: 'var(--retro-muted)' }}>best: {pack.longestStreak}d</div>
           </div>
         </div>
 
@@ -550,29 +655,38 @@ export function PackCard({
               alignItems: 'center',
               gap: 4,
               padding: '2px 8px',
-              backgroundColor: '#bae6fd',
-              color: '#1a3a5c',
+              backgroundColor: 'var(--retro-sticky-blue)',
+              color: 'var(--retro-navy)',
               borderRadius: 3,
               fontFamily: "'Patrick Hand', cursive",
               fontSize: '0.78rem',
               fontWeight: 700,
             }}
           >
-            <span className="material-symbols-outlined text-[13px]" style={{ fontVariationSettings: "'FILL' 1" }}>group</span>
+            <span
+              className="material-symbols-outlined text-[13px]"
+              style={{ fontVariationSettings: "'FILL' 1" }}
+            >
+              group
+            </span>
             {pack.memberCount} member{pack.memberCount !== 1 ? 's' : ''}
           </span>
 
           {/* Invite code */}
           <button
-            onClick={e => { e.stopPropagation(); onCopy(pack.inviteCode); }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onCopy(pack.inviteCode);
+            }}
             aria-label={`Copy invite code ${pack.inviteCode}`}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: 4,
               padding: '2px 8px',
-              backgroundColor: copiedCode === pack.inviteCode ? '#bbf7d0' : '#fef08a',
-              color: copiedCode === pack.inviteCode ? '#14532d' : '#1c1410',
+              backgroundColor:
+                copiedCode === pack.inviteCode ? '#bbf7d0' : 'var(--retro-sticky-yellow)',
+              color: copiedCode === pack.inviteCode ? '#14532d' : 'var(--retro-ink)',
               borderRadius: 3,
               fontFamily: "'Patrick Hand', cursive",
               fontSize: '0.78rem',
@@ -594,7 +708,7 @@ export function PackCard({
         {/* Member avatars */}
         {pack.members && pack.members.length > 0 && (
           <div className="flex items-center gap-1.5 mb-4" aria-label="Pack members">
-            {pack.members.slice(0, 7).map(m => (
+            {pack.members.slice(0, 7).map((m) => (
               <MemberAvatar key={m.userId} member={m} size={28} />
             ))}
             {pack.members.length > 7 && (
@@ -603,8 +717,8 @@ export function PackCard({
                   width: 28,
                   height: 28,
                   borderRadius: '50%',
-                  backgroundColor: '#ede9d8',
-                  color: '#3d2c22',
+                  backgroundColor: 'var(--retro-paper-darker)',
+                  color: 'var(--retro-ink-light)',
                   fontFamily: "'Patrick Hand', cursive",
                   fontSize: 10,
                   fontWeight: 700,
@@ -624,14 +738,17 @@ export function PackCard({
         <div
           className="flex items-center justify-between pt-3"
           style={{ borderTop: '1px dashed #d4cdb8' }}
-          onClick={e => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
         >
           <button
-            onClick={e => { e.stopPropagation(); onSelect(); }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect();
+            }}
             style={{
               fontFamily: "'Patrick Hand', cursive",
               fontSize: '0.83rem',
-              color: '#1a3a5c',
+              color: 'var(--retro-navy)',
               background: 'none',
               border: 'none',
               cursor: 'pointer',
@@ -650,7 +767,10 @@ export function PackCard({
 
           {isOwner ? (
             <button
-              onClick={e => { e.stopPropagation(); onDelete(); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete();
+              }}
               style={redBtn}
               aria-label={`Delete pack ${pack.name}`}
             >
@@ -659,7 +779,10 @@ export function PackCard({
             </button>
           ) : (
             <button
-              onClick={e => { e.stopPropagation(); onLeave(); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onLeave();
+              }}
               style={redBtn}
               aria-label={`Leave pack ${pack.name}`}
             >
@@ -686,9 +809,14 @@ export function PackCardSkeleton() {
         <div className="skeleton h-5 w-16 rounded" />
       </div>
       <div className="flex gap-1.5 mb-4">
-        {[1, 2, 3].map(i => <div key={i} className="skeleton rounded-full" style={{ width: 28, height: 28 }} />)}
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="skeleton rounded-full" style={{ width: 28, height: 28 }} />
+        ))}
       </div>
-      <div className="skeleton h-4 w-full rounded mt-2" style={{ borderTop: '1px dashed #d4cdb8' }} />
+      <div
+        className="skeleton h-4 w-full rounded mt-2"
+        style={{ borderTop: '1px dashed #d4cdb8' }}
+      />
     </div>
   );
 }
@@ -711,7 +839,7 @@ export function PackDetailPanel({
   const [refreshing, setRefreshing] = useState(false);
   const [copied, setCopied] = useState(false);
   const isOwner = pack.myRole === 'owner';
-  const studiedCount = pack.members.filter(m => m.hasStudiedToday).length;
+  const studiedCount = pack.members.filter((m) => m.hasStudiedToday).length;
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -749,14 +877,21 @@ export function PackDetailPanel({
                 fontFamily: "'Kalam', cursive",
                 fontWeight: 700,
                 fontSize: '1.3rem',
-                color: '#1a3a5c',
+                color: 'var(--retro-navy)',
                 lineHeight: 1.2,
               }}
             >
               {pack.name}
             </h2>
             {pack.description && (
-              <p style={{ fontFamily: "'Patrick Hand', cursive", fontSize: '0.82rem', color: '#3d2c22', marginTop: 2 }}>
+              <p
+                style={{
+                  fontFamily: "'Patrick Hand', cursive",
+                  fontSize: '0.82rem',
+                  color: 'var(--retro-ink-light)',
+                  marginTop: 2,
+                }}
+              >
                 {pack.description}
               </p>
             )}
@@ -764,7 +899,14 @@ export function PackDetailPanel({
           <button
             onClick={onClose}
             aria-label="Close details panel"
-            style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#8a7f6e', padding: 4, flexShrink: 0 }}
+            style={{
+              cursor: 'pointer',
+              background: 'none',
+              border: 'none',
+              color: 'var(--retro-muted)',
+              padding: 4,
+              flexShrink: 0,
+            }}
             className="hover:opacity-70 transition-opacity"
           >
             <span className="material-symbols-outlined text-[20px]">close</span>
@@ -774,7 +916,7 @@ export function PackDetailPanel({
         {/* Streak summary */}
         <div
           style={{
-            backgroundColor: pack.currentStreak > 0 ? '#1e3320' : '#fda4af',
+            backgroundColor: pack.currentStreak > 0 ? '#1e3320' : 'var(--retro-sticky-pink)',
             borderRadius: 3,
             padding: '12px 16px',
             marginBottom: 16,
@@ -784,7 +926,10 @@ export function PackDetailPanel({
             <div className="flex items-center gap-2">
               <span
                 className="material-symbols-outlined text-[22px]"
-                style={{ color: pack.currentStreak > 0 ? '#fbbf24' : '#c0392b', fontVariationSettings: "'FILL' 1" }}
+                style={{
+                  color: pack.currentStreak > 0 ? '#fbbf24' : 'var(--retro-marker)',
+                  fontVariationSettings: "'FILL' 1",
+                }}
               >
                 local_fire_department
               </span>
@@ -794,22 +939,43 @@ export function PackDetailPanel({
                     fontFamily: "'Kalam', cursive",
                     fontWeight: 700,
                     fontSize: '1.8rem',
-                    color: pack.currentStreak > 0 ? '#faf9f0' : '#1c1410',
+                    color: pack.currentStreak > 0 ? 'var(--retro-cream)' : 'var(--retro-ink)',
                     lineHeight: 1,
                   }}
                 >
                   {pack.currentStreak}
                 </p>
-                <p style={{ fontFamily: "'Patrick Hand', cursive", fontSize: '0.8rem', color: pack.currentStreak > 0 ? 'rgba(250,249,240,0.75)' : '#3d2c22' }}>
+                <p
+                  style={{
+                    fontFamily: "'Patrick Hand', cursive",
+                    fontSize: '0.8rem',
+                    color:
+                      pack.currentStreak > 0 ? 'rgba(250,249,240,0.75)' : 'var(--retro-ink-light)',
+                  }}
+                >
                   day streak
                 </p>
               </div>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <p style={{ fontFamily: "'Kalam', cursive", fontWeight: 700, fontSize: '1.2rem', color: pack.currentStreak > 0 ? 'rgba(250,249,240,0.9)' : '#3d2c22' }}>
+              <p
+                style={{
+                  fontFamily: "'Kalam', cursive",
+                  fontWeight: 700,
+                  fontSize: '1.2rem',
+                  color:
+                    pack.currentStreak > 0 ? 'rgba(250,249,240,0.9)' : 'var(--retro-ink-light)',
+                }}
+              >
                 {pack.longestStreak}
               </p>
-              <p style={{ fontFamily: "'Patrick Hand', cursive", fontSize: '0.75rem', color: pack.currentStreak > 0 ? 'rgba(250,249,240,0.6)' : '#8a7f6e' }}>
+              <p
+                style={{
+                  fontFamily: "'Patrick Hand', cursive",
+                  fontSize: '0.75rem',
+                  color: pack.currentStreak > 0 ? 'rgba(250,249,240,0.6)' : 'var(--retro-muted)',
+                }}
+              >
                 best streak
               </p>
             </div>
@@ -819,9 +985,21 @@ export function PackDetailPanel({
         {/* Today's progress */}
         <div
           className="mb-4 p-3"
-          style={{ backgroundColor: '#f5f3e8', border: '1px solid #e0d9c8', borderRadius: 3 }}
+          style={{
+            backgroundColor: 'var(--retro-paper-dark)',
+            border: '1px solid #e0d9c8',
+            borderRadius: 3,
+          }}
         >
-          <p style={{ fontFamily: "'Patrick Hand', cursive", fontSize: '0.82rem', color: '#3d2c22', marginBottom: 6, fontWeight: 700 }}>
+          <p
+            style={{
+              fontFamily: "'Patrick Hand', cursive",
+              fontSize: '0.82rem',
+              color: 'var(--retro-ink-light)',
+              marginBottom: 6,
+              fontWeight: 700,
+            }}
+          >
             Today's Progress
           </p>
           <div className="flex items-center gap-2">
@@ -838,13 +1016,21 @@ export function PackDetailPanel({
                 style={{
                   height: '100%',
                   width: `${pack.memberCount > 0 ? (studiedCount / pack.memberCount) * 100 : 0}%`,
-                  backgroundColor: studiedCount === pack.memberCount ? '#16a34a' : '#1a3a5c',
+                  backgroundColor:
+                    studiedCount === pack.memberCount ? '#16a34a' : 'var(--retro-navy)',
                   borderRadius: 4,
                   transition: 'width 400ms ease',
                 }}
               />
             </div>
-            <span style={{ fontFamily: "'Patrick Hand', cursive", fontSize: '0.78rem', color: '#3d2c22', whiteSpace: 'nowrap' }}>
+            <span
+              style={{
+                fontFamily: "'Patrick Hand', cursive",
+                fontSize: '0.78rem',
+                color: 'var(--retro-ink-light)',
+                whiteSpace: 'nowrap',
+              }}
+            >
               {studiedCount}/{pack.memberCount}
             </span>
           </div>
@@ -852,17 +1038,25 @@ export function PackDetailPanel({
 
         {/* Member list */}
         <div className="mb-4">
-          <p style={{ fontFamily: "'Patrick Hand', cursive", fontSize: '0.82rem', color: '#3d2c22', marginBottom: 8, fontWeight: 700 }}>
+          <p
+            style={{
+              fontFamily: "'Patrick Hand', cursive",
+              fontSize: '0.82rem',
+              color: 'var(--retro-ink-light)',
+              marginBottom: 8,
+              fontWeight: 700,
+            }}
+          >
             Members
           </p>
           <div className="space-y-2">
-            {pack.members.map(member => (
+            {pack.members.map((member) => (
               <div
                 key={member.userId}
                 className="flex items-center gap-3"
                 style={{
                   padding: '7px 10px',
-                  backgroundColor: '#faf9f0',
+                  backgroundColor: 'var(--retro-cream)',
                   border: '1px solid #e0d9c8',
                   borderRadius: 3,
                 }}
@@ -873,7 +1067,7 @@ export function PackDetailPanel({
                     style={{
                       fontFamily: "'Patrick Hand', cursive",
                       fontSize: '0.87rem',
-                      color: '#1c1410',
+                      color: 'var(--retro-ink)',
                       fontWeight: 600,
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -887,8 +1081,11 @@ export function PackDetailPanel({
                 <span
                   style={{
                     padding: '2px 7px',
-                    backgroundColor: member.role === 'owner' ? '#fef08a' : '#bae6fd',
-                    color: member.role === 'owner' ? '#1c1410' : '#1a3a5c',
+                    backgroundColor:
+                      member.role === 'owner'
+                        ? 'var(--retro-sticky-yellow)'
+                        : 'var(--retro-sticky-blue)',
+                    color: member.role === 'owner' ? 'var(--retro-ink)' : 'var(--retro-navy)',
                     borderRadius: 3,
                     fontFamily: "'Patrick Hand', cursive",
                     fontSize: '0.72rem',
@@ -905,9 +1102,19 @@ export function PackDetailPanel({
                   style={{ flexShrink: 0 }}
                 >
                   {member.hasStudiedToday ? (
-                    <span className="material-symbols-outlined text-[16px]" style={{ color: '#16a34a', fontVariationSettings: "'FILL' 1" }}>check_circle</span>
+                    <span
+                      className="material-symbols-outlined text-[16px]"
+                      style={{ color: '#16a34a', fontVariationSettings: "'FILL' 1" }}
+                    >
+                      check_circle
+                    </span>
                   ) : (
-                    <span className="material-symbols-outlined text-[16px]" style={{ color: '#c0392b', fontVariationSettings: "'FILL' 1" }}>cancel</span>
+                    <span
+                      className="material-symbols-outlined text-[16px]"
+                      style={{ color: 'var(--retro-marker)', fontVariationSettings: "'FILL' 1" }}
+                    >
+                      cancel
+                    </span>
                   )}
                 </span>
               </div>
@@ -920,7 +1127,14 @@ export function PackDetailPanel({
           className="mb-4 p-3"
           style={{ backgroundColor: '#fef9c3', border: '1px dashed #d4cdb8', borderRadius: 3 }}
         >
-          <p style={{ fontFamily: "'Patrick Hand', cursive", fontSize: '0.78rem', color: '#3d2c22', marginBottom: 4 }}>
+          <p
+            style={{
+              fontFamily: "'Patrick Hand', cursive",
+              fontSize: '0.78rem',
+              color: 'var(--retro-ink-light)',
+              marginBottom: 4,
+            }}
+          >
             Invite Code
           </p>
           <div className="flex items-center gap-2">
@@ -929,7 +1143,7 @@ export function PackDetailPanel({
                 fontFamily: "'Patrick Hand', cursive",
                 fontSize: '1.4rem',
                 fontWeight: 700,
-                color: '#1a3a5c',
+                color: 'var(--retro-navy)',
                 letterSpacing: '0.18em',
                 flex: 1,
               }}
@@ -943,11 +1157,13 @@ export function PackDetailPanel({
                 ...stickyYellowBtn,
                 padding: '5px 10px',
                 fontSize: '0.8rem',
-                backgroundColor: copied ? '#bbf7d0' : '#fef08a',
-                color: copied ? '#14532d' : '#1c1410',
+                backgroundColor: copied ? '#bbf7d0' : 'var(--retro-sticky-yellow)',
+                color: copied ? '#14532d' : 'var(--retro-ink)',
               }}
             >
-              <span className="material-symbols-outlined text-[14px]">{copied ? 'check' : 'content_copy'}</span>
+              <span className="material-symbols-outlined text-[14px]">
+                {copied ? 'check' : 'content_copy'}
+              </span>
               {copied ? 'Copied!' : 'Copy'}
             </button>
           </div>
@@ -967,7 +1183,9 @@ export function PackDetailPanel({
           >
             {refreshing ? (
               <>
-                <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+                <span className="material-symbols-outlined text-[16px] animate-spin">
+                  progress_activity
+                </span>
                 Refreshing…
               </>
             ) : (
@@ -1046,7 +1264,7 @@ export function EmptyState({
           fontFamily: "'Kalam', cursive",
           fontWeight: 700,
           fontSize: '1.4rem',
-          color: '#faf9f0',
+          color: 'var(--retro-cream)',
           marginBottom: 8,
         }}
       >
@@ -1066,10 +1284,7 @@ export function EmptyState({
         Create one or join a friend's pack. Study together — every day. No excuses.
       </p>
       <div className="flex items-center justify-center gap-3 flex-wrap">
-        <button
-          onClick={onCreateClick}
-          style={stickyYellowBtn}
-        >
+        <button onClick={onCreateClick} style={stickyYellowBtn}>
           <span className="material-symbols-outlined text-[16px]">add</span>
           Create Pack
         </button>
@@ -1108,11 +1323,30 @@ export function ConfirmModal({
 }) {
   return (
     <ModalOverlay onClose={onClose}>
-      <div style={{ ...graphCardStyle, width: '100%', maxWidth: 360, transform: 'rotate(0.3deg)' }} className="p-6">
-        <h2 style={{ fontFamily: "'Kalam', cursive", fontWeight: 700, fontSize: '1.2rem', color: '#c0392b', marginBottom: 8 }}>
+      <div
+        style={{ ...graphCardStyle, width: '100%', maxWidth: 360, transform: 'rotate(0.3deg)' }}
+        className="p-6"
+      >
+        <h2
+          style={{
+            fontFamily: "'Kalam', cursive",
+            fontWeight: 700,
+            fontSize: '1.2rem',
+            color: 'var(--retro-marker)',
+            marginBottom: 8,
+          }}
+        >
           {title}
         </h2>
-        <p style={{ fontFamily: "'Patrick Hand', cursive", fontSize: '0.92rem', color: '#3d2c22', marginBottom: 20, lineHeight: 1.5 }}>
+        <p
+          style={{
+            fontFamily: "'Patrick Hand', cursive",
+            fontSize: '0.92rem',
+            color: 'var(--retro-ink-light)',
+            marginBottom: 20,
+            lineHeight: 1.5,
+          }}
+        >
           {message}
         </p>
         <div className="flex gap-3">
@@ -1129,11 +1363,17 @@ export function ConfirmModal({
             }}
           >
             {loading ? (
-              <span className="material-symbols-outlined text-[15px] animate-spin">progress_activity</span>
+              <span className="material-symbols-outlined text-[15px] animate-spin">
+                progress_activity
+              </span>
             ) : null}
             {confirmLabel}
           </button>
-          <button type="button" onClick={onClose} style={{ ...outlineBtn, flex: 1, justifyContent: 'center' }}>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{ ...outlineBtn, flex: 1, justifyContent: 'center' }}
+          >
             Cancel
           </button>
         </div>

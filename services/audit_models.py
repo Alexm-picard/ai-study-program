@@ -10,6 +10,8 @@ from models.database import Base
 
 
 class AuditEventType(Enum):
+    """Enumerated audit event types written to ``audit_logs.event_type``."""
+
     LOGIN_SUCCESS = "login_success"
     LOGIN_FAILURE = "login_failure"
     LOGOUT = "logout"
@@ -29,6 +31,8 @@ class AuditEventType(Enum):
 
 
 class AuditLog(Base):
+    """Append-only audit-log row written by ``services/audit_log.py``."""
+
     __tablename__ = "audit_logs"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
@@ -43,6 +47,7 @@ class AuditLog(Base):
     success = Column(String(10), nullable=False)
 
     def to_dict(self) -> dict:
+        """Serialise the row to a JSON-friendly dict for the export endpoint."""
         return {
             "id": self.id,
             "event_type": self.event_type,

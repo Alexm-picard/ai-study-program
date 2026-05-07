@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Layout } from '../components/Layout';
 import { api } from '../lib/api';
+import { apiError } from '../lib/apiError';
 import {
   cardStyle,
   formatTimestamp,
@@ -38,14 +39,12 @@ export function EvalDashboard() {
         setLoading(false);
       })
       .catch((err: unknown) => {
-        // 404 means no results yet
-        const axiosErr = err as { response?: { status?: number } };
-        if (axiosErr?.response?.status === 404) {
+        const { status, message } = apiError(err, 'Failed to load eval results');
+        if (status === 404) {
           setIsEmpty(true);
           setLoading(false);
           return;
         }
-        const message = err instanceof Error ? err.message : 'Failed to load eval results';
         setError(message);
         setLoading(false);
       });
@@ -73,13 +72,18 @@ export function EvalDashboard() {
           <div className="flex items-center gap-3 mb-1">
             <h1
               className="text-3xl font-bold"
-              style={{ fontFamily: "'Kalam', cursive", color: '#1c1410' }}
+              style={{ fontFamily: "'Kalam', cursive", color: 'var(--retro-ink)' }}
             >
               RAG Eval Dashboard
             </h1>
             <span
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold"
-              style={{ backgroundColor: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', fontFamily: "'Patrick Hand', cursive" }}
+              style={{
+                backgroundColor: '#fef3c7',
+                color: '#92400e',
+                border: '1px solid #fde68a',
+                fontFamily: "'Patrick Hand', cursive",
+              }}
             >
               <span
                 className="material-symbols-outlined text-[12px]"
@@ -93,7 +97,7 @@ export function EvalDashboard() {
           </div>
           <p
             className="text-sm"
-            style={{ fontFamily: "'Patrick Hand', cursive", color: '#8a7f6e' }}
+            style={{ fontFamily: "'Patrick Hand', cursive", color: 'var(--retro-muted)' }}
           >
             Retrieval-Augmented Generation quality metrics
           </p>
@@ -104,7 +108,7 @@ export function EvalDashboard() {
           disabled={loading}
           className="ml-auto flex items-center gap-1.5 px-3 py-2 rounded text-sm font-semibold transition-opacity duration-150 hover:opacity-80 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           style={{
-            backgroundColor: '#1a3a5c',
+            backgroundColor: 'var(--retro-navy)',
             color: '#ffffff',
             fontFamily: "'Patrick Hand', cursive",
           }}
@@ -175,16 +179,13 @@ export function EvalDashboard() {
           {/* Top row: overall score + metadata */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
             {/* Overall score */}
-            <OverallScore
-              score={data?.latest?.aggregate?.overall ?? 0}
-              loading={loading}
-            />
+            <OverallScore score={data?.latest?.aggregate?.overall ?? 0} loading={loading} />
 
             {/* Run metadata */}
             <div style={cardStyle} className="p-5 sm:col-span-2">
               <h2
                 className="text-sm font-bold uppercase tracking-wide mb-4"
-                style={{ fontFamily: "'Patrick Hand', cursive", color: '#8a7f6e' }}
+                style={{ fontFamily: "'Patrick Hand', cursive", color: 'var(--retro-muted)' }}
               >
                 Latest Run
               </h2>
@@ -205,13 +206,16 @@ export function EvalDashboard() {
                     <div key={label} className="flex items-baseline gap-3">
                       <dt
                         className="text-xs uppercase tracking-wide w-28 flex-shrink-0"
-                        style={{ fontFamily: "'Patrick Hand', cursive", color: '#8a7f6e' }}
+                        style={{
+                          fontFamily: "'Patrick Hand', cursive",
+                          color: 'var(--retro-muted)',
+                        }}
                       >
                         {label}
                       </dt>
                       <dd
                         className="text-sm font-semibold truncate"
-                        style={{ fontFamily: "'Patrick Hand', cursive", color: '#1c1410' }}
+                        style={{ fontFamily: "'Patrick Hand', cursive", color: 'var(--retro-ink)' }}
                       >
                         {value}
                       </dd>
@@ -226,7 +230,7 @@ export function EvalDashboard() {
           <div className="mb-6">
             <h2
               className="text-base font-bold mb-3"
-              style={{ fontFamily: "'Kalam', cursive", color: '#1a3a5c' }}
+              style={{ fontFamily: "'Kalam', cursive", color: 'var(--retro-navy)' }}
             >
               Metric Breakdown
             </h2>
@@ -244,14 +248,8 @@ export function EvalDashboard() {
 
           {/* History + per-question tables */}
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-            <HistoryTable
-              history={data?.history ?? []}
-              loading={loading}
-            />
-            <QuestionTable
-              results={data?.latest?.results ?? []}
-              loading={loading}
-            />
+            <HistoryTable history={data?.history ?? []} loading={loading} />
+            <QuestionTable results={data?.latest?.results ?? []} loading={loading} />
           </div>
         </>
       )}

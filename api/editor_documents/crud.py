@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from api.auth import get_current_user
 from api.editor_documents.helpers import get_doc_with_access, serialize_doc, serialize_summary
 from api.editor_documents.schemas import (
+    EditorDocAckResponse,
     EditorDocCreate,
     EditorDocOut,
     EditorDocSummary,
@@ -118,12 +119,16 @@ async def save_editor_doc(
     return serialize_doc(doc, permission, db)
 
 
-@router.delete("/{doc_id}", status_code=status.HTTP_200_OK)
+@router.delete(
+    "/{doc_id}",
+    response_model=EditorDocAckResponse,
+    status_code=status.HTTP_200_OK,
+)
 async def delete_editor_doc(
     doc_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> dict:
+) -> EditorDocAckResponse:
     from fastapi import HTTPException
 
     doc, permission = get_doc_with_access(doc_id, current_user, db)
@@ -134,4 +139,4 @@ async def delete_editor_doc(
     doc.deleted_at = datetime.now(timezone.utc)
     db.commit()
     logger.info("Soft-deleted editor doc %s", doc_id)
-    return {"detail": "Document deleted"}
+    return EditorDocAckResponse(detail="Document deleted")

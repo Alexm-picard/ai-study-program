@@ -9,8 +9,12 @@ vi.mock('../lib/api', () => ({
   api: {
     setTokenGetter: vi.fn(),
     listChatSessions: vi.fn().mockResolvedValue([]),
-    createChatSession: vi.fn().mockResolvedValue({ sessionId: 'session1', title: 'Test', messages: [] }),
-    getChatSession: vi.fn().mockResolvedValue({ sessionId: 'session1', title: 'Test', messages: [] }),
+    createChatSession: vi
+      .fn()
+      .mockResolvedValue({ sessionId: 'session1', title: 'Test', messages: [] }),
+    getChatSession: vi
+      .fn()
+      .mockResolvedValue({ sessionId: 'session1', title: 'Test', messages: [] }),
     deleteChatSession: vi.fn().mockResolvedValue(undefined),
     sendChatMessage: vi.fn().mockResolvedValue({
       messageId: 'msg1',
@@ -31,7 +35,7 @@ const renderStudy = () => {
       <AuthProvider>
         <Study />
       </AuthProvider>
-    </BrowserRouter>
+    </BrowserRouter>,
   );
 };
 
@@ -128,7 +132,12 @@ describe('Study', () => {
 
   it('shows session list populated after loading', async () => {
     vi.mocked(api.listChatSessions).mockResolvedValue([
-      { sessionId: 'ses1', title: 'Past session', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+      {
+        sessionId: 'ses1',
+        title: 'Past session',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
     ]);
 
     renderStudy();

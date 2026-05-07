@@ -28,7 +28,7 @@ function transformKeys(val: unknown): unknown {
       Object.entries(val as Record<string, unknown>).map(([k, v]) => [
         toCamelCase(k),
         transformKeys(v),
-      ])
+      ]),
     );
   }
   return val;

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { api } from '../lib/api';
+import { apiErrorMessage } from '../lib/apiError';
 
 interface SupportModalProps {
   onClose: () => void;
@@ -37,10 +38,7 @@ export function SupportModal({ onClose }: SupportModalProps) {
       await api.createSupportTicket(title.trim(), description.trim());
       setSubmitted(true);
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message :
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      setError(message || 'Failed to submit ticket. Please try again.');
+      setError(apiErrorMessage(err, 'Failed to submit ticket. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -50,21 +48,21 @@ export function SupportModal({ onClose }: SupportModalProps) {
     <div
       ref={overlayRef}
       className="modal-backdrop"
-      onClick={(e) => { if (e.target === overlayRef.current) onClose(); }}
+      onClick={(e) => {
+        if (e.target === overlayRef.current) onClose();
+      }}
     >
       <div className="modal-content">
         <div className="flex justify-between items-center mb-5">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-              <span className="material-symbols-outlined text-primary text-[17px]">support_agent</span>
+              <span className="material-symbols-outlined text-primary text-[17px]">
+                support_agent
+              </span>
             </div>
             <h2 className="text-base font-semibold text-on-surface">Contact Support</h2>
           </div>
-          <button
-            onClick={onClose}
-            className="btn btn-ghost btn-sm p-1.5"
-            aria-label="Close"
-          >
+          <button onClick={onClose} className="btn btn-ghost btn-sm p-1.5" aria-label="Close">
             <span className="material-symbols-outlined text-[18px]">close</span>
           </button>
         </div>
@@ -80,11 +78,10 @@ export function SupportModal({ onClose }: SupportModalProps) {
               </span>
             </div>
             <p className="font-semibold text-on-surface text-base">Ticket submitted!</p>
-            <p className="text-sm text-on-surface-variant mt-1">We'll get back to you as soon as possible.</p>
-            <button
-              onClick={onClose}
-              className="btn btn-primary btn-md mt-6"
-            >
+            <p className="text-sm text-on-surface-variant mt-1">
+              We'll get back to you as soon as possible.
+            </p>
+            <button onClick={onClose} className="btn btn-primary btn-md mt-6">
               Close
             </button>
           </div>
@@ -102,7 +99,7 @@ export function SupportModal({ onClose }: SupportModalProps) {
                 name="support-title"
                 type="text"
                 value={title}
-                onChange={e => setTitle(e.target.value)}
+                onChange={(e) => setTitle(e.target.value)}
                 placeholder="Brief description of your issue"
                 maxLength={100}
                 className="input"
@@ -119,7 +116,7 @@ export function SupportModal({ onClose }: SupportModalProps) {
                 id="support-description"
                 name="support-description"
                 value={description}
-                onChange={e => setDescription(e.target.value)}
+                onChange={(e) => setDescription(e.target.value)}
                 placeholder="Please describe what happened and what you expected..."
                 rows={5}
                 maxLength={2000}
@@ -138,21 +135,15 @@ export function SupportModal({ onClose }: SupportModalProps) {
             )}
 
             <div className="flex gap-3 pt-1">
-              <button
-                type="button"
-                onClick={onClose}
-                className="btn btn-secondary btn-md flex-1"
-              >
+              <button type="button" onClick={onClose} className="btn btn-secondary btn-md flex-1">
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="btn btn-primary btn-md flex-1"
-              >
+              <button type="submit" disabled={submitting} className="btn btn-primary btn-md flex-1">
                 {submitting ? (
                   <>
-                    <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+                    <span className="material-symbols-outlined text-[16px] animate-spin">
+                      progress_activity
+                    </span>
                     Submitting…
                   </>
                 ) : (

@@ -5,6 +5,7 @@ import logging
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from api import study as _study_pkg
@@ -58,8 +59,8 @@ async def get_due_flashcards(
             for card in due_cards
         ]
         return DueCardsResponse(cards=cards, total=len(cards))
-    except Exception as exc:
-        logger.exception("Error retrieving due cards: %s", exc)
+    except SQLAlchemyError as exc:
+        logger.exception("DB error retrieving due cards: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An error occurred while retrieving flashcards",
@@ -134,8 +135,8 @@ async def review_flashcard(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     except PermissionError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
-    except Exception as exc:
-        logger.exception("Error submitting review: %s", exc)
+    except SQLAlchemyError as exc:
+        logger.exception("DB error submitting review: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An error occurred while submitting the review",
@@ -181,8 +182,8 @@ async def create_flashcard(
             answer=card.answer,
             next_review_time=card.next_review_time,
         )
-    except Exception as exc:
-        logger.exception("Error creating flashcard: %s", exc)
+    except SQLAlchemyError as exc:
+        logger.exception("DB error creating flashcard: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An error occurred while creating the flashcard",

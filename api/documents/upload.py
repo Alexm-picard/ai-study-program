@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from api.auth import get_current_user
 from api.config import settings
 from api.documents.schemas import DocumentUploadResponse
-from api.security import validate_file_content
+from api.security import scan_file_content, validate_file_content
 from models.database import SessionLocal, get_db
 from models.document import ChunkingStrategy, FileType
 from models.user import SubscriptionTier, User
@@ -141,6 +141,10 @@ def _publish_to_queue_backend(message: dict, document_id: str) -> bool:
             return True
         return False
     except Exception as exc:
+        # Broad catch is deliberate here: SQSClient may raise boto-specific
+        # classes (ClientError, EndpointConnectionError) OR ImportError
+        # if boto3 isn't installed. The fall-through to in-process task is
+        # the safety net, so failure to publish is a warning, not a 500.
         logger.warning("SQS publish failed, will fall back to in-process task: %s", exc)
         return False
 
@@ -155,6 +159,9 @@ def _process_document_background(message: dict) -> None:
                 result,
             )
         except Exception:
+            # Top-level worker loop: must swallow everything to avoid
+            # nuking the thread pool that subsequent uploads share.
+            # Traceback lands in Sentry via logger.exception.
             logger.exception(
                 "Background processing failed: document_id=%s", message.get("document_id")
             )
@@ -191,6 +198,17 @@ async def upload_document(
             detail="File contents do not match the declared type.",
         )
 
+    # Content-hazard scan: reject PDFs with active content (JavaScript,
+    # launch actions) and DOCX files with macros / ActiveX / embedded
+    # executables. These are legitimate office features for other use
+    # cases but have no place on a study platform.
+    ok, reason = scan_file_content(file_content, file_type.value)
+    if not ok:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"File rejected: {reason}",
+        )
+
     upload_service = get_document_upload_service()
     try:
         validated = upload_service.validate_upload(
@@ -225,6 +243,9 @@ async def upload_document(
                 current_user.user_id,
             )
     except Exception as exc:
+        # Best-effort cache invalidation — Redis being down must not block
+        # a successful upload. A stale cache entry is harmless because it
+        # will be superseded by a fresh query embedding anyway.
         logger.warning("Semantic cache invalidation failed (non-fatal): %s", exc)
 
     # Mutually-exclusive dispatch: prefer the durable queue when configured.
@@ -235,6 +256,9 @@ async def upload_document(
     try:
         published = _publish_to_queue_backend(message_body, str(document.document_id))
     except Exception as exc:
+        # Second layer of defence in case ``_publish_to_queue_backend`` itself
+        # raises despite its own try/except (e.g. during settings lookup).
+        # We must never 500 a successful upload on a queue-dispatch error.
         logger.warning("Queue publish raised unexpectedly, falling back: %s", exc)
         published = False
 

@@ -282,12 +282,51 @@ DIRECT_DATABASE_URL=postgresql://... python -m alembic revision -m "description"
 
 | Metric | Value | How measured |
 |--------|-------|-------------|
-| Backend test coverage | **87%** | pytest-cov, 1,188 tests |
+| Backend test count | **1,284 unit + benchmarks** | pytest, ~87% coverage (enforced floor: 75%) |
 | RAG context precision | **0.950** | 20-question eval dataset, offline mode |
 | RAG answer faithfulness | **0.983** | LLM-as-judge scoring |
 | API p95 latency (cached) | **< 10 ms** | Semantic cache hit path |
 | API p95 latency (cold) | **< 800 ms** | Includes embedding + pgvector search + LLM |
 | Vector search p95 | **< 50 ms** | HNSW index at 100k chunks (benchmarked) |
+| Perf regression gate | **25%** | `tests/benchmarks/` + `scripts/check_benchmarks.py` fails CI on regression |
+
+---
+
+## Impact — 2026 Q2 hardening sweep
+
+A multi-week sweep covering correctness, performance, and operational
+readiness. Each row is a concrete measurable delta against the same
+codebase a month earlier. Full audit in
+[ADR-0016](docs/adr/0016-phase-1-3-completion-status.md) and
+[ADR-0017](docs/adr/0017-phase-4-completion-status.md).
+
+| Area | Before | After | Where |
+|------|--------|-------|-------|
+| **RLS coverage** | 4 tables enforced + 11 tracked gaps | 15 tables enforced, `_KNOWN_RLS_GAPS = frozenset()` | `alembic/versions/0007_rls_backfill.py` |
+| **Data integrity** | No numeric/enum CHECK constraints | CHECKs on flashcards EF/interval/repetitions, users storage, budget amounts, tutoring_mode enum | `alembic/versions/0008_check_constraints.py` |
+| **Budget race** | Non-atomic check-then-charge (double-billing under concurrency) | Per-user Postgres advisory lock serialising check+charge | `services/budget_guard.py` + 6 regression tests |
+| **Idempotency** | Redis-only `SET NX` (fails open on eviction) | Two-tier: Redis fast path + Postgres `processed_messages` authoritative | `workers/idempotency.py` + `alembic/versions/0006_processed_messages.py` |
+| **Prompt injection** | Length check only | Sealed `<UNTRUSTED_*>` tags + output sanitiser + 13 regression tests | `services/rag/prompts.py` + `tests/test_prompt_injection_defense.py` |
+| **Upload hardening** | MIME + magic-byte check | + PDF active-content scan (`/JavaScript`, `/Launch`, `/OpenAction`, `/EmbeddedFile`) + DOCX macro/ActiveX/embedded-exe rejection | `api/security.py:scan_file_content` + 14 tests |
+| **Security headers** | HSTS + X-Frame + CSP | + COOP/CORP + CSP `frame-ancestors 'none'` + 9 tests | `api/security_headers.py` |
+| **Layout.tsx** | 662 LOC, god component | 251 LOC, 5 extracted sibling components | `frontend/src/components/` |
+| **Study.tsx** | 431 LOC, 20 useState hooks | 249 LOC, 5 extracted sub-components + 1 custom hook | `frontend/src/pages/Study.tsx` |
+| **Inline hex colors** | 245 sites across 22 files | 93 sites (−62%), canonical palette via CSS vars | `frontend/src/index.css` |
+| **TS strict flags** | `strict` only | `+ noUnusedLocals + noUnusedParameters + noImplicitReturns + noUncheckedIndexedAccess` | `frontend/tsconfig.app.json` |
+| **Chat sessions N+1** | `len(s.messages)` per row (N+1) | Single LEFT JOIN + COUNT aggregate | `api/study/chat.py:list_chat_sessions` |
+| **Analytics aggregations** | Python `.all()` + iterate | SQL `CASE` buckets + `GROUP BY date` | `api/study/_analytics_helpers.py` |
+| **Pagination** | Offset-based on documents list | Offset + opaque keyset cursor + `next_cursor` in response | `api/pagination.py` + `api/documents/crud.py` |
+| **Pre-auth RLS** | Broken by FORCE RLS on `users` | `rls_bypass(session)` context manager for JWT + webhook paths | `models/database.py` |
+| **Repository pattern** | 3 aggregates | 5 aggregates (+ ChatRepository, UserRepository), adopted in auth + chat routes + webhook | `services/repositories/` |
+
+Also shipped (from the same effort, not in the table):
+rescued production from a mid-stream migration state into a clean
+`0008_check_constraints` head with zero user-visible downtime
+([postmortem](docs/postmortems/2026-04-24-migration-rescue.md));
+an [ADR-0015](docs/adr/0015-queue-consolidation.md) correcting the
+audit's "triple queue" misreading of the dispatch code; and
+[ENGINEERING.md](ENGINEERING.md) explaining the top five design
+decisions and their tradeoffs in plain prose.
 
 ---
 

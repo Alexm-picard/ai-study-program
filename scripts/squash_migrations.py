@@ -69,14 +69,21 @@ def main() -> None:
             print(f"Inserted '{baseline_revision}' into alembic_version.")
             return
 
-        # Replace all existing revisions with the single baseline revision
+        # Replace all existing revisions with the single baseline revision.
+        #
+        # In SQLAlchemy 2.x ``engine.connect()`` auto-begins a transaction on
+        # the first ``execute()`` call, so the earlier SELECT already opened
+        # one. Nesting a ``with conn.begin():`` block on top of that raises
+        # InvalidRequestError. We just issue the two statements on the
+        # existing implicit transaction and commit once at the end — same
+        # atomicity guarantee, no driver-layer conflict.
         print(f"Replacing {len(current_revisions)} revision(s) with '{baseline_revision}'...")
-        with conn.begin():
-            conn.execute(sa.text("TRUNCATE TABLE alembic_version"))
-            conn.execute(
-                sa.text("INSERT INTO alembic_version (version_num) VALUES (:rev)"),
-                {"rev": baseline_revision},
-            )
+        conn.execute(sa.text("TRUNCATE TABLE alembic_version"))
+        conn.execute(
+            sa.text("INSERT INTO alembic_version (version_num) VALUES (:rev)"),
+            {"rev": baseline_revision},
+        )
+        conn.commit()
 
         print(
             f"Done. alembic_version now contains only '{baseline_revision}'.\n"

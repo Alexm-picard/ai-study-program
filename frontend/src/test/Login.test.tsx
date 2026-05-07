@@ -16,7 +16,7 @@ const renderLogin = () => {
       <AuthProvider>
         <Login />
       </AuthProvider>
-    </BrowserRouter>
+    </BrowserRouter>,
   );
 };
 

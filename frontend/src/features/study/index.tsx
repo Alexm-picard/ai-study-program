@@ -5,33 +5,37 @@ import type { ChatMessage, GeneratedFlashcard, GapReport, DifficultyLevel } from
 
 // ── Types and constants ───────────────────────────────────────────────────────
 
-export type TutoringMode = 'SOCRATIC_QUESTIONING' | 'DIRECT_EXPLANATION' | 'ACTIVE_RECALL' | 'FLASHCARD_GENERATION';
+export type TutoringMode =
+  | 'SOCRATIC_QUESTIONING'
+  | 'DIRECT_EXPLANATION'
+  | 'ACTIVE_RECALL'
+  | 'FLASHCARD_GENERATION';
 
 export const TUTORING_MODE_LABELS: Record<TutoringMode, string> = {
-  DIRECT_EXPLANATION:   'Direct Explanation',
+  DIRECT_EXPLANATION: 'Direct Explanation',
   SOCRATIC_QUESTIONING: 'Socratic Questioning',
-  ACTIVE_RECALL:        'Active Recall',
+  ACTIVE_RECALL: 'Active Recall',
   FLASHCARD_GENERATION: 'Flashcard Generation',
 };
 
 export const MODE_SHORT: Record<TutoringMode, string> = {
-  DIRECT_EXPLANATION:   'Direct',
+  DIRECT_EXPLANATION: 'Direct',
   SOCRATIC_QUESTIONING: 'Socratic',
-  ACTIVE_RECALL:        'Recall',
+  ACTIVE_RECALL: 'Recall',
   FLASHCARD_GENERATION: 'Generate',
 };
 
 export const MODE_ICONS: Record<TutoringMode, string> = {
-  DIRECT_EXPLANATION:   'school',
+  DIRECT_EXPLANATION: 'school',
   SOCRATIC_QUESTIONING: 'help',
-  ACTIVE_RECALL:        'psychology',
+  ACTIVE_RECALL: 'psychology',
   FLASHCARD_GENERATION: 'style',
 };
 
 export const MODE_PARAM_MAP: Record<string, TutoringMode> = {
   socratic: 'SOCRATIC_QUESTIONING',
-  direct:   'DIRECT_EXPLANATION',
-  recall:   'ACTIVE_RECALL',
+  direct: 'DIRECT_EXPLANATION',
+  recall: 'ACTIVE_RECALL',
   generate: 'FLASHCARD_GENERATION',
 };
 
@@ -72,11 +76,15 @@ export function SourcesAccordion({ chunks }: { chunks: NonNullable<ChatMessage['
           {chunks.map((chunk, i) => (
             <div
               key={i}
-              onClick={() => navigate(`/documents/${chunk.documentId}/view?chunkId=${chunk.chunkId}`)}
+              onClick={() =>
+                navigate(`/documents/${chunk.documentId}/view?chunkId=${chunk.chunkId}`)
+              }
               className="border-l-2 border-primary/40 pl-3 cursor-pointer hover:bg-primary/5 rounded-r-lg transition-colors py-1"
               title="Click to view in document"
             >
-              <p className="text-xs text-on-surface-variant line-clamp-3 leading-relaxed">{chunk.content}</p>
+              <p className="text-xs text-on-surface-variant line-clamp-3 leading-relaxed">
+                {chunk.content}
+              </p>
               <p className="text-xs text-primary/70 mt-0.5">
                 {Math.round(chunk.similarity * 100)}% match &middot; view in document
               </p>
@@ -120,7 +128,10 @@ export function FlashcardsSaver({
       </p>
       <div className="space-y-2">
         {flashcards.map((card, idx) => (
-          <div key={idx} className="bg-surface-container border border-outline-variant/20 rounded-xl p-3 text-xs">
+          <div
+            key={idx}
+            className="bg-surface-container border border-outline-variant/20 rounded-xl p-3 text-xs"
+          >
             <p className="font-semibold text-on-surface">Q: {card.question}</p>
             <p className="text-on-surface-variant mt-1 leading-relaxed">A: {card.answer}</p>
             <button
@@ -130,7 +141,10 @@ export function FlashcardsSaver({
                 saved.has(idx) ? 'text-tertiary' : 'text-primary hover:opacity-80'
               }`}
             >
-              <span className="material-symbols-outlined text-[13px]" style={{ fontVariationSettings: saved.has(idx) ? "'FILL' 1" : "'FILL' 0" }}>
+              <span
+                className="material-symbols-outlined text-[13px]"
+                style={{ fontVariationSettings: saved.has(idx) ? "'FILL' 1" : "'FILL' 0" }}
+              >
                 {saved.has(idx) ? 'check_circle' : 'add_circle'}
               </span>
               {saved.has(idx) ? 'Saved' : saving === idx ? 'Saving…' : 'Save to deck'}
@@ -159,8 +173,8 @@ export function MessageBubble({
         <div
           className="max-w-[75%] px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed sticky-wiggle"
           style={{
-            backgroundColor: '#fef08a',
-            color: '#1c1410',
+            backgroundColor: 'var(--retro-sticky-yellow)',
+            color: 'var(--retro-ink)',
             borderRadius: 2,
             boxShadow: '2px 3px 8px rgba(0,0,0,0.15)',
             transform: 'rotate(-0.5deg)',
@@ -187,7 +201,12 @@ export function MessageBubble({
           boxShadow: '2px 3px 6px rgba(0,0,0,0.07)',
         }}
       >
-        <p className="whitespace-pre-wrap leading-relaxed" style={{ color: '#1c1410', fontFamily: "'Patrick Hand', cursive" }}>{message.content}</p>
+        <p
+          className="whitespace-pre-wrap leading-relaxed"
+          style={{ color: 'var(--retro-ink)', fontFamily: "'Patrick Hand', cursive" }}
+        >
+          {message.content}
+        </p>
 
         {message.confidence !== undefined && message.confidence > 0 && (
           <p className="mt-2 text-xs text-on-surface-variant/50">
@@ -235,12 +254,15 @@ export function InsightsPanel({
   return (
     <div
       className="w-72 flex-shrink-0 flex flex-col overflow-y-auto"
-      style={{ backgroundColor: '#f5f3e8', borderLeft: '1px solid #d4cdb8' }}
+      style={{ backgroundColor: 'var(--retro-paper-dark)', borderLeft: '1px solid #d4cdb8' }}
     >
       <div className="p-4 space-y-4">
         {difficulty && (
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: '#5c4a3a', fontFamily: "'Patrick Hand', cursive" }}>
+            <p
+              className="text-xs font-bold uppercase tracking-wider mb-2"
+              style={{ color: '#5c4a3a', fontFamily: "'Patrick Hand', cursive" }}
+            >
               Tutoring Level
             </p>
             <div className="flex items-center gap-2">
@@ -248,13 +270,17 @@ export function InsightsPanel({
                 className="px-2.5 py-1 rounded-full text-xs font-bold uppercase"
                 style={{
                   backgroundColor:
-                    difficulty.level === 'advanced' ? 'rgba(22,163,74,0.15)' :
-                    difficulty.level === 'beginner' ? 'rgba(234,179,8,0.15)' :
-                    'rgba(59,130,246,0.15)',
+                    difficulty.level === 'advanced'
+                      ? 'rgba(22,163,74,0.15)'
+                      : difficulty.level === 'beginner'
+                        ? 'rgba(234,179,8,0.15)'
+                        : 'rgba(59,130,246,0.15)',
                   color:
-                    difficulty.level === 'advanced' ? '#166534' :
-                    difficulty.level === 'beginner' ? '#854d0e' :
-                    '#1e40af',
+                    difficulty.level === 'advanced'
+                      ? '#166534'
+                      : difficulty.level === 'beginner'
+                        ? '#854d0e'
+                        : '#1e40af',
                   fontFamily: "'Patrick Hand', cursive",
                 }}
               >
@@ -265,9 +291,12 @@ export function InsightsPanel({
               </span>
             </div>
             <p className="text-xs text-on-surface-variant mt-1.5 leading-relaxed">
-              {difficulty.level === 'beginner' && 'Explanations use simple language and concrete examples.'}
-              {difficulty.level === 'intermediate' && 'Explanations introduce terminology with brief definitions.'}
-              {difficulty.level === 'advanced' && 'Explanations assume domain familiarity and favour depth.'}
+              {difficulty.level === 'beginner' &&
+                'Explanations use simple language and concrete examples.'}
+              {difficulty.level === 'intermediate' &&
+                'Explanations introduce terminology with brief definitions.'}
+              {difficulty.level === 'advanced' &&
+                'Explanations assume domain familiarity and favour depth.'}
             </p>
             {difficulty.reviewedCards < 5 && (
               <p className="text-xs mt-1" style={{ color: '#92400e' }}>
@@ -278,12 +307,15 @@ export function InsightsPanel({
         )}
 
         {difficulty && gapReport && (
-          <div style={{ height: 1, backgroundColor: '#d4cdb8' }} />
+          <div style={{ height: 1, backgroundColor: 'var(--retro-tan)' }} />
         )}
 
         {gapReport && (
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: '#5c4a3a', fontFamily: "'Patrick Hand', cursive" }}>
+            <p
+              className="text-xs font-bold uppercase tracking-wider mb-2"
+              style={{ color: '#5c4a3a', fontFamily: "'Patrick Hand', cursive" }}
+            >
               Knowledge Gaps
             </p>
             {gapReport.totalCardsAnalyzed === 0 ? (
@@ -292,23 +324,34 @@ export function InsightsPanel({
               </p>
             ) : gapReport.weakTopics.length === 0 ? (
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[16px]" style={{ color: '#166534' }}>check_circle</span>
-                <p className="text-xs" style={{ color: '#166534' }}>No weak areas detected!</p>
+                <span
+                  className="material-symbols-outlined text-[16px]"
+                  style={{ color: '#166534' }}
+                >
+                  check_circle
+                </span>
+                <p className="text-xs" style={{ color: '#166534' }}>
+                  No weak areas detected!
+                </p>
               </div>
             ) : (
               <div className="space-y-3">
                 <p className="text-xs text-on-surface-variant">
-                  {gapReport.strugglingCardCount} of {gapReport.totalCardsAnalyzed} cards below threshold
+                  {gapReport.strugglingCardCount} of {gapReport.totalCardsAnalyzed} cards below
+                  threshold
                 </p>
                 {gapReport.weakTopics.map((topic, i) => (
                   <div
                     key={i}
                     className="rounded-lg p-3"
-                    style={{ backgroundColor: 'rgba(220,38,38,0.06)', border: '1px solid rgba(220,38,38,0.15)' }}
+                    style={{
+                      backgroundColor: 'rgba(220,38,38,0.06)',
+                      border: '1px solid rgba(220,38,38,0.15)',
+                    }}
                   >
                     <p
                       className="text-xs font-semibold truncate mb-1"
-                      style={{ color: '#1c1410', fontFamily: "'Patrick Hand', cursive" }}
+                      style={{ color: 'var(--retro-ink)', fontFamily: "'Patrick Hand', cursive" }}
                       title={topic.documentTitle}
                     >
                       {topic.documentTitle}
@@ -321,7 +364,11 @@ export function InsightsPanel({
                         key={j}
                         onClick={() => onAskQuestion(q)}
                         className="block w-full text-left text-xs mt-1 px-2 py-1.5 rounded-md transition-colors hover:bg-primary/5"
-                        style={{ color: '#1a3a5c', fontFamily: "'Patrick Hand', cursive", border: '1px dashed #d4cdb8' }}
+                        style={{
+                          color: 'var(--retro-navy)',
+                          fontFamily: "'Patrick Hand', cursive",
+                          border: '1px dashed #d4cdb8',
+                        }}
                         title="Click to ask this question"
                       >
                         {q.length > 60 ? q.slice(0, 60) + '…' : q}

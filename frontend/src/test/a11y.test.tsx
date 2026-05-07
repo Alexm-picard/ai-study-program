@@ -49,7 +49,7 @@ describe('Button a11y', () => {
 describe('Input a11y', () => {
   it('labelled input has no violations', async () => {
     const { container } = render(
-      <Input id="email" label="Email address" type="email" placeholder="you@example.com" />
+      <Input id="email" label="Email address" type="email" placeholder="you@example.com" />,
     );
     const results = await axe(container);
     expect(results).toHaveNoViolations();
@@ -63,7 +63,7 @@ describe('Input a11y', () => {
         error="Username is already taken"
         value="takenuser"
         onChange={() => undefined}
-      />
+      />,
     );
     const results = await axe(container);
     expect(results).toHaveNoViolations();
@@ -71,12 +71,7 @@ describe('Input a11y', () => {
 
   it('input with hint has no violations', async () => {
     const { container } = render(
-      <Input
-        id="password"
-        label="Password"
-        type="password"
-        hint="Must be at least 8 characters"
-      />
+      <Input id="password" label="Password" type="password" hint="Must be at least 8 characters" />,
     );
     const results = await axe(container);
     expect(results).toHaveNoViolations();
@@ -84,7 +79,7 @@ describe('Input a11y', () => {
 
   it('unlabelled input (with aria-label) has no violations', async () => {
     const { container } = render(
-      <Input aria-label="Search documents" type="search" placeholder="Search…" />
+      <Input aria-label="Search documents" type="search" placeholder="Search…" />,
     );
     const results = await axe(container);
     expect(results).toHaveNoViolations();
@@ -100,7 +95,7 @@ describe('Modal a11y', () => {
       <Modal open onClose={vi.fn()} title="Confirm deletion">
         <p>Are you sure you want to delete this document?</p>
         <Button variant="danger">Delete</Button>
-      </Modal>
+      </Modal>,
     );
     const results = await axe(container);
     expect(results).toHaveNoViolations();
@@ -116,7 +111,7 @@ describe('Modal a11y', () => {
           <p>Notification content here.</p>
           <Button>OK</Button>
         </div>
-      </Modal>
+      </Modal>,
     );
     // Axe will flag the untitled dialog — this test verifies the titled path is the
     // correct usage. Skip this specific rule to document the known limitation.
@@ -130,7 +125,7 @@ describe('Modal a11y', () => {
     const { container } = render(
       <Modal open={false} onClose={vi.fn()} title="Never shown">
         <p>Hidden content</p>
-      </Modal>
+      </Modal>,
     );
     const results = await axe(container);
     expect(results).toHaveNoViolations();

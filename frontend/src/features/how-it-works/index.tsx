@@ -3,7 +3,7 @@ import type React from 'react';
 // ── Style constants (retro notebook theme) ────────────────────────────────────
 
 export const card: React.CSSProperties = {
-  backgroundColor: '#f8f7ee',
+  backgroundColor: 'var(--retro-graph-bg)',
   backgroundImage: [
     'linear-gradient(rgba(99,102,241,0.07) 1px, transparent 1px)',
     'linear-gradient(to right, rgba(99,102,241,0.07) 1px, transparent 1px)',
@@ -16,7 +16,7 @@ export const card: React.CSSProperties = {
 };
 
 export const sectionCard: React.CSSProperties = {
-  backgroundColor: '#f5f3e8',
+  backgroundColor: 'var(--retro-paper-dark)',
   border: '1px solid #d4cdb8',
   borderRadius: 4,
   boxShadow: '2px 3px 8px rgba(0,0,0,0.07)',
@@ -60,19 +60,31 @@ export function RagDiagram() {
                 className="w-12 h-12 rounded-full flex items-center justify-center"
                 style={{ backgroundColor: 'rgba(26,58,92,0.1)', border: '1px solid #c4b89a' }}
               >
-                <span className="material-symbols-outlined text-[20px]" style={{ color: '#1a3a5c' }}>
+                <span
+                  className="material-symbols-outlined text-[20px]"
+                  style={{ color: 'var(--retro-navy)' }}
+                >
                   {s.icon}
                 </span>
               </div>
-              <p className="text-xs font-semibold text-center leading-tight" style={{ color: '#1c1410', fontFamily: "'Patrick Hand', cursive" }}>
+              <p
+                className="text-xs font-semibold text-center leading-tight"
+                style={{ color: 'var(--retro-ink)', fontFamily: "'Patrick Hand', cursive" }}
+              >
                 {s.label}
               </p>
-              <p className="text-xs text-center leading-tight" style={{ color: '#6b5c4e', fontSize: 10 }}>
+              <p
+                className="text-xs text-center leading-tight"
+                style={{ color: '#6b5c4e', fontSize: 10 }}
+              >
                 {s.sub}
               </p>
             </div>
             {i < steps.length - 1 && (
-              <span className="material-symbols-outlined text-[18px]" style={{ color: '#c4b89a', marginTop: '-1.5rem' }}>
+              <span
+                className="material-symbols-outlined text-[18px]"
+                style={{ color: '#c4b89a', marginTop: '-1.5rem' }}
+              >
                 arrow_forward
               </span>
             )}
@@ -86,8 +98,9 @@ export function RagDiagram() {
 // ── Diagram: SM-2 curve ───────────────────────────────────────────────────────
 
 export function Sm2Diagram() {
-  const intervals = [1, 6, 15, 36, 84, 195, 450, 1040];
-  const max = intervals[intervals.length - 1];
+  const intervals = [1, 6, 15, 36, 84, 195, 450, 1040] as const;
+  // Last element is always defined since intervals is a non-empty const tuple.
+  const max = intervals[intervals.length - 1]!;
   const W = 320;
   const H = 120;
   const pad = { t: 12, r: 12, b: 28, l: 40 };
@@ -103,9 +116,30 @@ export function Sm2Diagram() {
   return (
     <div>
       <svg width={W} height={H} style={{ overflow: 'visible' }}>
-        <line x1={pad.l} y1={pad.t} x2={pad.l} y2={pad.t + chartH} stroke="#c4b89a" strokeWidth={1} />
-        <line x1={pad.l} y1={pad.t + chartH} x2={pad.l + chartW} y2={pad.t + chartH} stroke="#c4b89a" strokeWidth={1} />
-        <text x={pad.l - 6} y={pad.t + chartH / 2} fontSize={9} fill="#6b5c4e" textAnchor="middle" transform={`rotate(-90, ${pad.l - 20}, ${pad.t + chartH / 2})`}>
+        <line
+          x1={pad.l}
+          y1={pad.t}
+          x2={pad.l}
+          y2={pad.t + chartH}
+          stroke="#c4b89a"
+          strokeWidth={1}
+        />
+        <line
+          x1={pad.l}
+          y1={pad.t + chartH}
+          x2={pad.l + chartW}
+          y2={pad.t + chartH}
+          stroke="#c4b89a"
+          strokeWidth={1}
+        />
+        <text
+          x={pad.l - 6}
+          y={pad.t + chartH / 2}
+          fontSize={9}
+          fill="#6b5c4e"
+          textAnchor="middle"
+          transform={`rotate(-90, ${pad.l - 20}, ${pad.t + chartH / 2})`}
+        >
           Days until next review
         </text>
         <text x={pad.l + chartW / 2} y={H - 4} fontSize={9} fill="#6b5c4e" textAnchor="middle">
@@ -128,7 +162,14 @@ export function Sm2Diagram() {
           </g>
         ))}
         {pts.map((p, i) => (
-          <text key={i} x={p.x} y={pad.t + chartH + 12} fontSize={8} fill="#6b5c4e" textAnchor="middle">
+          <text
+            key={i}
+            x={p.x}
+            y={pad.t + chartH + 12}
+            fontSize={8}
+            fill="#6b5c4e"
+            textAnchor="middle"
+          >
             {i + 1}
           </text>
         ))}
@@ -184,17 +225,30 @@ export function PipelineDiagram() {
             className="rounded-lg p-3 min-w-[110px]"
             style={{ backgroundColor: s.color, border: `1px solid ${s.border}` }}
           >
-            <p className="text-xs font-bold mb-2" style={{ color: '#1c1410', fontFamily: "'Patrick Hand', cursive" }}>
+            <p
+              className="text-xs font-bold mb-2"
+              style={{ color: 'var(--retro-ink)', fontFamily: "'Patrick Hand', cursive" }}
+            >
               {i + 1}. {s.title}
             </p>
             {s.items.map((item, j) => (
-              <p key={j} className="text-xs leading-snug" style={{ color: '#374151', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
+              <p
+                key={j}
+                className="text-xs leading-snug"
+                style={{
+                  color: '#374151',
+                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                }}
+              >
                 {item}
               </p>
             ))}
           </div>
           {i < stages.length - 1 && (
-            <span className="material-symbols-outlined text-[18px] mt-5 flex-shrink-0" style={{ color: '#c4b89a' }}>
+            <span
+              className="material-symbols-outlined text-[18px] mt-5 flex-shrink-0"
+              style={{ color: '#c4b89a' }}
+            >
               arrow_forward
             </span>
           )}

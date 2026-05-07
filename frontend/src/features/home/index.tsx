@@ -17,28 +17,42 @@ export function timeAgo(dateStr: string): string {
 
 export function getDocMeta(fileType: string): { icon: string; bg: string; text: string } {
   switch (fileType.toUpperCase()) {
-    case 'PDF':   return { icon: 'picture_as_pdf', bg: 'bg-error-container',     text: 'text-error' };
-    case 'DOCX':  return { icon: 'description',    bg: 'bg-primary-container',   text: 'text-on-primary-container' };
-    case 'IMAGE': return { icon: 'image',           bg: 'bg-tertiary-container',  text: 'text-on-tertiary-container' };
-    case 'AUDIO': return { icon: 'audio_file',      bg: 'bg-secondary-container', text: 'text-on-secondary-container' };
-    default:      return { icon: 'article',         bg: 'bg-surface-container',   text: 'text-on-surface-variant' };
+    case 'PDF':
+      return { icon: 'picture_as_pdf', bg: 'bg-error-container', text: 'text-error' };
+    case 'DOCX':
+      return { icon: 'description', bg: 'bg-primary-container', text: 'text-on-primary-container' };
+    case 'IMAGE':
+      return { icon: 'image', bg: 'bg-tertiary-container', text: 'text-on-tertiary-container' };
+    case 'AUDIO':
+      return {
+        icon: 'audio_file',
+        bg: 'bg-secondary-container',
+        text: 'text-on-secondary-container',
+      };
+    default:
+      return { icon: 'article', bg: 'bg-surface-container', text: 'text-on-surface-variant' };
   }
 }
 
 export function getStatusMeta(status: string): { label: string; chip: string } {
   switch (status.toUpperCase()) {
-    case 'COMPLETED':  return { label: 'Ready',      chip: 'chip-success' };
-    case 'PROCESSING': return { label: 'Processing', chip: 'chip-warning' };
-    case 'PENDING':    return { label: 'Pending',    chip: 'chip-info' };
-    case 'FAILED':     return { label: 'Failed',     chip: 'chip-error' };
-    default:           return { label: status,       chip: 'chip-muted' };
+    case 'COMPLETED':
+      return { label: 'Ready', chip: 'chip-success' };
+    case 'PROCESSING':
+      return { label: 'Processing', chip: 'chip-warning' };
+    case 'PENDING':
+      return { label: 'Pending', chip: 'chip-info' };
+    case 'FAILED':
+      return { label: 'Failed', chip: 'chip-error' };
+    default:
+      return { label: status, chip: 'chip-muted' };
   }
 }
 
 // ── Retro style objects ────────────────────────────────────────────────────
 
 export const graphCardStyle: React.CSSProperties = {
-  backgroundColor: '#f8f7ee',
+  backgroundColor: 'var(--retro-graph-bg)',
   backgroundImage: [
     'linear-gradient(rgba(99,102,241,0.12) 1px, transparent 1px)',
     'linear-gradient(to right, rgba(99,102,241,0.12) 1px, transparent 1px)',
@@ -71,9 +85,16 @@ export function StatCard({
   iconColor?: string;
 }) {
   const inner = (
-    <div className="p-5 flex items-start gap-4 transition-all duration-150 hover:shadow-md" style={graphCardStyle}>
-      <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${iconBg ?? 'bg-primary/10'}`}>
-        <span className={`material-symbols-outlined text-[20px] ${iconColor ?? 'text-primary'}`}>{icon}</span>
+    <div
+      className="p-5 flex items-start gap-4 transition-all duration-150 hover:shadow-md"
+      style={graphCardStyle}
+    >
+      <div
+        className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${iconBg ?? 'bg-primary/10'}`}
+      >
+        <span className={`material-symbols-outlined text-[20px] ${iconColor ?? 'text-primary'}`}>
+          {icon}
+        </span>
       </div>
       <div className="min-w-0">
         <p className="text-xs font-semibold uppercase tracking-wide retro-label">{label}</p>
@@ -82,9 +103,7 @@ export function StatCard({
         ) : (
           <p className="text-xl font-bold mt-0.5 leading-none retro-heading">{value}</p>
         )}
-        {sub && !loading && (
-          <p className="text-xs mt-1 retro-label">{sub}</p>
-        )}
+        {sub && !loading && <p className="text-xs mt-1 retro-label">{sub}</p>}
       </div>
     </div>
   );
@@ -96,14 +115,14 @@ export function StatCard({
 
 export const MODE_CHIP: Record<string, string> = {
   socratic_questioning: 'chip-info',
-  direct_explanation:   'chip-muted',
-  active_recall:        'chip-success',
+  direct_explanation: 'chip-muted',
+  active_recall: 'chip-success',
   flashcard_generation: 'chip-warning',
 };
 export const MODE_LABELS: Record<string, string> = {
   socratic_questioning: 'Socratic',
-  direct_explanation:   'Direct',
-  active_recall:        'Recall',
+  direct_explanation: 'Direct',
+  active_recall: 'Recall',
   flashcard_generation: 'Generate',
 };
 

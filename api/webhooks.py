@@ -10,12 +10,15 @@ with FastAPI's JSON body parsing before passing to the verification helpers.
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from svix.webhooks import Webhook, WebhookVerificationError
 
 from api.config import settings
-from models.database import get_db
+from models.database import get_db, rls_bypass
 from models.user import SubscriptionTier, User
+from services.repositories import UserRepository
 from services.email_service import send_welcome_email
 
 logger = logging.getLogger(__name__)
@@ -23,8 +26,18 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 
 
-@router.post("/clerk", status_code=status.HTTP_200_OK)
-async def clerk_webhook(request: Request, db: Session = Depends(get_db)) -> dict:
+class WebhookAckResponse(BaseModel):
+    """Standard ``{"status": "ok"}`` envelope for webhook acks."""
+
+    status: str = "ok"
+
+
+@router.post(
+    "/clerk",
+    response_model=WebhookAckResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def clerk_webhook(request: Request, db: Session = Depends(get_db)) -> WebhookAckResponse:
     """
     Receive and process Clerk webhook events.
 
@@ -79,7 +92,7 @@ async def clerk_webhook(request: Request, db: Session = Depends(get_db)) -> dict
     else:
         logger.debug("Unhandled Clerk event type: %s", event_type)
 
-    return {"status": "ok"}
+    return WebhookAckResponse(status="ok")
 
 
 def _handle_clerk_user_created(data: dict, db: Session) -> None:
@@ -105,25 +118,37 @@ def _handle_clerk_user_created(data: dict, db: Session) -> None:
         logger.warning("Clerk user.created event has no email address; skipping user creation")
         return
 
-    existing = db.query(User).filter(User.clerk_user_id == clerk_user_id).first()
-    if existing:
-        logger.info("User %s already exists in DB; skipping creation", clerk_user_id)
-    else:
-        new_user = User(
-            clerk_user_id=clerk_user_id,
-            email=user_email,
-            subscription_tier=SubscriptionTier.FREE,
-            storage_used=0,
-            storage_limit=settings.free_tier_storage_limit,
-        )
-        db.add(new_user)
-        try:
-            db.commit()
-            logger.info("Created DB user record for Clerk user %s (%s)", clerk_user_id, user_email)
-        except Exception as exc:
-            db.rollback()
-            logger.error("Failed to create DB user for Clerk user %s: %s", clerk_user_id, exc)
-            return
+    # Pre-auth path: the webhook arrives without request-scoped user
+    # identity, so ``users`` queries require RLS bypass for this
+    # transaction (migration 0007 FORCES RLS on ``users``). Reads go
+    # through UserRepository; the write stays inline so the service
+    # owns its own commit boundary.
+    repo = UserRepository(db)
+    with rls_bypass(db):
+        existing = repo.get_by_clerk_id(clerk_user_id)
+        if existing:
+            logger.info("User %s already exists in DB; skipping creation", clerk_user_id)
+        else:
+            new_user = User(
+                clerk_user_id=clerk_user_id,
+                email=user_email,
+                subscription_tier=SubscriptionTier.FREE,
+                storage_used=0,
+                storage_limit=settings.free_tier_storage_limit,
+            )
+            db.add(new_user)
+            try:
+                db.commit()
+                logger.info(
+                    "Created DB user record for Clerk user %s (%s)", clerk_user_id, user_email
+                )
+            except SQLAlchemyError as exc:
+                # IntegrityError (duplicate), OperationalError (pool exhaustion),
+                # etc. Narrow enough to exclude TypeError/ValueError which would
+                # be programmer bugs worth propagating.
+                db.rollback()
+                logger.error("Failed to create DB user for Clerk user %s: %s", clerk_user_id, exc)
+                return
 
     first_name = data.get("first_name") or ""
     last_name = data.get("last_name") or ""

@@ -100,6 +100,11 @@ def mock_components():
     idempotency = MagicMock()
     idempotency.try_claim.return_value = True
 
+    # DurableIdempotencyStore — default to "claim succeeded" so the success
+    # path runs unchanged. Individual tests override .try_claim as needed.
+    durable = MagicMock()
+    durable.try_claim.return_value = True
+
     text_extractor = MagicMock()
     text_extractor.extract_text.return_value = "extracted text content"
 
@@ -111,6 +116,7 @@ def mock_components():
 
     return {
         "idempotency": idempotency,
+        "durable_idempotency": durable,
         "text_extractor": text_extractor,
         "text_chunker": text_chunker,
         "embedding_generator": embedding_generator,
@@ -132,6 +138,7 @@ def processor(mod, mock_components, db_session):
     proc = mod.DocumentProcessor(
         db_session=db,
         idempotency_store=mock_components["idempotency"],
+        durable_idempotency_store=mock_components["durable_idempotency"],
         text_extractor=mock_components["text_extractor"],
         text_chunker=mock_components["text_chunker"],
         embedding_generator=mock_components["embedding_generator"],
@@ -151,6 +158,7 @@ class TestDocumentProcessorInit:
         proc = mod.DocumentProcessor(
             db_session=db,
             idempotency_store=mock_components["idempotency"],
+            durable_idempotency_store=mock_components["durable_idempotency"],
             text_extractor=mock_components["text_extractor"],
             text_chunker=mock_components["text_chunker"],
             embedding_generator=mock_components["embedding_generator"],
@@ -163,6 +171,7 @@ class TestDocumentProcessorInit:
         proc = mod.DocumentProcessor(
             db_session=db,
             idempotency_store=mock_components["idempotency"],
+            durable_idempotency_store=mock_components["durable_idempotency"],
             text_extractor=mock_components["text_extractor"],
             text_chunker=mock_components["text_chunker"],
             embedding_generator=mock_components["embedding_generator"],
@@ -185,6 +194,7 @@ class TestProcessDocumentIdempotency:
         proc = mod.DocumentProcessor(
             db_session=db,
             idempotency_store=mock_components["idempotency"],
+            durable_idempotency_store=mock_components["durable_idempotency"],
             text_extractor=mock_components["text_extractor"],
             text_chunker=mock_components["text_chunker"],
             embedding_generator=mock_components["embedding_generator"],
@@ -194,6 +204,77 @@ class TestProcessDocumentIdempotency:
 
         assert result["success"] is True
         assert "Already processed" in result["message"]
+
+    def test_short_circuits_when_redis_claim_fails_without_touching_db_store(
+        self, mod, mock_components
+    ):
+        """Redis fast-path says duplicate -> durable store is never consulted."""
+        mock_components["idempotency"].try_claim.return_value = False
+        db = MagicMock()
+        doc = _make_document()
+        db.query.return_value.filter.return_value.first.return_value = doc
+
+        proc = mod.DocumentProcessor(
+            db_session=db,
+            idempotency_store=mock_components["idempotency"],
+            durable_idempotency_store=mock_components["durable_idempotency"],
+            text_extractor=mock_components["text_extractor"],
+            text_chunker=mock_components["text_chunker"],
+            embedding_generator=mock_components["embedding_generator"],
+        )
+        msg = _make_message(document_id=doc.document_id, user_id=doc.user_id)
+        proc.process_document(msg)
+
+        mock_components["durable_idempotency"].try_claim.assert_not_called()
+
+    def test_durable_store_prevents_duplicate_when_redis_evicted(self, mod, mock_components):
+        """Redis claim succeeds (key was evicted), DB detects the duplicate."""
+        mock_components["idempotency"].try_claim.return_value = True
+        mock_components["durable_idempotency"].try_claim.return_value = False
+        db = MagicMock()
+        doc = _make_document()
+        db.query.return_value.filter.return_value.first.return_value = doc
+
+        proc = mod.DocumentProcessor(
+            db_session=db,
+            idempotency_store=mock_components["idempotency"],
+            durable_idempotency_store=mock_components["durable_idempotency"],
+            text_extractor=mock_components["text_extractor"],
+            text_chunker=mock_components["text_chunker"],
+            embedding_generator=mock_components["embedding_generator"],
+        )
+        msg = _make_message(document_id=doc.document_id, user_id=doc.user_id)
+        result = proc.process_document(msg)
+
+        assert result["success"] is True
+        assert "Already processed" in result["message"]
+        # Text extraction must not have run — durable store short-circuited.
+        mock_components["text_extractor"].extract_text.assert_not_called()
+
+    def test_durable_claim_key_includes_source_prefix(self, mod, mock_components):
+        """processed_messages.source label must be derivable from the dedup key."""
+        mock_components["idempotency"].try_claim.return_value = True
+        mock_components["durable_idempotency"].try_claim.return_value = False
+        db = MagicMock()
+        doc = _make_document()
+        db.query.return_value.filter.return_value.first.return_value = doc
+
+        proc = mod.DocumentProcessor(
+            db_session=db,
+            idempotency_store=mock_components["idempotency"],
+            durable_idempotency_store=mock_components["durable_idempotency"],
+            text_extractor=mock_components["text_extractor"],
+            text_chunker=mock_components["text_chunker"],
+            embedding_generator=mock_components["embedding_generator"],
+            idempotency_source="stripe",  # non-default to prove it flows through
+        )
+        msg = _make_message(document_id=doc.document_id, user_id=doc.user_id)
+        proc.process_document(msg)
+
+        args, kwargs = mock_components["durable_idempotency"].try_claim.call_args
+        # Positional: (db, durable_key); kw: source=...
+        assert args[1].startswith("stripe:")
+        assert kwargs.get("source") == "stripe"
 
 
 # ---------------------------------------------------------------------------
@@ -209,6 +290,7 @@ class TestProcessDocumentNotFound:
         proc = mod.DocumentProcessor(
             db_session=db,
             idempotency_store=mock_components["idempotency"],
+            durable_idempotency_store=mock_components["durable_idempotency"],
             text_extractor=mock_components["text_extractor"],
             text_chunker=mock_components["text_chunker"],
             embedding_generator=mock_components["embedding_generator"],

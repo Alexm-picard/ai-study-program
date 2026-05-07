@@ -1,9 +1,5 @@
 import React, { createContext, useContext, useEffect, type ReactNode } from 'react';
-import {
-  useUser,
-  useAuth as useClerkAuth,
-  useClerk,
-} from '@clerk/clerk-react';
+import { useUser, useAuth as useClerkAuth, useClerk } from '@clerk/clerk-react';
 import { api } from '../lib/api';
 
 interface AuthContextType {

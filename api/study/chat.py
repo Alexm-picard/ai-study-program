@@ -3,7 +3,8 @@
 import logging
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from api.auth import get_current_user
@@ -16,10 +17,11 @@ from api.study.schemas import (
     ChunkReference,
     SendMessageRequest,
 )
-from models.chat import ChatSession
+from models.chat import ChatMessage, ChatSession
 from models.database import get_db
 from models.user import User
 from services.rag import TutoringMode
+from services.repositories import ChatRepository
 
 logger = logging.getLogger(__name__)
 
@@ -61,19 +63,43 @@ async def create_chat_session(
 
 @router.get("/chat/sessions", response_model=list[ChatSessionResponse])
 async def list_chat_sessions(
+    limit: int = Query(
+        200,
+        ge=1,
+        le=500,
+        description="Maximum number of sessions to return (newest first). "
+        "Upper bound is a cap — clients wanting more should add cursor "
+        "pagination when chat history grows past this threshold.",
+    ),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[ChatSessionResponse]:
-    """List all chat sessions for the current user, newest first."""
-    sessions = (
-        db.query(ChatSession)
+    """List chat sessions for the current user, newest first.
+
+    Previously this endpoint (a) returned an unbounded list and (b) called
+    ``len(s.messages)`` per row which triggered an N+1 read of every
+    message in every session. Now it bounds results with ``limit`` and
+    gets message counts via a single LEFT JOIN aggregate — one DB round
+    trip regardless of session count.
+    """
+    msg_count = (
+        db.query(ChatMessage.session_id, func.count().label("count"))
+        .group_by(ChatMessage.session_id)
+        .subquery()
+    )
+
+    rows = (
+        db.query(ChatSession, func.coalesce(msg_count.c.count, 0).label("message_count"))
+        .outerjoin(msg_count, msg_count.c.session_id == ChatSession.session_id)
         .filter(ChatSession.user_id == current_user.user_id)
         .order_by(
             ChatSession.last_message_at.desc().nulls_last(),
             ChatSession.created_at.desc(),
         )
+        .limit(limit)
         .all()
     )
+
     return [
         ChatSessionResponse(
             session_id=s.session_id,
@@ -82,9 +108,9 @@ async def list_chat_sessions(
             document_id=s.document_id,
             created_at=s.created_at,
             last_message_at=s.last_message_at,
-            message_count=len(s.messages),
+            message_count=int(count),
         )
-        for s in sessions
+        for s, count in rows
     ]
 
 
@@ -95,14 +121,7 @@ async def get_chat_session(
     db: Session = Depends(get_db),
 ) -> ChatSessionDetailResponse:
     """Get a chat session with all its messages."""
-    session = (
-        db.query(ChatSession)
-        .filter(
-            ChatSession.session_id == session_id,
-            ChatSession.user_id == current_user.user_id,
-        )
-        .first()
-    )
+    session = ChatRepository(db).get_session(session_id, current_user.user_id)
     if not session:
         raise HTTPException(status_code=404, detail="Chat session not found")
 
@@ -138,14 +157,7 @@ async def send_chat_message(
     db: Session = Depends(get_db),
 ) -> ChatMessageResponse:
     """Send a message in a chat session and get an AI response."""
-    session = (
-        db.query(ChatSession)
-        .filter(
-            ChatSession.session_id == session_id,
-            ChatSession.user_id == current_user.user_id,
-        )
-        .first()
-    )
+    session = ChatRepository(db).get_session(session_id, current_user.user_id)
     if not session:
         raise HTTPException(status_code=404, detail="Chat session not found")
 
@@ -167,6 +179,10 @@ async def send_chat_message(
         logger.debug("Invalid chat message parameters: %s", exc)
         raise HTTPException(status_code=400, detail="Invalid message parameters")
     except Exception as exc:
+        # Last-resort catch: the chat service aggregates DB + RAG + LLM
+        # calls, any of which may raise their own exception class. We
+        # never 500 uncontrolled on a user message — Sentry captures the
+        # traceback via the global handler + sentry_sdk integration.
         logger.exception("Error processing chat message: %s", exc)
         raise HTTPException(
             status_code=500, detail="An error occurred while processing your message"
@@ -201,15 +217,9 @@ async def delete_chat_session(
     db: Session = Depends(get_db),
 ) -> None:
     """Delete a chat session and all its messages."""
-    session = (
-        db.query(ChatSession)
-        .filter(
-            ChatSession.session_id == session_id,
-            ChatSession.user_id == current_user.user_id,
-        )
-        .first()
-    )
+    repo = ChatRepository(db)
+    session = repo.get_session(session_id, current_user.user_id)
     if not session:
         raise HTTPException(status_code=404, detail="Chat session not found")
-    db.delete(session)
+    repo.delete_session(session)
     db.commit()

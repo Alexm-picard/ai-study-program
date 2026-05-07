@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
@@ -185,9 +186,10 @@ async def export_user_data(
                     last_reviewed_at=fc.last_reviewed_at,
                 )
             )
-    except Exception as e:
-        # Roll back any aborted transaction state.
-        logger.error("Failed to export flashcards: %s", e)
+    except SQLAlchemyError as e:
+        # Roll back any aborted transaction state. Narrow to SQLAlchemyError
+        # so non-DB issues (programmer bugs, model-renames) propagate.
+        logger.error("DB error exporting flashcards: %s", e)
         db.rollback()
 
     # Get all study sessions

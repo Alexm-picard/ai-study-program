@@ -12,8 +12,9 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from api.config import settings
-from models.database import get_db, set_rls_user
+from models.database import get_db, rls_bypass, set_rls_user
 from models.user import SubscriptionTier, User
+from services.repositories import UserRepository
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +87,19 @@ def _validate_clerk_token_sync(token: str) -> dict:
         signing_key = client.get_signing_key_from_jwt(token)
     except HTTPException:
         raise
-    except Exception:
+    except PyJWTError as exc:
+        # Malformed JWT or missing ``kid`` — the token is unauthenticated,
+        # not an auth-service failure.
+        logger.debug("JWKS lookup rejected token: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate token",
+        )
+    except Exception as exc:
+        # Transient infra failure (JWKS endpoint down, DNS, etc.). Log the
+        # root cause so Sentry and Render logs capture it; previously this
+        # was silent which made outages opaque in triage.
+        logger.exception("JWKS fetch failed: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Authentication service unavailable",
@@ -151,7 +164,11 @@ async def _fetch_clerk_user_email(clerk_user_id: str) -> str | None:
                 return addr.get("email_address")
         if email_addresses:
             return email_addresses[0].get("email_address")
-    except Exception as exc:
+    except (httpx.HTTPError, ValueError, KeyError) as exc:
+        # HTTPError covers network + non-2xx; ValueError catches JSON decode
+        # errors; KeyError is defensive for unexpected response shape. Any
+        # other exception (e.g. TypeError from a programming bug) should
+        # still propagate so it can be caught by the global handler.
         logger.debug("Could not fetch Clerk user email for %s: %s", clerk_user_id, exc)
     return None
 
@@ -182,29 +199,37 @@ async def get_current_user(
     if not clerk_user_id:
         raise credentials_exception
 
-    user = db.query(User).filter(User.clerk_user_id == clerk_user_id).first()
+    # Pre-auth bootstrap: ``users`` has FORCE ROW LEVEL SECURITY (migration
+    # 0007), so queries without ``app.current_user_id`` return zero rows —
+    # but we don't have the user's UUID yet. ``rls_bypass`` toggles
+    # ``row_security`` off for this transaction only; the ``set_rls_user``
+    # call below re-scopes every subsequent transaction on this session.
+    # Reads go through UserRepository; the write path stays inline because
+    # the service owns its own commit boundary here.
+    repo = UserRepository(db)
+    with rls_bypass(db):
+        user = repo.get_by_clerk_id(clerk_user_id)
 
-    # Lazy-create the DB user on first authenticated request.
-    # This handles cases where the Clerk webhook hasn't fired yet (e.g. local dev).
-    if user is None:
-        email = await _fetch_clerk_user_email(clerk_user_id)
-        if not email:
-            raise credentials_exception
-        # Check if a row already exists by email (e.g. seeded manually)
-        user = db.query(User).filter(User.email == email).first()
+        # Lazy-create on first authenticated request. Handles the case
+        # where the Clerk webhook hasn't fired yet (e.g. local dev).
         if user is None:
-            user = User(
-                clerk_user_id=clerk_user_id,
-                email=email,
-                subscription_tier=SubscriptionTier.FREE,
-                storage_used=0,
-                storage_limit=settings.free_tier_storage_limit,
-            )
-            db.add(user)
-        else:
-            user.clerk_user_id = clerk_user_id
-        db.commit()
-        db.refresh(user)
+            email = await _fetch_clerk_user_email(clerk_user_id)
+            if not email:
+                raise credentials_exception
+            user = repo.get_by_email(email)
+            if user is None:
+                user = User(
+                    clerk_user_id=clerk_user_id,
+                    email=email,
+                    subscription_tier=SubscriptionTier.FREE,
+                    storage_used=0,
+                    storage_limit=settings.free_tier_storage_limit,
+                )
+                db.add(user)
+            else:
+                user.clerk_user_id = clerk_user_id
+            db.commit()
+            db.refresh(user)
 
     # Reject soft-deleted accounts
     if getattr(user, "deleted_at", None) is not None:

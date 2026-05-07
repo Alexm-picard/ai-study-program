@@ -6,11 +6,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>StudyForesight</title>
     <!-- Text fonts come from the system stack (see --font-classic in
-         src/index.css) — no Google Fonts fetch needed. The Material
-         Symbols font is retained since icons depend on it. -->
+         src/index.css) — no Google Fonts fetch needed. Material Symbols
+         is the one external font load: icons depend on it.
+         - ``preconnect`` opens the TLS handshake to fonts.gstatic.com
+           in parallel with the HTML parse, saving ~50-200ms on first paint.
+         - ``display=swap`` in the URL means Chrome paints fallback glyphs
+           immediately and swaps to the real font when it arrives — never
+           a flash of invisible icons (FOIT).
+         - ``fetchpriority=high`` hints the browser to schedule the
+           stylesheet ahead of script chunks during initial render. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" />
+    <link
+      rel="stylesheet"
+      fetchpriority="high"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"
+    />
   </head>
   <body>
     <div id="root"></div>

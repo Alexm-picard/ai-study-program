@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -20,9 +20,15 @@ const Landing = lazy(() => import('./pages/Landing').then((m) => ({ default: m.L
 const Home = lazy(() => import('./pages/Home').then((m) => ({ default: m.Home })));
 const Documents = lazy(() => import('./pages/Documents').then((m) => ({ default: m.Documents })));
 const Study = lazy(() => import('./pages/Study').then((m) => ({ default: m.Study })));
-const Flashcards = lazy(() => import('./pages/Flashcards').then((m) => ({ default: m.Flashcards })));
-const GoogleDrive = lazy(() => import('./pages/GoogleDrive').then((m) => ({ default: m.GoogleDrive })));
-const DocumentView = lazy(() => import('./pages/DocumentView').then((m) => ({ default: m.DocumentView })));
+const Flashcards = lazy(() =>
+  import('./pages/Flashcards').then((m) => ({ default: m.Flashcards })),
+);
+const GoogleDrive = lazy(() =>
+  import('./pages/GoogleDrive').then((m) => ({ default: m.GoogleDrive })),
+);
+const DocumentView = lazy(() =>
+  import('./pages/DocumentView').then((m) => ({ default: m.DocumentView })),
+);
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
 const Account = lazy(() => import('./pages/Account').then((m) => ({ default: m.Account })));
 const History = lazy(() => import('./pages/History').then((m) => ({ default: m.History })));
@@ -31,8 +37,13 @@ const Terms = lazy(() => import('./pages/Terms').then((m) => ({ default: m.Terms
 const StudyPack = lazy(() => import('./pages/StudyPack').then((m) => ({ default: m.StudyPack })));
 const StudyDocs = lazy(() => import('./pages/StudyDocs').then((m) => ({ default: m.StudyDocs })));
 const Analytics = lazy(() => import('./pages/Analytics').then((m) => ({ default: m.Analytics })));
-const EvalDashboard = lazy(() => import('./pages/EvalDashboard').then((m) => ({ default: m.EvalDashboard })));
-const HowItWorks = lazy(() => import('./pages/HowItWorks').then((m) => ({ default: m.HowItWorks })));
+const EvalDashboard = lazy(() =>
+  import('./pages/EvalDashboard').then((m) => ({ default: m.EvalDashboard })),
+);
+const HowItWorks = lazy(() =>
+  import('./pages/HowItWorks').then((m) => ({ default: m.HowItWorks })),
+);
+const NotFound = lazy(() => import('./pages/NotFound').then((m) => ({ default: m.NotFound })));
 
 /** Wraps a page with a per-route error boundary + Suspense skeleton. */
 function Page({ children }: { children: React.ReactNode }) {
@@ -236,7 +247,14 @@ function AppRoutes() {
           </Page>
         }
       />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route
+        path="*"
+        element={
+          <Page>
+            <NotFound />
+          </Page>
+        }
+      />
     </Routes>
   );
 }

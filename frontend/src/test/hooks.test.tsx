@@ -191,7 +191,7 @@ describe('useDeleteDocument', () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     // Cache should be restored to the original data
     const cached = qc.getQueryData<{ documents: typeof mockDocuments; total: number }>(
-      queryKeys.documents(1)
+      queryKeys.documents(1),
     );
     expect(cached?.documents).toHaveLength(2);
   });
@@ -266,7 +266,7 @@ describe('useUploadDocument', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(apiClient.uploadDocument).toHaveBeenCalledWith(file, 'Test Doc');
     expect(invalidateSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ queryKey: ['documents'] })
+      expect.objectContaining({ queryKey: ['documents'] }),
     );
   });
 });

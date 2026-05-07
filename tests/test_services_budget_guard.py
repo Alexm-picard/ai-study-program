@@ -555,3 +555,104 @@ def test_guard_api_call_logs_success_usage_on_clean_exit(budget_service, mock_re
     from models.api_usage import UsageStatus
 
     assert UsageStatus.SUCCESS.value in logged_statuses
+
+
+# ---------------------------------------------------------------------------
+# Per-user advisory lock (race fix for concurrent check-then-charge)
+# ---------------------------------------------------------------------------
+
+
+def test_budget_lock_key_is_deterministic_for_same_user():
+    svc = BudgetGuardService.__new__(BudgetGuardService)
+    uid = uuid.uuid4()
+    assert svc._budget_lock_key(uid) == svc._budget_lock_key(uid)
+
+
+def test_budget_lock_key_differs_between_users():
+    svc = BudgetGuardService.__new__(BudgetGuardService)
+    a = svc._budget_lock_key(uuid.uuid4())
+    b = svc._budget_lock_key(uuid.uuid4())
+    assert a != b
+
+
+def test_budget_lock_key_fits_int32_range():
+    # pg_advisory_lock(int4, int4) requires signed int32.
+    svc = BudgetGuardService.__new__(BudgetGuardService)
+    key = svc._budget_lock_key(uuid.uuid4())
+    assert -(2**31) <= key <= 2**31 - 1
+
+
+def test_acquire_budget_lock_is_noop_on_sqlite(budget_service):
+    """SQLite has no advisory locks — the helper returns False without raising."""
+    assert budget_service._acquire_budget_lock(uuid.uuid4()) is False
+    # Paired release must also be a silent no-op.
+    budget_service._release_budget_lock(uuid.uuid4())
+
+
+def test_guard_api_call_acquires_and_releases_lock_around_charge(
+    budget_service, mock_redis, test_user
+):
+    """Under guard_api_call the lock must be acquired before check_budget and
+    released after the final log — regardless of whether the wrapped call
+    succeeded or raised."""
+    acquired: list[uuid.UUID] = []
+    released: list[uuid.UUID] = []
+
+    def _fake_acquire(user_id: uuid.UUID) -> bool:
+        acquired.append(user_id)
+        return True  # simulate Postgres success
+
+    def _fake_release(user_id: uuid.UUID) -> None:
+        released.append(user_id)
+
+    budget_service._acquire_budget_lock = _fake_acquire  # type: ignore[method-assign]
+    budget_service._release_budget_lock = _fake_release  # type: ignore[method-assign]
+
+    # Clean-exit path
+    with budget_service.guard_api_call(
+        user_id=test_user.user_id,
+        endpoint="/study/query",
+        api_provider=APIProvider.OPENAI.value,
+        api_operation=APIOperation.CHAT_COMPLETION.value,
+        model="gpt-4",
+        prompt_text="hi",
+    ):
+        assert acquired == [test_user.user_id]
+        assert released == []  # not released mid-yield
+    assert released == [test_user.user_id]
+
+    # Failure path still releases
+    with pytest.raises(RuntimeError):
+        with budget_service.guard_api_call(
+            user_id=test_user.user_id,
+            endpoint="/study/query",
+            api_provider=APIProvider.OPENAI.value,
+            api_operation=APIOperation.CHAT_COMPLETION.value,
+            model="gpt-4",
+            prompt_text="hi",
+        ):
+            raise RuntimeError("boom")
+    assert released.count(test_user.user_id) == 2
+
+
+def test_guard_api_call_releases_lock_even_when_blocked_by_budget(
+    budget_service, mock_redis, test_user, monkeypatch
+):
+    """BudgetExceededError is raised from inside the lock; the finally must
+    still release so the user isn't permanently stuck."""
+    released: list[uuid.UUID] = []
+    budget_service._acquire_budget_lock = lambda uid: True  # type: ignore[method-assign]
+    budget_service._release_budget_lock = lambda uid: released.append(uid)  # type: ignore[method-assign]
+    monkeypatch.setattr(budget_service, "check_budget", lambda *_, **__: (False, "cap reached"))
+
+    with pytest.raises(BudgetExceededError):
+        with budget_service.guard_api_call(
+            user_id=test_user.user_id,
+            endpoint="/study/query",
+            api_provider=APIProvider.OPENAI.value,
+            api_operation=APIOperation.CHAT_COMPLETION.value,
+            model="gpt-4",
+            prompt_text="hi",
+        ):
+            pass
+    assert released == [test_user.user_id]

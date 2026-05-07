@@ -180,12 +180,67 @@ jobs:
             --endpoint '^/ready$' \
             --endpoint '^/$'
 
+      - name: Docstring coverage (interrogate)
+        # Floor configured in pyproject.toml [tool.interrogate]. Currently
+        # 65% on api/ + services/; ratchet upward as adoption catches up.
+        run: |
+          interrogate api/ services/ -c pyproject.toml
+
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v3
         with:
           file: ./coverage.xml
           flags: backend
           name: backend-coverage
+
+  benchmarks:
+    # Pytest-benchmark regression gate. Runs the handful of pure-Python
+    # hot-path benchmarks (MMR reranker, SM-2 scheduler, output
+    # sanitizer) and fails the build when any regresses by >25% versus
+    # the baseline checked into tests/benchmarks/baseline.json.
+    #
+    # Rationale over load-test gating: load tests catch end-to-end
+    # latency regressions but are noisy (network, LLM, cold starts).
+    # These benchmarks catch algorithmic regressions early, cheaply,
+    # and deterministically. Use both — they test different things.
+    name: Performance benchmarks
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Run benchmarks and capture JSON
+        run: |
+          python -m pytest tests/benchmarks/ \
+            --benchmark-only \
+            --benchmark-json=/tmp/bench_current.json \
+            --no-cov -q
+
+      - name: Check regression vs baseline (>25% fails build)
+        run: |
+          python scripts/check_benchmarks.py \
+            --current  /tmp/bench_current.json \
+            --baseline tests/benchmarks/baseline.json \
+            --threshold 1.25
+
+      - name: Upload current benchmark JSON
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: /tmp/bench_current.json
+          retention-days: 30
 
   test-frontend:
     name: Test Frontend
@@ -209,6 +264,13 @@ jobs:
         working-directory: frontend
         run: npm run lint
 
+      - name: Run Prettier format check
+        working-directory: frontend
+        # Fails the build on any file that isn't Prettier-formatted.
+        # Run ``npm run format`` locally before pushing; pre-commit
+        # would catch this earlier but isn't enforced yet.
+        run: npm run format:check
+
       - name: Run type checking
         working-directory: frontend
         run: npm run type-check
@@ -224,6 +286,12 @@ jobs:
       - name: Build
         working-directory: frontend
         run: npm run build
+
+      - name: Bundle size budget
+        # Fails the build when an entry chunk exceeds its budget.
+        # Budgets defined in scripts/check-bundle-size.mjs.
+        working-directory: frontend
+        run: npm run check-bundle-size
 
       - name: Lighthouse CI (accessibility gate)
         working-directory: frontend

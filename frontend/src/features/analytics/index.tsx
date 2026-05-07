@@ -28,7 +28,7 @@ export interface AnalyticsData {
 // ── Style constants ───────────────────────────────────────────────────────────
 
 export const cardStyle: React.CSSProperties = {
-  backgroundColor: '#f8f7ee',
+  backgroundColor: 'var(--retro-graph-bg)',
   backgroundImage: [
     'linear-gradient(rgba(99,102,241,0.08) 1px, transparent 1px)',
     'linear-gradient(to right, rgba(99,102,241,0.08) 1px, transparent 1px)',
@@ -40,7 +40,7 @@ export const cardStyle: React.CSSProperties = {
 };
 
 export const sectionCardStyle: React.CSSProperties = {
-  backgroundColor: '#f5f3e8',
+  backgroundColor: 'var(--retro-paper-dark)',
   border: '1px solid #d4cdb8',
   borderRadius: 4,
   boxShadow: '2px 3px 8px rgba(0,0,0,0.07)',
@@ -89,7 +89,7 @@ export function StatCard({
       <div className="min-w-0">
         <p
           className="text-xs uppercase tracking-wide font-semibold mb-1"
-          style={{ fontFamily: "'Patrick Hand', cursive", color: '#8a7f6e' }}
+          style={{ fontFamily: "'Patrick Hand', cursive", color: 'var(--retro-muted)' }}
         >
           {label}
         </p>
@@ -98,7 +98,7 @@ export function StatCard({
         ) : (
           <p
             className="text-2xl font-bold leading-none"
-            style={{ fontFamily: "'Kalam', cursive", color: '#1c1410' }}
+            style={{ fontFamily: "'Kalam', cursive", color: 'var(--retro-ink)' }}
           >
             {value}
           </p>
@@ -106,7 +106,7 @@ export function StatCard({
         {sub && !loading && (
           <p
             className="text-xs mt-1"
-            style={{ fontFamily: "'Patrick Hand', cursive", color: '#8a7f6e' }}
+            style={{ fontFamily: "'Patrick Hand', cursive", color: 'var(--retro-muted)' }}
           >
             {sub}
           </p>
@@ -125,7 +125,7 @@ export function ReviewsBarChart({ data, loading }: { data: DayReview[]; loading:
     <div style={sectionCardStyle} className="p-5 h-full">
       <h2
         className="text-base font-bold mb-4"
-        style={{ fontFamily: "'Kalam', cursive", color: '#1a3a5c' }}
+        style={{ fontFamily: "'Kalam', cursive", color: 'var(--retro-navy)' }}
       >
         Reviews — Last 14 Days
       </h2>
@@ -172,7 +172,7 @@ export function ReviewsBarChart({ data, loading }: { data: DayReview[]; loading:
                     <div
                       className="text-xs px-2 py-1 rounded whitespace-nowrap"
                       style={{
-                        backgroundColor: '#1a3a5c',
+                        backgroundColor: 'var(--retro-navy)',
                         color: '#ffffff',
                         fontFamily: "'Patrick Hand', cursive",
                       }}
@@ -185,7 +185,7 @@ export function ReviewsBarChart({ data, loading }: { data: DayReview[]; loading:
                     className="w-full rounded-t transition-all duration-300"
                     style={{
                       height: `${Math.max(heightPct, d.count > 0 ? 4 : 0)}%`,
-                      backgroundColor: d.count > 0 ? '#1a3a5c' : '#e0d9c8',
+                      backgroundColor: d.count > 0 ? 'var(--retro-navy)' : '#e0d9c8',
                     }}
                   />
                 </div>
@@ -201,7 +201,7 @@ export function ReviewsBarChart({ data, loading }: { data: DayReview[]; loading:
                 style={{
                   fontFamily: "'Patrick Hand', cursive",
                   fontSize: '9px',
-                  color: '#8a7f6e',
+                  color: 'var(--retro-muted)',
                   visibility: i % 2 === 0 ? 'visible' : 'hidden',
                 }}
               >
@@ -212,7 +212,7 @@ export function ReviewsBarChart({ data, loading }: { data: DayReview[]; loading:
 
           <div
             className="text-xs text-center"
-            style={{ fontFamily: "'Patrick Hand', cursive", color: '#8a7f6e' }}
+            style={{ fontFamily: "'Patrick Hand', cursive", color: 'var(--retro-muted)' }}
           >
             {data.reduce((sum, d) => sum + d.count, 0)} total reviews in this period
           </div>
@@ -231,9 +231,7 @@ export function RetentionBar({
   distribution: RetentionDistribution | null;
   loading: boolean;
 }) {
-  const total = distribution
-    ? distribution.easy + distribution.medium + distribution.hard
-    : 0;
+  const total = distribution ? distribution.easy + distribution.medium + distribution.hard : 0;
   const easyPct = total > 0 ? Math.round((distribution!.easy / total) * 100) : 0;
   const medPct = total > 0 ? Math.round((distribution!.medium / total) * 100) : 0;
   const hardPct = total > 0 ? 100 - easyPct - medPct : 0;
@@ -242,7 +240,7 @@ export function RetentionBar({
     <div>
       <h3
         className="text-sm font-bold mb-3"
-        style={{ fontFamily: "'Kalam', cursive", color: '#1a3a5c' }}
+        style={{ fontFamily: "'Kalam', cursive", color: 'var(--retro-navy)' }}
       >
         Retention Distribution
       </h3>
@@ -252,7 +250,7 @@ export function RetentionBar({
       ) : total === 0 ? (
         <p
           className="text-sm text-center py-4"
-          style={{ fontFamily: "'Patrick Hand', cursive", color: '#8a7f6e' }}
+          style={{ fontFamily: "'Patrick Hand', cursive", color: 'var(--retro-muted)' }}
         >
           No review data yet
         </p>
@@ -266,19 +264,31 @@ export function RetentionBar({
           >
             {easyPct > 0 && (
               <div
-                style={{ width: `${easyPct}%`, backgroundColor: '#0d9488', transition: 'width 300ms ease' }}
+                style={{
+                  width: `${easyPct}%`,
+                  backgroundColor: '#0d9488',
+                  transition: 'width 300ms ease',
+                }}
                 title={`Easy: ${easyPct}%`}
               />
             )}
             {medPct > 0 && (
               <div
-                style={{ width: `${medPct}%`, backgroundColor: '#d97706', transition: 'width 300ms ease' }}
+                style={{
+                  width: `${medPct}%`,
+                  backgroundColor: '#d97706',
+                  transition: 'width 300ms ease',
+                }}
                 title={`Medium: ${medPct}%`}
               />
             )}
             {hardPct > 0 && (
               <div
-                style={{ width: `${hardPct}%`, backgroundColor: '#dc2626', transition: 'width 300ms ease' }}
+                style={{
+                  width: `${hardPct}%`,
+                  backgroundColor: '#dc2626',
+                  transition: 'width 300ms ease',
+                }}
                 title={`Hard: ${hardPct}%`}
               />
             )}
@@ -298,7 +308,7 @@ export function RetentionBar({
                 />
                 <span
                   className="text-xs"
-                  style={{ fontFamily: "'Patrick Hand', cursive", color: '#3d2c22' }}
+                  style={{ fontFamily: "'Patrick Hand', cursive", color: 'var(--retro-ink-light)' }}
                 >
                   {label} ({count} · {pct}%)
                 </span>
@@ -318,7 +328,7 @@ export function KnowledgeGaps({ gaps, loading }: { gaps: string[]; loading: bool
     <div className="mt-5 pt-5" style={{ borderTop: '1px solid #d4cdb8' }}>
       <h3
         className="text-sm font-bold mb-3"
-        style={{ fontFamily: "'Kalam', cursive", color: '#1a3a5c' }}
+        style={{ fontFamily: "'Kalam', cursive", color: 'var(--retro-navy)' }}
       >
         Knowledge Gaps
       </h3>
@@ -340,7 +350,7 @@ export function KnowledgeGaps({ gaps, loading }: { gaps: string[]; loading: bool
           </span>
           <p
             className="text-sm"
-            style={{ fontFamily: "'Patrick Hand', cursive", color: '#3d2c22' }}
+            style={{ fontFamily: "'Patrick Hand', cursive", color: 'var(--retro-ink-light)' }}
           >
             No gaps detected — great work!
           </p>

@@ -468,8 +468,18 @@ def test_clerk_webhook_handles_db_commit_failure_gracefully(client, db_session):
         svix_mod.Webhook.return_value = mock_wh
         svix_mod.WebhookVerificationError = type("WebhookVerificationError", (Exception,), {})
 
+        # Narrowed the webhook handler to catch SQLAlchemyError specifically
+        # (IntegrityError / OperationalError / DBAPIError) rather than bare
+        # Exception. Programmer bugs (e.g. TypeError) now propagate — the
+        # test matches production semantics by using a real DB error class.
+        from sqlalchemy.exc import OperationalError
+
         with patch("api.webhooks.send_welcome_email"):
-            with patch.object(db_session, "commit", side_effect=Exception("DB error")):
+            with patch.object(
+                db_session,
+                "commit",
+                side_effect=OperationalError("commit failed", {}, Exception("DB error")),
+            ):
                 response = client.post(
                     "/webhooks/clerk",
                     content=body,

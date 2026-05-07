@@ -1,28 +1,36 @@
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/apiError';
 import type { Editor } from '@tiptap/react';
 import type { EditorDoc, EditorDocSummary, DocCollaborator, CoachTurn } from '../../types';
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
 
 export const C = {
-  cream: '#faf9f0',
-  ink: '#1c1410',
-  inkLight: '#3d2c22',
-  navy: '#1a3a5c',
-  marker: '#c0392b',
-  stickyYellow: '#fef08a',
-  stickyPink: '#fda4af',
-  stickyBlue: '#bae6fd',
+  cream: 'var(--retro-cream)',
+  ink: 'var(--retro-ink)',
+  inkLight: 'var(--retro-ink-light)',
+  navy: 'var(--retro-navy)',
+  marker: 'var(--retro-marker)',
+  stickyYellow: 'var(--retro-sticky-yellow)',
+  stickyPink: 'var(--retro-sticky-pink)',
+  stickyBlue: 'var(--retro-sticky-blue)',
   chalkBg: '#1e3320',
-  graphBg: '#f8f7ee',
+  graphBg: 'var(--retro-graph-bg)',
   graphLine: 'rgba(99,102,241,0.12)',
   borderColor: '#e0d9c8',
   ruleLine: 'rgba(147,197,253,0.4)',
   ruleMargin: 'rgba(239,68,68,0.35)',
 };
 
-export const CURSOR_COLORS = ['#c0392b', '#2980b9', '#27ae60', '#8e44ad', '#e67e22', '#16a085'];
+export const CURSOR_COLORS = [
+  'var(--retro-marker)',
+  '#2980b9',
+  '#27ae60',
+  '#8e44ad',
+  '#e67e22',
+  '#16a085',
+];
 
 // ── Format presets ────────────────────────────────────────────────────────────
 
@@ -36,11 +44,20 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       type: 'doc',
       content: [
         { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Title' }] },
-        { type: 'paragraph', content: [{ type: 'text', text: 'Author Name\nInstitution\nCourse\nDate' }] },
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'Author Name\nInstitution\nCourse\nDate' }],
+        },
         { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Abstract' }] },
-        { type: 'paragraph', content: [{ type: 'text', text: 'Write a 150–250 word summary of your paper here.' }] },
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'Write a 150–250 word summary of your paper here.' }],
+        },
         { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Introduction' }] },
-        { type: 'paragraph', content: [{ type: 'text', text: 'Introduce your topic and thesis statement.' }] },
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'Introduce your topic and thesis statement.' }],
+        },
         { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Methods' }] },
         { type: 'paragraph', content: [{ type: 'text', text: 'Describe your research methods.' }] },
         { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Results' }] },
@@ -48,7 +65,10 @@ export const FORMAT_PRESETS: FormatPreset[] = [
         { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Discussion' }] },
         { type: 'paragraph', content: [{ type: 'text', text: 'Interpret your results.' }] },
         { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'References' }] },
-        { type: 'paragraph', content: [{ type: 'text', text: 'List your references in APA format.' }] },
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'List your references in APA format.' }],
+        },
       ],
     },
   },
@@ -58,20 +78,55 @@ export const FORMAT_PRESETS: FormatPreset[] = [
     content: {
       type: 'doc',
       content: [
-        { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Lab Report Title' }] },
+        {
+          type: 'heading',
+          attrs: { level: 1 },
+          content: [{ type: 'text', text: 'Lab Report Title' }],
+        },
         { type: 'paragraph', content: [{ type: 'text', text: 'Name | Partner | Date | Course' }] },
         { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Objective' }] },
-        { type: 'paragraph', content: [{ type: 'text', text: 'State the purpose of the experiment.' }] },
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'State the purpose of the experiment.' }],
+        },
         { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Materials' }] },
-        { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'List materials here' }] }] }] },
+        {
+          type: 'bulletList',
+          content: [
+            {
+              type: 'listItem',
+              content: [
+                { type: 'paragraph', content: [{ type: 'text', text: 'List materials here' }] },
+              ],
+            },
+          ],
+        },
         { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Procedure' }] },
-        { type: 'orderedList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Step 1' }] }] }] },
-        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Data & Observations' }] },
+        {
+          type: 'orderedList',
+          content: [
+            {
+              type: 'listItem',
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Step 1' }] }],
+            },
+          ],
+        },
+        {
+          type: 'heading',
+          attrs: { level: 2 },
+          content: [{ type: 'text', text: 'Data & Observations' }],
+        },
         { type: 'paragraph', content: [{ type: 'text', text: 'Record your raw data here.' }] },
         { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Analysis' }] },
-        { type: 'paragraph', content: [{ type: 'text', text: 'Show calculations. Use $$ ... $$ for equations.' }] },
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'Show calculations. Use $$ ... $$ for equations.' }],
+        },
         { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Conclusion' }] },
-        { type: 'paragraph', content: [{ type: 'text', text: 'Summarise findings and sources of error.' }] },
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'Summarise findings and sources of error.' }],
+        },
       ],
     },
   },
@@ -84,11 +139,31 @@ export const FORMAT_PRESETS: FormatPreset[] = [
         { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Topic' }] },
         { type: 'paragraph', content: [{ type: 'text', text: 'Date | Course | Lecturer' }] },
         { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Key Concepts' }] },
-        { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Concept 1' }] }] }] },
+        {
+          type: 'bulletList',
+          content: [
+            {
+              type: 'listItem',
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Concept 1' }] }],
+            },
+          ],
+        },
         { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Notes' }] },
         { type: 'paragraph', content: [{ type: 'text', text: 'Write your notes here.' }] },
-        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Questions to Follow Up' }] },
-        { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: '?' }] }] }] },
+        {
+          type: 'heading',
+          attrs: { level: 2 },
+          content: [{ type: 'text', text: 'Questions to Follow Up' }],
+        },
+        {
+          type: 'bulletList',
+          content: [
+            {
+              type: 'listItem',
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: '?' }] }],
+            },
+          ],
+        },
         { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Summary' }] },
         { type: 'paragraph', content: [{ type: 'text', text: 'One-paragraph summary.' }] },
       ],
@@ -159,10 +234,14 @@ function SmilesBlock({ smiles }: { smiles: string }) {
             drawer.draw(tree, canvasRef.current, 'light', false);
           }
         },
-        () => { /* parse error — show raw string */ },
+        () => {
+          /* parse error — show raw string */
+        },
       );
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [smiles]);
 
   return (
@@ -183,13 +262,22 @@ export function CoachMessageContent({ text }: { text: string }) {
 
   while ((m = smilesRegex.exec(text)) !== null) {
     if (m.index > last) {
-      parts.push(<span key={key++} style={{ whiteSpace: 'pre-wrap' }}>{text.slice(last, m.index)}</span>);
+      parts.push(
+        <span key={key++} style={{ whiteSpace: 'pre-wrap' }}>
+          {text.slice(last, m.index)}
+        </span>,
+      );
     }
-    parts.push(<SmilesBlock key={key++} smiles={m[1].trim()} />);
-    last = m.index + m[0].length;
+    // Regex guarantees groups 0 and 1 on a successful match.
+    parts.push(<SmilesBlock key={key++} smiles={m[1]!.trim()} />);
+    last = m.index + m[0]!.length;
   }
   if (last < text.length) {
-    parts.push(<span key={key++} style={{ whiteSpace: 'pre-wrap' }}>{text.slice(last)}</span>);
+    parts.push(
+      <span key={key++} style={{ whiteSpace: 'pre-wrap' }}>
+        {text.slice(last)}
+      </span>,
+    );
   }
   return <>{parts}</>;
 }
@@ -207,7 +295,13 @@ export function useSaplingGrammar(editorEl: HTMLElement | null, enabled: boolean
 
     import('@saplingai/sapling-js/observer').then((mod) => {
       if (destroyed || !editorEl) return;
-      const { Sapling } = mod as { Sapling: { init: (s: { key: string }) => void; observe: (el: HTMLElement) => void; unobserve: (el: HTMLElement) => void } };
+      const { Sapling } = mod as {
+        Sapling: {
+          init: (s: { key: string }) => void;
+          observe: (el: HTMLElement) => void;
+          unobserve: (el: HTMLElement) => void;
+        };
+      };
       Sapling.init({ key: apiKey });
       Sapling.observe(editorEl);
       saplingRef = Sapling;
@@ -237,9 +331,17 @@ export function TypingIndicator() {
 }
 
 export function ToolbarBtn({
-  icon, title, active, onClick, disabled,
+  icon,
+  title,
+  active,
+  onClick,
+  disabled,
 }: {
-  icon: string; title: string; active?: boolean; onClick: () => void; disabled?: boolean;
+  icon: string;
+  title: string;
+  active?: boolean;
+  onClick: () => void;
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -257,15 +359,23 @@ export function ToolbarBtn({
         alignItems: 'center',
       }}
     >
-      <span className="material-symbols-outlined" style={{ fontSize: 16 }}>{icon}</span>
+      <span className="material-symbols-outlined" style={{ fontSize: 16 }}>
+        {icon}
+      </span>
     </button>
   );
 }
 
 export function DocListItem({
-  doc, active, onSelect, onDelete,
+  doc,
+  active,
+  onSelect,
+  onDelete,
 }: {
-  doc: EditorDocSummary; active: boolean; onSelect: () => void; onDelete: () => void;
+  doc: EditorDocSummary;
+  active: boolean;
+  onSelect: () => void;
+  onDelete: () => void;
 }) {
   return (
     <div
@@ -317,17 +427,30 @@ export function DocListItem({
       </p>
       {doc.myPermission === 'owner' && (
         <button
-          onClick={(e) => { e.stopPropagation(); onDelete(); }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete();
+          }}
           title="Delete"
           style={{
-            position: 'absolute', top: 6, right: 6,
-            border: 'none', background: 'transparent', cursor: 'pointer',
-            color: C.inkLight, opacity: 0.4, padding: 2, display: 'flex', alignItems: 'center',
+            position: 'absolute',
+            top: 6,
+            right: 6,
+            border: 'none',
+            background: 'transparent',
+            cursor: 'pointer',
+            color: C.inkLight,
+            opacity: 0.4,
+            padding: 2,
+            display: 'flex',
+            alignItems: 'center',
           }}
           onMouseEnter={(e) => (e.currentTarget.style.opacity = '1')}
           onMouseLeave={(e) => (e.currentTarget.style.opacity = '0.4')}
         >
-          <span className="material-symbols-outlined" style={{ fontSize: 14 }}>delete</span>
+          <span className="material-symbols-outlined" style={{ fontSize: 14 }}>
+            delete
+          </span>
         </button>
       )}
     </div>
@@ -354,9 +477,7 @@ export function SharePanel({
   const [copied, setCopied] = useState(false);
 
   const isOwner = doc.myPermission === 'owner';
-  const shareUrl = shareToken
-    ? `${window.location.origin}/docs/shared/${shareToken}`
-    : '';
+  const shareUrl = shareToken ? `${window.location.origin}/docs/shared/${shareToken}` : '';
 
   const handleInvite = async () => {
     if (!inviteEmail.trim()) return;
@@ -367,8 +488,7 @@ export function SharePanel({
       onDocUpdated(updated);
       setInviteEmail('');
     } catch (e: unknown) {
-      const msg = (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      setInviteError(msg || 'Failed to invite collaborator');
+      setInviteError(apiErrorMessage(e, 'Failed to invite collaborator'));
     } finally {
       setInviting(false);
     }
@@ -408,8 +528,13 @@ export function SharePanel({
   return (
     <div
       style={{
-        position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.35)',
-        zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center',
+        position: 'fixed',
+        inset: 0,
+        backgroundColor: 'rgba(0,0,0,0.35)',
+        zIndex: 200,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
       }}
       onClick={onClose}
     >
@@ -425,36 +550,63 @@ export function SharePanel({
           position: 'relative',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-          <p className="retro-heading" style={{ fontSize: 18 }}>Share "{doc.title}"</p>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.inkLight }}>
-            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>close</span>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: 20,
+          }}
+        >
+          <p className="retro-heading" style={{ fontSize: 18 }}>
+            Share "{doc.title}"
+          </p>
+          <button
+            onClick={onClose}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.inkLight }}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
+              close
+            </span>
           </button>
         </div>
 
         {isOwner && (
           <div style={{ marginBottom: 20 }}>
-            <p className="retro-label" style={{ fontSize: 12, marginBottom: 8 }}>Invite by email</p>
+            <p className="retro-label" style={{ fontSize: 12, marginBottom: 8 }}>
+              Invite by email
+            </p>
             <div style={{ display: 'flex', gap: 6 }}>
               <input
                 value={inviteEmail}
                 onChange={(e) => setInviteEmail(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') handleInvite(); }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleInvite();
+                }}
                 placeholder="friend@example.com"
                 style={{
-                  flex: 1, padding: '7px 10px',
-                  fontFamily: "'Patrick Hand', cursive", fontSize: 13,
-                  backgroundColor: C.cream, border: `1px solid ${C.borderColor}`,
-                  borderRadius: 3, outline: 'none', color: C.ink,
+                  flex: 1,
+                  padding: '7px 10px',
+                  fontFamily: "'Patrick Hand', cursive",
+                  fontSize: 13,
+                  backgroundColor: C.cream,
+                  border: `1px solid ${C.borderColor}`,
+                  borderRadius: 3,
+                  outline: 'none',
+                  color: C.ink,
                 }}
               />
               <select
                 value={invitePerm}
                 onChange={(e) => setInvitePerm(e.target.value as 'editor' | 'viewer')}
                 style={{
-                  padding: '7px 8px', borderRadius: 3,
-                  border: `1px solid ${C.borderColor}`, backgroundColor: C.cream,
-                  fontFamily: "'Patrick Hand', cursive", fontSize: 13, color: C.ink,
+                  padding: '7px 8px',
+                  borderRadius: 3,
+                  border: `1px solid ${C.borderColor}`,
+                  backgroundColor: C.cream,
+                  fontFamily: "'Patrick Hand', cursive",
+                  fontSize: 13,
+                  color: C.ink,
                 }}
               >
                 <option value="editor">Editor</option>
@@ -464,9 +616,15 @@ export function SharePanel({
                 onClick={handleInvite}
                 disabled={inviting || !inviteEmail.trim()}
                 style={{
-                  padding: '7px 14px', backgroundColor: C.navy, color: '#fff',
-                  border: 'none', borderRadius: 3, fontFamily: "'Patrick Hand', cursive",
-                  fontSize: 13, fontWeight: 700, cursor: inviting ? 'wait' : 'pointer',
+                  padding: '7px 14px',
+                  backgroundColor: C.navy,
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: 3,
+                  fontFamily: "'Patrick Hand', cursive",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: inviting ? 'wait' : 'pointer',
                   opacity: !inviteEmail.trim() ? 0.5 : 1,
                 }}
               >
@@ -474,7 +632,14 @@ export function SharePanel({
               </button>
             </div>
             {inviteError && (
-              <p style={{ color: C.marker, fontFamily: "'Patrick Hand', cursive", fontSize: 12, marginTop: 4 }}>
+              <p
+                style={{
+                  color: C.marker,
+                  fontFamily: "'Patrick Hand', cursive",
+                  fontSize: 12,
+                  marginTop: 4,
+                }}
+              >
                 {inviteError}
               </p>
             )}
@@ -483,29 +648,53 @@ export function SharePanel({
 
         {doc.collaborators.length > 0 && (
           <div style={{ marginBottom: 20 }}>
-            <p className="retro-label" style={{ fontSize: 12, marginBottom: 8 }}>People with access</p>
+            <p className="retro-label" style={{ fontSize: 12, marginBottom: 8 }}>
+              People with access
+            </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {doc.collaborators.map((c) => (
                 <div
                   key={c.collaboratorId}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: 10,
-                    padding: '8px 10px', backgroundColor: C.cream,
-                    border: `1px solid ${C.borderColor}`, borderRadius: 3,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '8px 10px',
+                    backgroundColor: C.cream,
+                    border: `1px solid ${C.borderColor}`,
+                    borderRadius: 3,
                   }}
                 >
                   <div
                     style={{
-                      width: 30, height: 30, borderRadius: '50%',
+                      width: 30,
+                      height: 30,
+                      borderRadius: '50%',
                       backgroundColor: C.stickyBlue,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontFamily: "'Kalam', cursive", fontWeight: 700, fontSize: 13, color: C.navy,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontFamily: "'Kalam', cursive",
+                      fontWeight: 700,
+                      fontSize: 13,
+                      color: C.navy,
                       flexShrink: 0,
                     }}
                   >
-                    {c.email[0].toUpperCase()}
+                    {c.email.charAt(0).toUpperCase()}
                   </div>
-                  <span style={{ flex: 1, fontFamily: "'Patrick Hand', cursive", fontSize: 13, color: C.ink, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <span
+                    style={{
+                      flex: 1,
+                      fontFamily: "'Patrick Hand', cursive",
+                      fontSize: 13,
+                      color: C.ink,
+                      minWidth: 0,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {c.email}
                   </span>
                   {isOwner ? (
@@ -514,9 +703,13 @@ export function SharePanel({
                         value={c.permission}
                         onChange={(e) => handlePermChange(c, e.target.value as 'editor' | 'viewer')}
                         style={{
-                          padding: '3px 6px', borderRadius: 3,
-                          border: `1px solid ${C.borderColor}`, backgroundColor: C.cream,
-                          fontFamily: "'Patrick Hand', cursive", fontSize: 12, color: C.ink,
+                          padding: '3px 6px',
+                          borderRadius: 3,
+                          border: `1px solid ${C.borderColor}`,
+                          backgroundColor: C.cream,
+                          fontFamily: "'Patrick Hand', cursive",
+                          fontSize: 12,
+                          color: C.ink,
                         }}
                       >
                         <option value="editor">Editor</option>
@@ -525,13 +718,31 @@ export function SharePanel({
                       <button
                         onClick={() => handleRemove(c)}
                         title="Remove"
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.marker, opacity: 0.6, padding: 2, display: 'flex', alignItems: 'center' }}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          color: C.marker,
+                          opacity: 0.6,
+                          padding: 2,
+                          display: 'flex',
+                          alignItems: 'center',
+                        }}
                       >
-                        <span className="material-symbols-outlined" style={{ fontSize: 16 }}>person_remove</span>
+                        <span className="material-symbols-outlined" style={{ fontSize: 16 }}>
+                          person_remove
+                        </span>
                       </button>
                     </>
                   ) : (
-                    <span style={{ fontFamily: "'Patrick Hand', cursive", fontSize: 12, color: C.inkLight, opacity: 0.7 }}>
+                    <span
+                      style={{
+                        fontFamily: "'Patrick Hand', cursive",
+                        fontSize: 12,
+                        color: C.inkLight,
+                        opacity: 0.7,
+                      }}
+                    >
                       {c.permission}
                     </span>
                   )}
@@ -543,7 +754,9 @@ export function SharePanel({
 
         {isOwner && (
           <div>
-            <p className="retro-label" style={{ fontSize: 12, marginBottom: 8 }}>Share link (anyone can view)</p>
+            <p className="retro-label" style={{ fontSize: 12, marginBottom: 8 }}>
+              Share link (anyone can view)
+            </p>
             {shareToken ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <div style={{ display: 'flex', gap: 6 }}>
@@ -551,18 +764,28 @@ export function SharePanel({
                     readOnly
                     value={shareUrl}
                     style={{
-                      flex: 1, padding: '7px 10px',
-                      fontFamily: "'Patrick Hand', cursive", fontSize: 12,
-                      backgroundColor: C.cream, border: `1px solid ${C.borderColor}`,
-                      borderRadius: 3, color: C.inkLight,
+                      flex: 1,
+                      padding: '7px 10px',
+                      fontFamily: "'Patrick Hand', cursive",
+                      fontSize: 12,
+                      backgroundColor: C.cream,
+                      border: `1px solid ${C.borderColor}`,
+                      borderRadius: 3,
+                      color: C.inkLight,
                     }}
                   />
                   <button
                     onClick={handleCopy}
                     style={{
-                      padding: '7px 12px', backgroundColor: copied ? '#27ae60' : C.stickyYellow,
-                      color: C.ink, border: 'none', borderRadius: 3,
-                      fontFamily: "'Patrick Hand', cursive", fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                      padding: '7px 12px',
+                      backgroundColor: copied ? '#27ae60' : C.stickyYellow,
+                      color: C.ink,
+                      border: 'none',
+                      borderRadius: 3,
+                      fontFamily: "'Patrick Hand', cursive",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
                       transition: 'background-color 200ms ease',
                     }}
                   >
@@ -572,9 +795,15 @@ export function SharePanel({
                 <button
                   onClick={handleRevokeLink}
                   style={{
-                    background: 'none', border: 'none', cursor: 'pointer',
-                    fontFamily: "'Patrick Hand', cursive", fontSize: 11,
-                    color: C.marker, textDecoration: 'underline', textAlign: 'left', padding: 0,
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontFamily: "'Patrick Hand', cursive",
+                    fontSize: 11,
+                    color: C.marker,
+                    textDecoration: 'underline',
+                    textAlign: 'left',
+                    padding: 0,
                   }}
                 >
                   Revoke link
@@ -585,9 +814,16 @@ export function SharePanel({
                 onClick={handleGenerateLink}
                 disabled={generatingLink}
                 style={{
-                  padding: '7px 16px', backgroundColor: C.stickyBlue, color: C.ink,
-                  border: 'none', borderRadius: 3, boxShadow: '1px 2px 0 rgba(0,0,0,0.1)',
-                  fontFamily: "'Patrick Hand', cursive", fontSize: 13, fontWeight: 700, cursor: 'pointer',
+                  padding: '7px 16px',
+                  backgroundColor: C.stickyBlue,
+                  color: C.ink,
+                  border: 'none',
+                  borderRadius: 3,
+                  boxShadow: '1px 2px 0 rgba(0,0,0,0.1)',
+                  fontFamily: "'Patrick Hand', cursive",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: 'pointer',
                 }}
               >
                 {generatingLink ? 'Generating…' : '+ Generate share link'}
@@ -601,7 +837,6 @@ export function SharePanel({
 }
 
 // ── Coach sidebar ─────────────────────────────────────────────────────────────
-
 
 export function CoachSidebar({
   coachHistory,
@@ -621,21 +856,64 @@ export function CoachSidebar({
   coachEndRef: React.RefObject<HTMLDivElement | null>;
 }) {
   return (
-    <div style={{
-      width: 300, flexShrink: 0, borderLeft: `1px solid ${C.borderColor}`,
-      display: 'flex', flexDirection: 'column', overflow: 'hidden', backgroundColor: C.cream,
-    }}>
-      <div style={{ padding: '12px 14px', borderBottom: `1px solid ${C.borderColor}`, backgroundColor: C.chalkBg }}>
+    <div
+      style={{
+        width: 300,
+        flexShrink: 0,
+        borderLeft: `1px solid ${C.borderColor}`,
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        backgroundColor: C.cream,
+      }}
+    >
+      <div
+        style={{
+          padding: '12px 14px',
+          borderBottom: `1px solid ${C.borderColor}`,
+          backgroundColor: C.chalkBg,
+        }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="material-symbols-outlined" style={{ color: '#a7d9a2', fontSize: 18 }}>psychology</span>
-            <span style={{ fontFamily: "'Kalam', cursive", fontWeight: 700, fontSize: 14, color: '#f0f0e0' }}>Writing Coach</span>
+            <span className="material-symbols-outlined" style={{ color: '#a7d9a2', fontSize: 18 }}>
+              psychology
+            </span>
+            <span
+              style={{
+                fontFamily: "'Kalam', cursive",
+                fontWeight: 700,
+                fontSize: 14,
+                color: '#f0f0e0',
+              }}
+            >
+              Writing Coach
+            </span>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: '#a0a08a', cursor: 'pointer', padding: 2 }}>
-            <span className="material-symbols-outlined" style={{ fontSize: 16 }}>close</span>
+          <button
+            onClick={onClose}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#a0a08a',
+              cursor: 'pointer',
+              padding: 2,
+            }}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: 16 }}>
+              close
+            </span>
           </button>
         </div>
-        <p style={{ fontFamily: "'Patrick Hand', cursive", fontSize: 11, color: '#a7d9a2', marginTop: 4, opacity: 0.8 }}>
+        <p
+          style={{
+            fontFamily: "'Patrick Hand', cursive",
+            fontSize: 11,
+            color: '#a7d9a2',
+            marginTop: 4,
+            opacity: 0.8,
+          }}
+        >
           I'll help you think — not write for you.
         </p>
       </div>
@@ -643,30 +921,86 @@ export function CoachSidebar({
       <div style={{ flex: 1, overflowY: 'auto', padding: '12px 12px 0' }}>
         {coachHistory.length === 0 && (
           <div style={{ textAlign: 'center', padding: '24px 12px' }}>
-            <span className="material-symbols-outlined" style={{ fontSize: 32, color: C.inkLight, opacity: 0.3, display: 'block', marginBottom: 8 }}>chat_bubble_outline</span>
-            <p className="retro-label" style={{ fontSize: 12, opacity: 0.6 }}>Ask me to help brainstorm, suggest structure, or explain a format style.</p>
+            <span
+              className="material-symbols-outlined"
+              style={{
+                fontSize: 32,
+                color: C.inkLight,
+                opacity: 0.3,
+                display: 'block',
+                marginBottom: 8,
+              }}
+            >
+              chat_bubble_outline
+            </span>
+            <p className="retro-label" style={{ fontSize: 12, opacity: 0.6 }}>
+              Ask me to help brainstorm, suggest structure, or explain a format style.
+            </p>
             <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {['How should I structure a lab report?', 'Help me brainstorm ideas for my topic', 'What citation style for APA?'].map((s) => (
-                <button key={s} onClick={() => setCoachInput(s)} style={{
-                  padding: '7px 10px', backgroundColor: C.stickyBlue, color: C.ink,
-                  border: 'none', borderRadius: 3, fontFamily: "'Patrick Hand', cursive",
-                  fontSize: 11, cursor: 'pointer', textAlign: 'left', boxShadow: '1px 2px 0 rgba(0,0,0,0.08)',
-                }}>{s}</button>
+              {[
+                'How should I structure a lab report?',
+                'Help me brainstorm ideas for my topic',
+                'What citation style for APA?',
+              ].map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setCoachInput(s)}
+                  style={{
+                    padding: '7px 10px',
+                    backgroundColor: C.stickyBlue,
+                    color: C.ink,
+                    border: 'none',
+                    borderRadius: 3,
+                    fontFamily: "'Patrick Hand', cursive",
+                    fontSize: 11,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    boxShadow: '1px 2px 0 rgba(0,0,0,0.08)',
+                  }}
+                >
+                  {s}
+                </button>
               ))}
             </div>
           </div>
         )}
         {coachHistory.map((msg, i) => (
-          <div key={i} style={{ marginBottom: 10, display: 'flex', justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start' }}>
+          <div
+            key={i}
+            style={{
+              marginBottom: 10,
+              display: 'flex',
+              justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start',
+            }}
+          >
             <div
               className={msg.role === 'user' ? 'sticky-wiggle' : ''}
-              style={msg.role === 'user'
-                ? { backgroundColor: '#fef08a', borderRadius: 2, padding: '8px 12px', maxWidth: '85%', boxShadow: '1px 2px 5px rgba(0,0,0,0.12)', transform: 'rotate(-0.5deg)', fontFamily: "'Patrick Hand', cursive", fontSize: 13, color: C.ink, lineHeight: 1.5 }
-                : { ...graphCardStyle, padding: '10px 12px', maxWidth: '90%', fontFamily: "'Patrick Hand', cursive", fontSize: 13, color: C.ink, lineHeight: 1.6 }}
+              style={
+                msg.role === 'user'
+                  ? {
+                      backgroundColor: 'var(--retro-sticky-yellow)',
+                      borderRadius: 2,
+                      padding: '8px 12px',
+                      maxWidth: '85%',
+                      boxShadow: '1px 2px 5px rgba(0,0,0,0.12)',
+                      transform: 'rotate(-0.5deg)',
+                      fontFamily: "'Patrick Hand', cursive",
+                      fontSize: 13,
+                      color: C.ink,
+                      lineHeight: 1.5,
+                    }
+                  : {
+                      ...graphCardStyle,
+                      padding: '10px 12px',
+                      maxWidth: '90%',
+                      fontFamily: "'Patrick Hand', cursive",
+                      fontSize: 13,
+                      color: C.ink,
+                      lineHeight: 1.6,
+                    }
+              }
             >
-              {msg.role === 'assistant'
-                ? <CoachMessageContent text={msg.content} />
-                : msg.content}
+              {msg.role === 'assistant' ? <CoachMessageContent text={msg.content} /> : msg.content}
             </div>
           </div>
         ))}
@@ -674,18 +1008,37 @@ export function CoachSidebar({
         <div ref={coachEndRef} />
       </div>
 
-      <div style={{ padding: '10px 12px', borderTop: `1px solid ${C.borderColor}`, backgroundColor: C.cream }}>
+      <div
+        style={{
+          padding: '10px 12px',
+          borderTop: `1px solid ${C.borderColor}`,
+          backgroundColor: C.cream,
+        }}
+      >
         <div style={{ display: 'flex', gap: 6 }}>
           <textarea
             value={coachInput}
             onChange={(e) => setCoachInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); } }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                onSend();
+              }
+            }}
             placeholder="Ask the coach…"
             rows={2}
             style={{
-              flex: 1, padding: '8px 10px', fontFamily: "'Patrick Hand', cursive",
-              fontSize: 13, color: C.ink, backgroundColor: C.graphBg,
-              border: `1px solid ${C.borderColor}`, borderRadius: 3, outline: 'none', resize: 'none', lineHeight: 1.5,
+              flex: 1,
+              padding: '8px 10px',
+              fontFamily: "'Patrick Hand', cursive",
+              fontSize: 13,
+              color: C.ink,
+              backgroundColor: C.graphBg,
+              border: `1px solid ${C.borderColor}`,
+              borderRadius: 3,
+              outline: 'none',
+              resize: 'none',
+              lineHeight: 1.5,
             }}
           />
           <button
@@ -695,15 +1048,22 @@ export function CoachSidebar({
               padding: '0 12px',
               backgroundColor: coachInput.trim() && !coachLoading ? C.navy : C.borderColor,
               color: coachInput.trim() && !coachLoading ? '#fff' : C.inkLight,
-              border: 'none', borderRadius: 3,
+              border: 'none',
+              borderRadius: 3,
               cursor: coachInput.trim() && !coachLoading ? 'pointer' : 'not-allowed',
-              display: 'flex', alignItems: 'center', transition: 'background-color 150ms ease',
+              display: 'flex',
+              alignItems: 'center',
+              transition: 'background-color 150ms ease',
             }}
           >
-            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>send</span>
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
+              send
+            </span>
           </button>
         </div>
-        <p className="retro-label" style={{ fontSize: 10, opacity: 0.4, marginTop: 4 }}>Enter to send · Shift+Enter for newline</p>
+        <p className="retro-label" style={{ fontSize: 10, opacity: 0.4, marginTop: 4 }}>
+          Enter to send · Shift+Enter for newline
+        </p>
       </div>
     </div>
   );
@@ -739,67 +1099,173 @@ export function EditorToolbar({
   onCoachToggle: () => void;
 }) {
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 2,
-      padding: '6px 12px', borderBottom: `1px solid ${C.borderColor}`,
-      backgroundColor: C.cream, flexWrap: 'wrap',
-    }}>
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 2,
+        padding: '6px 12px',
+        borderBottom: `1px solid ${C.borderColor}`,
+        backgroundColor: C.cream,
+        flexWrap: 'wrap',
+      }}
+    >
       {!isReadOnly && (
         <>
-          <ToolbarBtn icon="format_bold" title="Bold" active={editor?.isActive('bold')} onClick={() => editor?.chain().focus().toggleBold().run()} disabled={!editor} />
-          <ToolbarBtn icon="format_italic" title="Italic" active={editor?.isActive('italic')} onClick={() => editor?.chain().focus().toggleItalic().run()} disabled={!editor} />
-          <ToolbarBtn icon="format_strikethrough" title="Strikethrough" active={editor?.isActive('strike')} onClick={() => editor?.chain().focus().toggleStrike().run()} disabled={!editor} />
+          <ToolbarBtn
+            icon="format_bold"
+            title="Bold"
+            active={editor?.isActive('bold')}
+            onClick={() => editor?.chain().focus().toggleBold().run()}
+            disabled={!editor}
+          />
+          <ToolbarBtn
+            icon="format_italic"
+            title="Italic"
+            active={editor?.isActive('italic')}
+            onClick={() => editor?.chain().focus().toggleItalic().run()}
+            disabled={!editor}
+          />
+          <ToolbarBtn
+            icon="format_strikethrough"
+            title="Strikethrough"
+            active={editor?.isActive('strike')}
+            onClick={() => editor?.chain().focus().toggleStrike().run()}
+            disabled={!editor}
+          />
           <div style={{ width: 1, height: 20, backgroundColor: C.borderColor, margin: '0 4px' }} />
-          <ToolbarBtn icon="format_h1" title="H1" active={editor?.isActive('heading', { level: 1 })} onClick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()} disabled={!editor} />
-          <ToolbarBtn icon="format_h2" title="H2" active={editor?.isActive('heading', { level: 2 })} onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()} disabled={!editor} />
-          <ToolbarBtn icon="format_h3" title="H3" active={editor?.isActive('heading', { level: 3 })} onClick={() => editor?.chain().focus().toggleHeading({ level: 3 }).run()} disabled={!editor} />
+          <ToolbarBtn
+            icon="format_h1"
+            title="H1"
+            active={editor?.isActive('heading', { level: 1 })}
+            onClick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()}
+            disabled={!editor}
+          />
+          <ToolbarBtn
+            icon="format_h2"
+            title="H2"
+            active={editor?.isActive('heading', { level: 2 })}
+            onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
+            disabled={!editor}
+          />
+          <ToolbarBtn
+            icon="format_h3"
+            title="H3"
+            active={editor?.isActive('heading', { level: 3 })}
+            onClick={() => editor?.chain().focus().toggleHeading({ level: 3 }).run()}
+            disabled={!editor}
+          />
           <div style={{ width: 1, height: 20, backgroundColor: C.borderColor, margin: '0 4px' }} />
-          <ToolbarBtn icon="format_list_bulleted" title="Bullet list" active={editor?.isActive('bulletList')} onClick={() => editor?.chain().focus().toggleBulletList().run()} disabled={!editor} />
-          <ToolbarBtn icon="format_list_numbered" title="Ordered list" active={editor?.isActive('orderedList')} onClick={() => editor?.chain().focus().toggleOrderedList().run()} disabled={!editor} />
-          <ToolbarBtn icon="format_quote" title="Blockquote" active={editor?.isActive('blockquote')} onClick={() => editor?.chain().focus().toggleBlockquote().run()} disabled={!editor} />
-          <ToolbarBtn icon="code" title="Code block" active={editor?.isActive('codeBlock')} onClick={() => editor?.chain().focus().toggleCodeBlock().run()} disabled={!editor} />
+          <ToolbarBtn
+            icon="format_list_bulleted"
+            title="Bullet list"
+            active={editor?.isActive('bulletList')}
+            onClick={() => editor?.chain().focus().toggleBulletList().run()}
+            disabled={!editor}
+          />
+          <ToolbarBtn
+            icon="format_list_numbered"
+            title="Ordered list"
+            active={editor?.isActive('orderedList')}
+            onClick={() => editor?.chain().focus().toggleOrderedList().run()}
+            disabled={!editor}
+          />
+          <ToolbarBtn
+            icon="format_quote"
+            title="Blockquote"
+            active={editor?.isActive('blockquote')}
+            onClick={() => editor?.chain().focus().toggleBlockquote().run()}
+            disabled={!editor}
+          />
+          <ToolbarBtn
+            icon="code"
+            title="Code block"
+            active={editor?.isActive('codeBlock')}
+            onClick={() => editor?.chain().focus().toggleCodeBlock().run()}
+            disabled={!editor}
+          />
           <div style={{ width: 1, height: 20, backgroundColor: C.borderColor, margin: '0 4px' }} />
-          <ToolbarBtn icon="undo" title="Undo" onClick={() => editor?.chain().focus().undo().run()} disabled={!editor?.can().undo()} />
-          <ToolbarBtn icon="redo" title="Redo" onClick={() => editor?.chain().focus().redo().run()} disabled={!editor?.can().redo()} />
+          <ToolbarBtn
+            icon="undo"
+            title="Undo"
+            onClick={() => editor?.chain().focus().undo().run()}
+            disabled={!editor?.can().undo()}
+          />
+          <ToolbarBtn
+            icon="redo"
+            title="Redo"
+            onClick={() => editor?.chain().focus().redo().run()}
+            disabled={!editor?.can().redo()}
+          />
           <div style={{ width: 1, height: 20, backgroundColor: C.borderColor, margin: '0 4px' }} />
           <div style={{ position: 'relative' }}>
             <button
               onClick={() => setPresetOpen((p) => !p)}
               title="Format presets"
               style={{
-                padding: '4px 8px', borderRadius: 3,
+                padding: '4px 8px',
+                borderRadius: 3,
                 border: presetOpen ? `1px solid ${C.navy}` : `1px solid transparent`,
                 backgroundColor: presetOpen ? `rgba(26,58,92,0.1)` : 'transparent',
-                color: C.inkLight, cursor: 'pointer',
-                display: 'flex', alignItems: 'center', gap: 4,
-                fontFamily: "'Patrick Hand', cursive", fontSize: 12,
+                color: C.inkLight,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                fontFamily: "'Patrick Hand', cursive",
+                fontSize: 12,
               }}
             >
-              <span className="material-symbols-outlined" style={{ fontSize: 16 }}>description</span>
+              <span className="material-symbols-outlined" style={{ fontSize: 16 }}>
+                description
+              </span>
               Templates
-              <span className="material-symbols-outlined" style={{ fontSize: 14 }}>{presetOpen ? 'expand_less' : 'expand_more'}</span>
+              <span className="material-symbols-outlined" style={{ fontSize: 14 }}>
+                {presetOpen ? 'expand_less' : 'expand_more'}
+              </span>
             </button>
             {presetOpen && (
-              <div style={{
-                position: 'absolute', top: '110%', left: 0, zIndex: 100,
-                ...graphCardStyle, minWidth: 160, boxShadow: '2px 4px 12px rgba(0,0,0,0.15)',
-                overflow: 'hidden',
-              }}>
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '110%',
+                  left: 0,
+                  zIndex: 100,
+                  ...graphCardStyle,
+                  minWidth: 160,
+                  boxShadow: '2px 4px 12px rgba(0,0,0,0.15)',
+                  overflow: 'hidden',
+                }}
+              >
                 {FORMAT_PRESETS.map((p) => (
                   <button
                     key={p.label}
                     onClick={() => applyPreset(p)}
                     style={{
-                      display: 'flex', alignItems: 'center', gap: 8,
-                      width: '100%', padding: '9px 14px',
-                      background: 'none', border: 'none', cursor: 'pointer',
-                      fontFamily: "'Patrick Hand', cursive", fontSize: 13, color: C.ink,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      width: '100%',
+                      padding: '9px 14px',
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontFamily: "'Patrick Hand', cursive",
+                      fontSize: 13,
+                      color: C.ink,
                       textAlign: 'left',
                     }}
-                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(26,58,92,0.07)')}
+                    onMouseEnter={(e) =>
+                      (e.currentTarget.style.backgroundColor = 'rgba(26,58,92,0.07)')
+                    }
                     onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                   >
-                    <span className="material-symbols-outlined" style={{ fontSize: 16, color: C.navy }}>{p.icon}</span>
+                    <span
+                      className="material-symbols-outlined"
+                      style={{ fontSize: 16, color: C.navy }}
+                    >
+                      {p.icon}
+                    </span>
                     {p.label}
                   </button>
                 ))}
@@ -810,21 +1276,36 @@ export function EditorToolbar({
             onClick={() => setGrammarEnabled((g) => !g)}
             title={grammarEnabled ? 'Disable grammar check' : 'Enable grammar check (Sapling AI)'}
             style={{
-              padding: '4px 8px', borderRadius: 3,
+              padding: '4px 8px',
+              borderRadius: 3,
               border: grammarEnabled ? `1px solid #27ae60` : `1px solid transparent`,
               backgroundColor: grammarEnabled ? `rgba(39,174,96,0.12)` : 'transparent',
               color: grammarEnabled ? '#27ae60' : C.inkLight,
-              cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4,
-              fontFamily: "'Patrick Hand', cursive", fontSize: 12,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              fontFamily: "'Patrick Hand', cursive",
+              fontSize: 12,
             }}
           >
-            <span className="material-symbols-outlined" style={{ fontSize: 16 }}>spellcheck</span>
+            <span className="material-symbols-outlined" style={{ fontSize: 16 }}>
+              spellcheck
+            </span>
             Grammar
           </button>
         </>
       )}
       {isReadOnly && (
-        <span style={{ fontFamily: "'Patrick Hand', cursive", fontSize: 12, color: C.marker, opacity: 0.8, padding: '0 4px' }}>
+        <span
+          style={{
+            fontFamily: "'Patrick Hand', cursive",
+            fontSize: 12,
+            color: C.marker,
+            opacity: 0.8,
+            padding: '0 4px',
+          }}
+        >
           View only
         </span>
       )}
@@ -838,26 +1319,38 @@ export function EditorToolbar({
               key={c.collaboratorId}
               title={`${c.email} (${c.permission})`}
               style={{
-                width: 24, height: 24, borderRadius: '50%',
+                width: 24,
+                height: 24,
+                borderRadius: '50%',
                 backgroundColor: CURSOR_COLORS[i % CURSOR_COLORS.length],
                 border: `2px solid ${C.cream}`,
                 marginLeft: i > 0 ? -8 : 0,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontFamily: "'Kalam', cursive", fontWeight: 700, fontSize: 10, color: '#fff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontFamily: "'Kalam', cursive",
+                fontWeight: 700,
+                fontSize: 10,
+                color: '#fff',
                 zIndex: 10 - i,
               }}
             >
-              {c.email[0].toUpperCase()}
+              {c.email.charAt(0).toUpperCase()}
             </div>
           ))}
         </div>
       )}
 
-      <span className="retro-label" style={{
-        fontSize: 11, marginRight: 8,
-        color: saveStatus === 'saving' ? C.navy : saveStatus === 'unsaved' ? C.marker : C.inkLight,
-        opacity: 0.7,
-      }}>
+      <span
+        className="retro-label"
+        style={{
+          fontSize: 11,
+          marginRight: 8,
+          color:
+            saveStatus === 'saving' ? C.navy : saveStatus === 'unsaved' ? C.marker : C.inkLight,
+          opacity: 0.7,
+        }}
+      >
         {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'unsaved' ? 'Unsaved' : 'Saved'}
       </span>
 
@@ -866,14 +1359,25 @@ export function EditorToolbar({
           onClick={onShareClick}
           className="sticky-wiggle"
           style={{
-            padding: '5px 10px', marginRight: 6,
-            backgroundColor: C.stickyBlue, color: C.ink,
-            border: 'none', borderRadius: 3, boxShadow: '1px 2px 0 rgba(0,0,0,0.1)',
-            fontFamily: "'Patrick Hand', cursive", fontSize: 12, fontWeight: 700,
-            cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5,
+            padding: '5px 10px',
+            marginRight: 6,
+            backgroundColor: C.stickyBlue,
+            color: C.ink,
+            border: 'none',
+            borderRadius: 3,
+            boxShadow: '1px 2px 0 rgba(0,0,0,0.1)',
+            fontFamily: "'Patrick Hand', cursive",
+            fontSize: 12,
+            fontWeight: 700,
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 5,
           }}
         >
-          <span className="material-symbols-outlined" style={{ fontSize: 14 }}>share</span>
+          <span className="material-symbols-outlined" style={{ fontSize: 14 }}>
+            share
+          </span>
           Share
         </button>
       )}
@@ -883,14 +1387,23 @@ export function EditorToolbar({
         className="sticky-wiggle"
         style={{
           padding: '5px 12px',
-          backgroundColor: coachOpen ? C.navy : '#bae6fd',
+          backgroundColor: coachOpen ? C.navy : 'var(--retro-sticky-blue)',
           color: coachOpen ? '#fff' : C.ink,
-          border: 'none', borderRadius: 3, boxShadow: '1px 2px 0 rgba(0,0,0,0.12)',
-          fontFamily: "'Patrick Hand', cursive", fontSize: 12, fontWeight: 700,
-          cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5,
+          border: 'none',
+          borderRadius: 3,
+          boxShadow: '1px 2px 0 rgba(0,0,0,0.12)',
+          fontFamily: "'Patrick Hand', cursive",
+          fontSize: 12,
+          fontWeight: 700,
+          cursor: 'pointer',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 5,
         }}
       >
-        <span className="material-symbols-outlined" style={{ fontSize: 15 }}>psychology</span>
+        <span className="material-symbols-outlined" style={{ fontSize: 15 }}>
+          psychology
+        </span>
         AI Coach
       </button>
     </div>

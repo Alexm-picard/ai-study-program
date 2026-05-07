@@ -21,7 +21,11 @@ export interface UploadResponse {
 // Study session types
 export interface QueryRequest {
   question: string;
-  tutoringMode?: 'SOCRATIC_QUESTIONING' | 'DIRECT_EXPLANATION' | 'ACTIVE_RECALL' | 'FLASHCARD_GENERATION';
+  tutoringMode?:
+    | 'SOCRATIC_QUESTIONING'
+    | 'DIRECT_EXPLANATION'
+    | 'ACTIVE_RECALL'
+    | 'FLASHCARD_GENERATION';
 }
 
 export interface ChunkReference {

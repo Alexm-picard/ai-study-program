@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import type React from 'react';
 
 const graphCardStyle: React.CSSProperties = {
-  backgroundColor: '#f8f7ee',
+  backgroundColor: 'var(--retro-graph-bg)',
   backgroundImage: [
     'linear-gradient(rgba(99,102,241,0.12) 1px, transparent 1px)',
     'linear-gradient(to right, rgba(99,102,241,0.12) 1px, transparent 1px)',
@@ -29,8 +29,14 @@ function QuickLink({ to, icon, title, description }: QuickLinkProps) {
       className="flex items-center justify-between px-5 py-4 hover:bg-black/5 transition-colors group"
     >
       <div className="flex items-center gap-3.5">
-        <div className="w-9 h-9 rounded-xl flex items-center justify-center group-hover:bg-primary/10 transition-colors flex-shrink-0" style={{ backgroundColor: '#e5e0cc' }}>
-          <span className="material-symbols-outlined text-[17px] transition-colors" style={{ color: '#8a7f6e' }}>
+        <div
+          className="w-9 h-9 rounded-xl flex items-center justify-center group-hover:bg-primary/10 transition-colors flex-shrink-0"
+          style={{ backgroundColor: '#e5e0cc' }}
+        >
+          <span
+            className="material-symbols-outlined text-[17px] transition-colors"
+            style={{ color: 'var(--retro-muted)' }}
+          >
             {icon}
           </span>
         </div>
@@ -49,12 +55,15 @@ function QuickLink({ to, icon, title, description }: QuickLinkProps) {
 export const Account = () => {
   const { user } = useAuth();
 
-  const tier = (user?.publicMetadata as { subscription_tier?: string })?.subscription_tier ?? 'free';
+  const tier =
+    (user?.publicMetadata as { subscription_tier?: string })?.subscription_tier ?? 'free';
   const tierLabel = tier.charAt(0).toUpperCase() + tier.slice(1).toLowerCase();
   const isPro = tier.toLowerCase() !== 'free';
 
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'User';
-  const email = (user as { primaryEmailAddress?: { emailAddress?: string } })?.primaryEmailAddress?.emailAddress ?? '';
+  const email =
+    (user as { primaryEmailAddress?: { emailAddress?: string } })?.primaryEmailAddress
+      ?.emailAddress ?? '';
   const memberSince = user?.createdAt
     ? new Date(user.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
     : '—';
@@ -63,7 +72,6 @@ export const Account = () => {
   return (
     <Layout>
       <div className="max-w-2xl mx-auto">
-
         {/* Header */}
         <div className="mb-8">
           <p className="page-eyebrow">Your Profile</p>
@@ -73,7 +81,10 @@ export const Account = () => {
         {/* Profile card */}
         <section className="overflow-hidden mb-4" style={graphCardStyle}>
           {/* Avatar + name */}
-          <div className="px-6 pt-6 pb-5 flex items-center gap-5" style={{ borderBottom: '1px solid #e0d9c8' }}>
+          <div
+            className="px-6 pt-6 pb-5 flex items-center gap-5"
+            style={{ borderBottom: '1px solid #e0d9c8' }}
+          >
             <div className="w-16 h-16 rounded-2xl overflow-hidden flex-shrink-0 ring-2 ring-outline-variant">
               {user?.imageUrl ? (
                 <img src={user.imageUrl} alt={fullName} className="w-full h-full object-cover" />
@@ -84,7 +95,9 @@ export const Account = () => {
               )}
             </div>
             <div className="flex-1 min-w-0">
-              <h2 className="font-bold text-lg text-on-surface leading-tight truncate">{fullName}</h2>
+              <h2 className="font-bold text-lg text-on-surface leading-tight truncate">
+                {fullName}
+              </h2>
               <p className="text-sm text-on-surface-variant truncate mt-0.5">{email}</p>
             </div>
           </div>
@@ -92,7 +105,9 @@ export const Account = () => {
           {/* Stats row */}
           <div className="grid grid-cols-3 divide-x" style={{ borderColor: '#e0d9c8' }}>
             <div className="px-5 py-4 text-center">
-              <p className="text-[10px] uppercase tracking-widest text-on-surface-variant font-bold mb-1.5">Plan</p>
+              <p className="text-[10px] uppercase tracking-widest text-on-surface-variant font-bold mb-1.5">
+                Plan
+              </p>
               <div className="flex items-center justify-center gap-1.5">
                 <span
                   className={`material-symbols-outlined text-[15px] ${isPro ? 'text-amber-500' : 'text-on-surface-variant'}`}
@@ -104,13 +119,19 @@ export const Account = () => {
               </div>
             </div>
             <div className="px-5 py-4 text-center">
-              <p className="text-[10px] uppercase tracking-widest text-on-surface-variant font-bold mb-1.5">Member since</p>
+              <p className="text-[10px] uppercase tracking-widest text-on-surface-variant font-bold mb-1.5">
+                Member since
+              </p>
               <p className="font-bold text-on-surface text-sm leading-tight">{memberSince}</p>
             </div>
             <div className="px-5 py-4 text-center">
-              <p className="text-[10px] uppercase tracking-widest text-on-surface-variant font-bold mb-1.5">Auth</p>
+              <p className="text-[10px] uppercase tracking-widest text-on-surface-variant font-bold mb-1.5">
+                Auth
+              </p>
               <div className="flex items-center justify-center gap-1.5">
-                <span className="material-symbols-outlined text-[15px] text-on-surface-variant">lock</span>
+                <span className="material-symbols-outlined text-[15px] text-on-surface-variant">
+                  lock
+                </span>
                 <p className="font-bold text-on-surface text-sm">Clerk</p>
               </div>
             </div>
@@ -146,7 +167,6 @@ export const Account = () => {
             />
           </div>
         </section>
-
       </div>
     </Layout>
   );

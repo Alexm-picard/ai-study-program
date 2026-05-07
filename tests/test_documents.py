@@ -121,6 +121,65 @@ def test_list_documents_invalid_page_size_returns_400(client):
 
 
 # ---------------------------------------------------------------------------
+# Keyset pagination (?cursor=...)
+# ---------------------------------------------------------------------------
+
+
+def test_list_documents_returns_next_cursor_when_more_results_available(
+    client, db_session, test_user
+):
+    for i in range(5):
+        _make_doc(db_session, test_user, title=f"Doc {i}")
+
+    response = client.get("/documents?page_size=2")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["next_cursor"], "next_cursor should be set when more rows remain"
+
+
+def test_list_documents_next_cursor_is_null_on_final_page(client, db_session, test_user):
+    for i in range(2):
+        _make_doc(db_session, test_user, title=f"Doc {i}")
+
+    response = client.get("/documents?page_size=10")
+    data = response.json()
+    assert data["next_cursor"] is None
+
+
+def test_list_documents_cursor_paginates_correctly_without_duplicates(
+    client, db_session, test_user
+):
+    for i in range(6):
+        _make_doc(db_session, test_user, title=f"Doc {i}")
+
+    first = client.get("/documents?page_size=2").json()
+    assert len(first["documents"]) == 2
+    cursor = first["next_cursor"]
+    assert cursor
+
+    second = client.get(f"/documents?page_size=2&cursor={cursor}").json()
+    assert len(second["documents"]) == 2
+
+    first_ids = {d["document_id"] for d in first["documents"]}
+    second_ids = {d["document_id"] for d in second["documents"]}
+    assert not (
+        first_ids & second_ids
+    ), "Keyset pagination must not return overlapping rows across pages"
+
+
+def test_list_documents_malformed_cursor_falls_back_to_first_page(client, db_session, test_user):
+    for i in range(3):
+        _make_doc(db_session, test_user, title=f"Doc {i}")
+
+    response = client.get("/documents?cursor=not-a-real-cursor")
+    assert response.status_code == 200
+    data = response.json()
+    # Should return the first page rather than 400 — cursors are opaque,
+    # old clients should degrade gracefully to the start of the list.
+    assert len(data["documents"]) >= 1
+
+
+# ---------------------------------------------------------------------------
 # GET /documents/{id}/status
 # ---------------------------------------------------------------------------
 
@@ -184,10 +243,17 @@ def test_upload_document_with_pdf_returns_202(client):
 
 
 def test_upload_document_with_docx_returns_202(client):
-    # Magic-byte check rejects payloads that lack a full ZIP signature —
-    # include the canonical PK\x03\x04 header so the fixture looks like a
-    # real DOCX container to validate_file_content.
-    file_content = b"PK\x03\x04" + b"\x00" * 100
+    # The content scanner (api.security.scan_file_content) now opens DOCX
+    # uploads as a ZIP archive to detect macros/ActiveX/embedded exes. A
+    # bare 4-byte signature is no longer accepted — build a minimal valid
+    # ZIP with one benign member so both validators pass.
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("word/document.xml", b"<document>hello</document>")
+    file_content = buf.getvalue()
+
     response = client.post(
         "/documents/upload",
         files={

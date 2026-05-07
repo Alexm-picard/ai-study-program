@@ -10,8 +10,10 @@ from sqlalchemy.orm import Session
 from api.auth import get_current_user
 from api.editor_documents.helpers import get_doc_with_access, serialize_doc
 from api.editor_documents.schemas import (
+    EditorDocAckResponse,
     EditorDocOut,
     InviteCollaboratorRequest,
+    ShareLinkResponse,
     UpdatePermissionRequest,
 )
 from models.database import get_db
@@ -70,13 +72,17 @@ async def invite_collaborator(
     return serialize_doc(doc, "owner", db)
 
 
-@router.delete("/{doc_id}/collaborators/{collaborator_user_id}", status_code=status.HTTP_200_OK)
+@router.delete(
+    "/{doc_id}/collaborators/{collaborator_user_id}",
+    response_model=EditorDocAckResponse,
+    status_code=status.HTTP_200_OK,
+)
 async def remove_collaborator(
     doc_id: UUID,
     collaborator_user_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> dict:
+) -> EditorDocAckResponse:
     doc, permission = get_doc_with_access(doc_id, current_user, db)
     is_owner = permission == "owner"
     is_self = collaborator_user_id == current_user.user_id
@@ -98,7 +104,7 @@ async def remove_collaborator(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Collaborator not found")
     db.delete(collab)
     db.commit()
-    return {"detail": "Collaborator removed"}
+    return EditorDocAckResponse(detail="Collaborator removed")
 
 
 @router.patch("/{doc_id}/collaborators/{collaborator_user_id}", response_model=EditorDocOut)
@@ -130,12 +136,12 @@ async def update_collaborator_permission(
     return serialize_doc(doc, "owner", db)
 
 
-@router.post("/{doc_id}/share-link", response_model=dict)
+@router.post("/{doc_id}/share-link", response_model=ShareLinkResponse)
 async def generate_share_link(
     doc_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> dict:
+) -> ShareLinkResponse:
     doc, permission = get_doc_with_access(doc_id, current_user, db)
     if permission != "owner":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Owner only")
@@ -143,21 +149,25 @@ async def generate_share_link(
         doc.share_token = secrets.token_urlsafe(32)
         db.commit()
         db.refresh(doc)
-    return {"share_token": doc.share_token, "doc_id": str(doc.doc_id)}
+    return ShareLinkResponse(share_token=doc.share_token, doc_id=str(doc.doc_id))
 
 
-@router.delete("/{doc_id}/share-link", status_code=status.HTTP_200_OK)
+@router.delete(
+    "/{doc_id}/share-link",
+    response_model=EditorDocAckResponse,
+    status_code=status.HTTP_200_OK,
+)
 async def revoke_share_link(
     doc_id: UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> dict:
+) -> EditorDocAckResponse:
     doc, permission = get_doc_with_access(doc_id, current_user, db)
     if permission != "owner":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Owner only")
     doc.share_token = None
     db.commit()
-    return {"detail": "Share link revoked"}
+    return EditorDocAckResponse(detail="Share link revoked")
 
 
 @router.get("/by-token/{share_token}", response_model=EditorDocOut)

@@ -50,13 +50,13 @@ export function StudyPack() {
   }, [loadPacks]);
 
   const handleCreated = (pack: StudyPackType) => {
-    setPacks(prev => [pack, ...prev]);
+    setPacks((prev) => [pack, ...prev]);
     setShowCreate(false);
     setSelectedPack(pack);
   };
 
   const handleJoined = (pack: StudyPackType) => {
-    setPacks(prev => [pack, ...prev]);
+    setPacks((prev) => [pack, ...prev]);
     setShowJoin(false);
     setSelectedPack(pack);
   };
@@ -76,7 +76,7 @@ export function StudyPack() {
       } else {
         await api.leaveStudyPack(confirmAction.pack.packId);
       }
-      setPacks(prev => prev.filter(p => p.packId !== confirmAction.pack.packId));
+      setPacks((prev) => prev.filter((p) => p.packId !== confirmAction.pack.packId));
       if (selectedPack?.packId === confirmAction.pack.packId) setSelectedPack(null);
       setConfirmAction(null);
     } catch {
@@ -89,7 +89,7 @@ export function StudyPack() {
   const handleRefreshStreak = async () => {
     if (!selectedPack) return;
     const updated = await api.refreshPackStreak(selectedPack.packId);
-    setPacks(prev => prev.map(p => (p.packId === updated.packId ? updated : p)));
+    setPacks((prev) => prev.map((p) => (p.packId === updated.packId ? updated : p)));
     setSelectedPack(updated);
   };
 
@@ -98,7 +98,10 @@ export function StudyPack() {
       {/* ── Page header ──────────────────────────────────────────────────── */}
       <div className="flex items-start justify-between mb-8 flex-wrap gap-4">
         <div>
-          <p className="retro-label text-sm uppercase tracking-widest mb-1" style={{ color: '#8a7f6e' }}>
+          <p
+            className="retro-label text-sm uppercase tracking-widest mb-1"
+            style={{ color: 'var(--retro-muted)' }}
+          >
             Study Pack
           </p>
           <h1
@@ -106,14 +109,20 @@ export function StudyPack() {
               fontFamily: "'Kalam', cursive",
               fontWeight: 700,
               fontSize: '2rem',
-              color: '#1c1410',
+              color: 'var(--retro-ink)',
               lineHeight: 1.1,
               marginBottom: 4,
             }}
           >
             Your Pack
           </h1>
-          <p style={{ fontFamily: "'Patrick Hand', cursive", fontSize: '0.95rem', color: '#3d2c22' }}>
+          <p
+            style={{
+              fontFamily: "'Patrick Hand', cursive",
+              fontSize: '0.95rem',
+              color: 'var(--retro-ink-light)',
+            }}
+          >
             Study together. Every day. No excuses.
           </p>
         </div>
@@ -127,10 +136,7 @@ export function StudyPack() {
             <span className="material-symbols-outlined text-[16px]">add</span>
             Create Pack
           </button>
-          <button
-            onClick={() => setShowJoin(true)}
-            style={outlineBtn}
-          >
+          <button onClick={() => setShowJoin(true)} style={outlineBtn}>
             <span className="material-symbols-outlined text-[16px]">group_add</span>
             Join Pack
           </button>
@@ -149,11 +155,24 @@ export function StudyPack() {
             fontFamily: "'Patrick Hand', cursive",
           }}
         >
-          <span className="material-symbols-outlined text-[18px]" style={{ fontVariationSettings: "'FILL' 1", flexShrink: 0 }}>error</span>
+          <span
+            className="material-symbols-outlined text-[18px]"
+            style={{ fontVariationSettings: "'FILL' 1", flexShrink: 0 }}
+          >
+            error
+          </span>
           <span>{error}</span>
           <button
             onClick={loadPacks}
-            style={{ marginLeft: 'auto', textDecoration: 'underline', background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontFamily: "'Patrick Hand', cursive" }}
+            style={{
+              marginLeft: 'auto',
+              textDecoration: 'underline',
+              background: 'none',
+              border: 'none',
+              color: 'inherit',
+              cursor: 'pointer',
+              fontFamily: "'Patrick Hand', cursive",
+            }}
           >
             Retry
           </button>
@@ -162,25 +181,29 @@ export function StudyPack() {
 
       {/* ── Main content area ─────────────────────────────────────────────── */}
       {loading ? (
-        <div
-          className={`grid gap-5 ${selectedPack ? 'lg:grid-cols-[1fr_340px]' : ''}`}
-        >
+        <div className={`grid gap-5 ${selectedPack ? 'lg:grid-cols-[1fr_340px]' : ''}`}>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-            {[1, 2, 3].map(i => <PackCardSkeleton key={i} />)}
+            {[1, 2, 3].map((i) => (
+              <PackCardSkeleton key={i} />
+            ))}
           </div>
         </div>
       ) : packs.length === 0 && !error ? (
-        <EmptyState onCreateClick={() => setShowCreate(true)} onJoinClick={() => setShowJoin(true)} />
+        <EmptyState
+          onCreateClick={() => setShowCreate(true)}
+          onJoinClick={() => setShowJoin(true)}
+        />
       ) : packs.length > 0 ? (
         <div className={`grid gap-5 items-start ${selectedPack ? 'lg:grid-cols-[1fr_340px]' : ''}`}>
-
           {/* Pack cards grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-            {packs.map(pack => (
+            {packs.map((pack) => (
               <PackCard
                 key={pack.packId}
                 pack={pack}
-                onSelect={() => setSelectedPack(prev => prev?.packId === pack.packId ? null : pack)}
+                onSelect={() =>
+                  setSelectedPack((prev) => (prev?.packId === pack.packId ? null : pack))
+                }
                 onDelete={() => setConfirmAction({ type: 'delete', pack })}
                 onLeave={() => setConfirmAction({ type: 'leave', pack })}
                 copiedCode={copiedCode}
@@ -206,9 +229,7 @@ export function StudyPack() {
       {showCreate && (
         <CreatePackModal onClose={() => setShowCreate(false)} onCreated={handleCreated} />
       )}
-      {showJoin && (
-        <JoinPackModal onClose={() => setShowJoin(false)} onJoined={handleJoined} />
-      )}
+      {showJoin && <JoinPackModal onClose={() => setShowJoin(false)} onJoined={handleJoined} />}
       {confirmAction && (
         <ConfirmModal
           title={confirmAction.type === 'delete' ? 'Delete Pack?' : 'Leave Pack?'}

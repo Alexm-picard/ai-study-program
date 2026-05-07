@@ -139,3 +139,42 @@ exclude_lines = [
     "if TYPE_CHECKING:",
     "@abstractmethod",
 ]
+
+[tool.interrogate]
+# Docstring coverage gate. CI runs ``interrogate api/ services/`` after
+# the test suite.
+#
+# Floor = 65% (current baseline 68%) so the gate fails when coverage
+# drops, not when it doesn't reach the aspirational 80% target. Ratchet
+# upward when significant docstring batches land — current ratchet plan:
+#   * 65% → 70% once chat/services/auth get full coverage
+#   * 70% → 80% once rag/* and semantic_cache/* are documented
+# The 80% target is the gap-to-8+ plan goal; the 65% floor is what
+# protects today's commits from drift.
+fail-under = 65
+verbose = 1
+quiet = false
+color = true
+
+# Boilerplate that doesn't deserve a docstring.
+ignore-init-method = true            # __init__ — class docstring covers it
+ignore-init-module = true            # empty __init__.py
+ignore-magic = true                  # __repr__, __eq__, etc.
+ignore-private = true                # _internal_helper that's clearly named
+ignore-property-decorators = true    # @property on dataclass-like models
+ignore-module = true                 # module docstring overlap
+ignore-nested-classes = true
+ignore-nested-functions = true
+ignore-overloaded-functions = true
+
+# Skip generated/legacy directories that shouldn't gate the floor.
+exclude = [
+    "alembic",
+    "tests",
+    "scripts",
+    "venv",
+    "build",
+    "dist",
+    "frontend",
+    "eval",
+]

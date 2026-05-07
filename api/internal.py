@@ -23,6 +23,24 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/internal", tags=["internal"])
 
 
+class ProcessDocumentResponse(BaseModel):
+    """Result envelope returned by ``POST /internal/process-document``.
+
+    ``process_document_message`` produces a heterogeneous result dict
+    depending on the worker's path (success / retryable failure /
+    permanent failure / already-processed). All fields are optional
+    here so the model accepts any of those shapes; clients that care
+    inspect ``success`` first.
+    """
+
+    success: bool
+    message: str | None = None
+    document_id: str | None = None
+    total_chunks: int | None = None
+    retry_count: int | None = None
+    can_retry: bool | None = None
+
+
 class ProcessDocumentRequest(BaseModel):
     """Request body for the internal process-document endpoint."""
 
@@ -52,7 +70,7 @@ def verify_internal_secret(x_internal_secret: str = Header(...)) -> None:
         )
 
 
-@router.post("/process-document")
+@router.post("/process-document", response_model=ProcessDocumentResponse)
 async def process_document(
     request: ProcessDocumentRequest,
     db: Session = Depends(get_db),

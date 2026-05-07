@@ -1,9 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 
 interface ModalProps {
   open: boolean;
@@ -27,7 +22,7 @@ const FOCUSABLE =
  *  - Focus is restored to the trigger element when the dialog closes
  *  - Scroll is locked on `<body>` while open
  */
-export function Modal({ open, onClose, title, children, className = "" }: ModalProps) {
+export function Modal({ open, onClose, title, children, className = '' }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<Element | null>(null);
   const titleId = useRef(`modal-title-${Math.random().toString(36).slice(2)}`);
@@ -41,27 +36,27 @@ export function Modal({ open, onClose, title, children, className = "" }: ModalP
         const el = panelRef.current?.querySelector<HTMLElement>(FOCUSABLE);
         el?.focus();
       });
-      document.body.style.overflow = "hidden";
+      document.body.style.overflow = 'hidden';
     } else {
-      document.body.style.overflow = "";
+      document.body.style.overflow = '';
       const prev = previousFocusRef.current;
-      if (prev && "focus" in prev) {
+      if (prev && 'focus' in prev) {
         (prev as HTMLElement).focus();
       }
     }
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = '';
     };
   }, [open]);
 
   const trapFocus = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "Tab") return;
+    if (e.key !== 'Tab') return;
     const panel = panelRef.current;
     if (!panel) return;
     const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
-    if (!focusable.length) return;
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
+    if (!first || !last) return;
     if (e.shiftKey) {
       if (document.activeElement === first) {
         e.preventDefault();
@@ -88,10 +83,7 @@ export function Modal({ open, onClose, title, children, className = "" }: ModalP
       aria-hidden={!open}
     >
       {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-        aria-hidden="true"
-      />
+      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" aria-hidden="true" />
 
       {/* Dialog panel */}
       <div
@@ -100,19 +92,19 @@ export function Modal({ open, onClose, title, children, className = "" }: ModalP
         aria-modal="true"
         aria-labelledby={title ? titleId.current : undefined}
         onKeyDown={(e) => {
-          if (e.key === "Escape") onClose();
+          if (e.key === 'Escape') onClose();
           trapFocus(e);
         }}
         className={[
-          "relative z-10 w-full max-w-lg rounded-2xl",
-          "bg-white dark:bg-gray-800",
-          "shadow-2xl",
-          "p-6",
-          "focus:outline-none",
+          'relative z-10 w-full max-w-lg rounded-2xl',
+          'bg-white dark:bg-gray-800',
+          'shadow-2xl',
+          'p-6',
+          'focus:outline-none',
           className,
         ]
           .filter(Boolean)
-          .join(" ")}
+          .join(' ')}
         tabIndex={-1}
       >
         {/* Header */}

@@ -58,7 +58,15 @@ export function RetroNav() {
             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
           </svg>
-          <span style={{ fontFamily: "'Kalam', cursive", fontSize: 20, fontWeight: 700, color: C.ink, letterSpacing: '-0.3px' }}>
+          <span
+            style={{
+              fontFamily: "'Kalam', cursive",
+              fontSize: 20,
+              fontWeight: 700,
+              color: C.ink,
+              letterSpacing: '-0.3px',
+            }}
+          >
             StudyForesight
           </span>
         </Link>
@@ -66,27 +74,83 @@ export function RetroNav() {
         <div className="hidden sm:flex" style={{ alignItems: 'center', gap: 12 }}>
           <Link
             to="/login"
-            style={{ fontFamily: "'Patrick Hand', cursive", fontSize: 15, color: C.inkLight, textDecoration: 'none', padding: '6px 14px', borderRadius: 4, transition: 'color 150ms ease, background-color 150ms ease' }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = C.navy; (e.currentTarget as HTMLAnchorElement).style.backgroundColor = 'rgba(26,58,92,0.06)'; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLAnchorElement).style.color = C.inkLight; (e.currentTarget as HTMLAnchorElement).style.backgroundColor = 'transparent'; }}
+            style={{
+              fontFamily: "'Patrick Hand', cursive",
+              fontSize: 15,
+              color: C.inkLight,
+              textDecoration: 'none',
+              padding: '6px 14px',
+              borderRadius: 4,
+              transition: 'color 150ms ease, background-color 150ms ease',
+            }}
+            onMouseEnter={(e) => {
+              (e.currentTarget as HTMLAnchorElement).style.color = C.navy;
+              (e.currentTarget as HTMLAnchorElement).style.backgroundColor = 'rgba(26,58,92,0.06)';
+            }}
+            onMouseLeave={(e) => {
+              (e.currentTarget as HTMLAnchorElement).style.color = C.inkLight;
+              (e.currentTarget as HTMLAnchorElement).style.backgroundColor = 'transparent';
+            }}
           >
             Sign In
           </Link>
           <Link
             to="/register"
-            style={{ display: 'inline-block', fontFamily: "'Kalam', cursive", fontSize: 14, fontWeight: 700, color: C.ink, textDecoration: 'none', backgroundColor: C.stickyYellow, padding: '8px 20px', borderRadius: 3, boxShadow: '2px 3px 0 rgba(0,0,0,0.18)', transform: 'rotate(-1deg)', transition: 'transform 150ms ease, box-shadow 150ms ease' }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.transform = 'rotate(0deg) translateY(-2px)'; (e.currentTarget as HTMLAnchorElement).style.boxShadow = '3px 5px 0 rgba(0,0,0,0.2)'; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLAnchorElement).style.transform = 'rotate(-1deg)'; (e.currentTarget as HTMLAnchorElement).style.boxShadow = '2px 3px 0 rgba(0,0,0,0.18)'; }}
+            style={{
+              display: 'inline-block',
+              fontFamily: "'Kalam', cursive",
+              fontSize: 14,
+              fontWeight: 700,
+              color: C.ink,
+              textDecoration: 'none',
+              backgroundColor: C.stickyYellow,
+              padding: '8px 20px',
+              borderRadius: 3,
+              boxShadow: '2px 3px 0 rgba(0,0,0,0.18)',
+              transform: 'rotate(-1deg)',
+              transition: 'transform 150ms ease, box-shadow 150ms ease',
+            }}
+            onMouseEnter={(e) => {
+              (e.currentTarget as HTMLAnchorElement).style.transform =
+                'rotate(0deg) translateY(-2px)';
+              (e.currentTarget as HTMLAnchorElement).style.boxShadow = '3px 5px 0 rgba(0,0,0,0.2)';
+            }}
+            onMouseLeave={(e) => {
+              (e.currentTarget as HTMLAnchorElement).style.transform = 'rotate(-1deg)';
+              (e.currentTarget as HTMLAnchorElement).style.boxShadow = '2px 3px 0 rgba(0,0,0,0.18)';
+            }}
           >
             Get Started
           </Link>
         </div>
 
         <div className="flex sm:hidden" style={{ alignItems: 'center', gap: 8 }}>
-          <Link to="/login" style={{ fontFamily: "'Patrick Hand', cursive", fontSize: 13, color: C.inkLight, textDecoration: 'none', padding: '4px 10px' }}>
+          <Link
+            to="/login"
+            style={{
+              fontFamily: "'Patrick Hand', cursive",
+              fontSize: 13,
+              color: C.inkLight,
+              textDecoration: 'none',
+              padding: '4px 10px',
+            }}
+          >
             Sign In
           </Link>
-          <Link to="/register" style={{ fontFamily: "'Kalam', cursive", fontSize: 12, fontWeight: 700, color: C.ink, textDecoration: 'none', backgroundColor: C.stickyYellow, padding: '6px 14px', borderRadius: 3, boxShadow: '2px 3px 0 rgba(0,0,0,0.18)' }}>
+          <Link
+            to="/register"
+            style={{
+              fontFamily: "'Kalam', cursive",
+              fontSize: 12,
+              fontWeight: 700,
+              color: C.ink,
+              textDecoration: 'none',
+              backgroundColor: C.stickyYellow,
+              padding: '6px 14px',
+              borderRadius: 3,
+              boxShadow: '2px 3px 0 rgba(0,0,0,0.18)',
+            }}
+          >
             Get Started
           </Link>
         </div>

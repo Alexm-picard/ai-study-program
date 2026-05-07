@@ -89,7 +89,15 @@ export function ChatPreviewSection() {
                     flexShrink: 0,
                   }}
                 >
-                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke={C.ink} strokeWidth="2.5" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                    fill="none"
+                    stroke={C.ink}
+                    strokeWidth="2.5"
+                    aria-hidden="true"
+                  >
                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                     <circle cx="12" cy="7" r="4" />
                   </svg>
@@ -148,7 +156,15 @@ export function ChatPreviewSection() {
                     flexShrink: 0,
                   }}
                 >
-                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="white" strokeWidth="2.5" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                    fill="none"
+                    stroke="white"
+                    strokeWidth="2.5"
+                    aria-hidden="true"
+                  >
                     <path d="M12 2a10 10 0 1 0 10 10H12V2z" />
                     <path d="M12 2a10 10 0 0 1 10 10" />
                   </svg>
@@ -242,8 +258,7 @@ export function ChatPreviewSection() {
                   margin: 0,
                 }}
               >
-                Teacher notes: highlights
-                key terms automatically!
+                Teacher notes: highlights key terms automatically!
               </p>
             </StickyNote>
           </div>

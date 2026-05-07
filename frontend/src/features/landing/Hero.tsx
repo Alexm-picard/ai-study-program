@@ -120,10 +120,21 @@ export function Hero() {
         }}
       >
         <IndexCard rotate={4}>
-          <p style={{ fontFamily: "'Patrick Hand', cursive", fontSize: 11, color: C.inkLight, margin: '0 0 8px 0', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+          <p
+            style={{
+              fontFamily: "'Patrick Hand', cursive",
+              fontSize: 11,
+              color: C.inkLight,
+              margin: '0 0 8px 0',
+              textTransform: 'uppercase',
+              letterSpacing: '0.08em',
+            }}
+          >
             Flash Card #1
           </p>
-          <p style={{ fontFamily: "'Kalam', cursive", fontSize: 13, color: C.ink, lineHeight: 1.6 }}>
+          <p
+            style={{ fontFamily: "'Kalam', cursive", fontSize: 13, color: C.ink, lineHeight: 1.6 }}
+          >
             Q: What is the <span style={{ color: C.marker, fontWeight: 700 }}>SM-2</span> algorithm?
           </p>
           <div style={{ marginTop: 10, paddingTop: 8, borderTop: `1px dashed ${C.ruleLine}` }}>
@@ -136,46 +147,181 @@ export function Hero() {
       </div>
 
       {/* Pink sticky — desktop only */}
-      <div aria-hidden="true" className="hidden lg:block" style={{ position: 'absolute', bottom: 120, right: 100, zIndex: 2 }}>
-        <div className="sticky-wiggle sticky-peel" style={{ position: 'relative', backgroundColor: C.stickyPink, borderRadius: 2, padding: '16px 18px', boxShadow: 'var(--shadow-sticky)', transform: 'rotate(3deg)', ['--base-rot' as string]: '3deg' }}>
+      <div
+        aria-hidden="true"
+        className="hidden lg:block"
+        style={{ position: 'absolute', bottom: 120, right: 100, zIndex: 2 }}
+      >
+        <div
+          className="sticky-wiggle sticky-peel"
+          style={{
+            position: 'relative',
+            backgroundColor: C.stickyPink,
+            borderRadius: 2,
+            padding: '16px 18px',
+            boxShadow: 'var(--shadow-sticky)',
+            transform: 'rotate(3deg)',
+            ['--base-rot' as string]: '3deg',
+          }}
+        >
           <TapeBadge rotate={-5} top={-10} left="50%" width={54} />
-          <p style={{ fontFamily: "'Patrick Hand', cursive", fontSize: 13, color: C.stickyPinkText, lineHeight: 1.5 }}>
-            remember to review<br />
-            <span style={{ fontFamily: "'Kalam', cursive", fontSize: 15, fontWeight: 700 }}>chapter 4!!</span>
+          <p
+            style={{
+              fontFamily: "'Patrick Hand', cursive",
+              fontSize: 13,
+              color: C.stickyPinkText,
+              lineHeight: 1.5,
+            }}
+          >
+            remember to review
+            <br />
+            <span style={{ fontFamily: "'Kalam', cursive", fontSize: 15, fontWeight: 700 }}>
+              chapter 4!!
+            </span>
           </p>
         </div>
       </div>
 
       {/* Blue sticky — desktop only */}
-      <div aria-hidden="true" className="hidden lg:block" style={{ position: 'absolute', top: 180, left: 80, zIndex: 2 }}>
-        <div className="sticky-wiggle sticky-peel" style={{ position: 'relative', backgroundColor: C.stickyBlue, borderRadius: 2, padding: '16px 18px', boxShadow: 'var(--shadow-sticky)', transform: 'rotate(-3deg)', ['--base-rot' as string]: '-3deg' }}>
+      <div
+        aria-hidden="true"
+        className="hidden lg:block"
+        style={{ position: 'absolute', top: 180, left: 80, zIndex: 2 }}
+      >
+        <div
+          className="sticky-wiggle sticky-peel"
+          style={{
+            position: 'relative',
+            backgroundColor: C.stickyBlue,
+            borderRadius: 2,
+            padding: '16px 18px',
+            boxShadow: 'var(--shadow-sticky)',
+            transform: 'rotate(-3deg)',
+            ['--base-rot' as string]: '-3deg',
+          }}
+        >
           <TapeBadge rotate={3} top={-10} left="50%" width={54} />
-          <p style={{ fontFamily: "'Patrick Hand', cursive", fontSize: 12, color: C.stickyBlueText, lineHeight: 1.6 }}>
-            Upload PDFs,<br />DOCX, audio,<br />images...
+          <p
+            style={{
+              fontFamily: "'Patrick Hand', cursive",
+              fontSize: 12,
+              color: C.stickyBlueText,
+              lineHeight: 1.6,
+            }}
+          >
+            Upload PDFs,
+            <br />
+            DOCX, audio,
+            <br />
+            images...
           </p>
         </div>
       </div>
 
       {/* Main content */}
-      <div style={{ maxWidth: 780, margin: '0 auto', padding: '80px 68px 80px 100px', position: 'relative', zIndex: 3 }}>
-        <h1 style={{ fontFamily: "'Kalam', cursive", fontSize: 'clamp(42px, 7vw, 80px)', fontWeight: 700, color: C.ink, margin: 0, lineHeight: 1.15 }}>
+      <div
+        style={{
+          maxWidth: 780,
+          margin: '0 auto',
+          padding: '80px 68px 80px 100px',
+          position: 'relative',
+          zIndex: 3,
+        }}
+      >
+        <h1
+          style={{
+            fontFamily: "'Kalam', cursive",
+            fontSize: 'clamp(42px, 7vw, 80px)',
+            fontWeight: 700,
+            color: C.ink,
+            margin: 0,
+            lineHeight: 1.15,
+          }}
+        >
           Study Smarter
         </h1>
 
         {/* "Not Harder." on a sticky note */}
-        <div style={{ display: 'inline-block', backgroundColor: C.stickyYellow, padding: '16px 28px 20px', borderRadius: 2, boxShadow: '3px 4px 0 rgba(0,0,0,0.10), 6px 8px 16px rgba(0,0,0,0.07)', transform: 'rotate(-1.5deg)', position: 'relative', margin: '8px 0 28px' }}>
-          <div aria-hidden="true" style={{ position: 'absolute', top: -11, left: '50%', transform: 'translateX(-50%) rotate(1deg)', width: 58, height: 20, backgroundColor: C.tape, border: `1px solid ${C.tapeBorder}`, borderRadius: 2 }} />
-          <h1 style={{ fontFamily: "'Kalam', cursive", fontSize: 'clamp(42px, 7vw, 80px)', fontWeight: 700, color: C.ink, margin: 0, lineHeight: 1.15, display: 'flex', alignItems: 'baseline', gap: '0.3em', flexWrap: 'wrap' }}>
-            <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'baseline', gap: '0.3em' }}>
-              <span aria-hidden="true" style={{ position: 'absolute', left: -3, right: -3, top: '50%', transform: 'translateY(-50%)', height: '22%', backgroundColor: C.highlightStripe, zIndex: 3, borderRadius: 1 }} />
+        <div
+          style={{
+            display: 'inline-block',
+            backgroundColor: C.stickyYellow,
+            padding: '16px 28px 20px',
+            borderRadius: 2,
+            boxShadow: '3px 4px 0 rgba(0,0,0,0.10), 6px 8px 16px rgba(0,0,0,0.07)',
+            transform: 'rotate(-1.5deg)',
+            position: 'relative',
+            margin: '8px 0 28px',
+          }}
+        >
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              top: -11,
+              left: '50%',
+              transform: 'translateX(-50%) rotate(1deg)',
+              width: 58,
+              height: 20,
+              backgroundColor: C.tape,
+              border: `1px solid ${C.tapeBorder}`,
+              borderRadius: 2,
+            }}
+          />
+          <h1
+            style={{
+              fontFamily: "'Kalam', cursive",
+              fontSize: 'clamp(42px, 7vw, 80px)',
+              fontWeight: 700,
+              color: C.ink,
+              margin: 0,
+              lineHeight: 1.15,
+              display: 'flex',
+              alignItems: 'baseline',
+              gap: '0.3em',
+              flexWrap: 'wrap',
+            }}
+          >
+            <span
+              style={{
+                position: 'relative',
+                display: 'inline-flex',
+                alignItems: 'baseline',
+                gap: '0.3em',
+              }}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  left: -3,
+                  right: -3,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  height: '22%',
+                  backgroundColor: C.highlightStripe,
+                  zIndex: 3,
+                  borderRadius: 1,
+                }}
+              />
               <span style={{ position: 'relative', zIndex: 4, color: C.ink }}>Not</span>
               <span style={{ position: 'relative', zIndex: 4, color: C.ink }}>Harder.</span>
             </span>
           </h1>
         </div>
 
-        <p style={{ fontFamily: "'Patrick Hand', cursive", fontSize: 'clamp(16px, 2.2vw, 21px)', color: C.inkLight, lineHeight: 1.65, maxWidth: 520, marginBottom: 36 }}>
-          Upload any document — PDFs, notes, textbooks, even audio. StudyForesight turns it into flashcards and an AI tutor, automatically.
+        <p
+          style={{
+            fontFamily: "'Patrick Hand', cursive",
+            fontSize: 'clamp(16px, 2.2vw, 21px)',
+            color: C.inkLight,
+            lineHeight: 1.65,
+            maxWidth: 520,
+            marginBottom: 36,
+          }}
+        >
+          Upload any document — PDFs, notes, textbooks, even audio. StudyForesight turns it into
+          flashcards and an AI tutor, automatically.
         </p>
 
         {/* CTA */}
@@ -184,13 +330,36 @@ export function Hero() {
           <Link
             to="/register"
             className="cta-sticky"
-            style={{ display: 'inline-block', fontFamily: "'Kalam', cursive", fontSize: 18, fontWeight: 700, color: C.ink, textDecoration: 'none', backgroundColor: C.stickyYellow, padding: '14px 36px', borderRadius: 3, boxShadow: 'var(--shadow-stamp)', transform: 'rotate(-1.5deg)', cursor: 'pointer', minHeight: 44, minWidth: 44 }}
+            style={{
+              display: 'inline-block',
+              fontFamily: "'Kalam', cursive",
+              fontSize: 18,
+              fontWeight: 700,
+              color: C.ink,
+              textDecoration: 'none',
+              backgroundColor: C.stickyYellow,
+              padding: '14px 36px',
+              borderRadius: 3,
+              boxShadow: 'var(--shadow-stamp)',
+              transform: 'rotate(-1.5deg)',
+              cursor: 'pointer',
+              minHeight: 44,
+              minWidth: 44,
+            }}
           >
             Start studying free →
           </Link>
         </div>
 
-        <p style={{ fontFamily: "'Patrick Hand', cursive", fontSize: 13, color: C.inkLight, marginTop: 14, opacity: 0.7 }}>
+        <p
+          style={{
+            fontFamily: "'Patrick Hand', cursive",
+            fontSize: 13,
+            color: C.inkLight,
+            marginTop: 14,
+            opacity: 0.7,
+          }}
+        >
           No credit card required
         </p>
       </div>

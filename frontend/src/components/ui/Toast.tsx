@@ -1,6 +1,6 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback } from 'react';
 
-type ToastVariant = "success" | "error" | "info" | "warning";
+type ToastVariant = 'success' | 'error' | 'info' | 'warning';
 
 interface Toast {
   id: string;
@@ -20,14 +20,10 @@ function emit(toast: Toast) {
 
 /** Show a toast notification from any component or utility function. */
 export const toast = {
-  success: (message: string) =>
-    emit({ id: crypto.randomUUID(), message, variant: "success" }),
-  error: (message: string) =>
-    emit({ id: crypto.randomUUID(), message, variant: "error" }),
-  info: (message: string) =>
-    emit({ id: crypto.randomUUID(), message, variant: "info" }),
-  warning: (message: string) =>
-    emit({ id: crypto.randomUUID(), message, variant: "warning" }),
+  success: (message: string) => emit({ id: crypto.randomUUID(), message, variant: 'success' }),
+  error: (message: string) => emit({ id: crypto.randomUUID(), message, variant: 'error' }),
+  info: (message: string) => emit({ id: crypto.randomUUID(), message, variant: 'info' }),
+  warning: (message: string) => emit({ id: crypto.randomUUID(), message, variant: 'warning' }),
 };
 
 // ---------------------------------------------------------------------------
@@ -35,20 +31,20 @@ export const toast = {
 // ---------------------------------------------------------------------------
 const variantStyles: Record<ToastVariant, { bg: string; icon: string }> = {
   success: {
-    bg: "bg-green-50 border-green-300 text-green-800 dark:bg-green-900/40 dark:border-green-700 dark:text-green-200",
-    icon: "✓",
+    bg: 'bg-green-50 border-green-300 text-green-800 dark:bg-green-900/40 dark:border-green-700 dark:text-green-200',
+    icon: '✓',
   },
   error: {
-    bg: "bg-red-50 border-red-300 text-red-800 dark:bg-red-900/40 dark:border-red-700 dark:text-red-200",
-    icon: "✕",
+    bg: 'bg-red-50 border-red-300 text-red-800 dark:bg-red-900/40 dark:border-red-700 dark:text-red-200',
+    icon: '✕',
   },
   info: {
-    bg: "bg-blue-50 border-blue-300 text-blue-800 dark:bg-blue-900/40 dark:border-blue-700 dark:text-blue-200",
-    icon: "ℹ",
+    bg: 'bg-blue-50 border-blue-300 text-blue-800 dark:bg-blue-900/40 dark:border-blue-700 dark:text-blue-200',
+    icon: 'ℹ',
   },
   warning: {
-    bg: "bg-yellow-50 border-yellow-300 text-yellow-800 dark:bg-yellow-900/40 dark:border-yellow-700 dark:text-yellow-200",
-    icon: "⚠",
+    bg: 'bg-yellow-50 border-yellow-300 text-yellow-800 dark:bg-yellow-900/40 dark:border-yellow-700 dark:text-yellow-200',
+    icon: '⚠',
   },
 };
 
@@ -94,11 +90,11 @@ export function ToastContainer() {
             key={t.id}
             role="alert"
             className={[
-              "flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg",
-              "text-sm font-medium",
-              "animate-fade-in-up",
+              'flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg',
+              'text-sm font-medium',
+              'animate-fade-in-up',
               bg,
-            ].join(" ")}
+            ].join(' ')}
           >
             <span className="shrink-0 font-bold" aria-hidden="true">
               {icon}

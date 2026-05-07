@@ -17,6 +17,7 @@ interface EditorAreaProps {
   applyPreset: (preset: FormatPreset) => void;
   grammarEnabled: boolean;
   setGrammarEnabled: (v: (g: boolean) => boolean) => void;
+  liveWordCount: number | null;
   saveStatus: 'saved' | 'saving' | 'unsaved';
   coachOpen: boolean;
   onShareClick: () => void;
@@ -37,6 +38,7 @@ export function EditorArea({
   applyPreset,
   grammarEnabled,
   setGrammarEnabled,
+  liveWordCount,
   saveStatus,
   coachOpen,
   onShareClick,
@@ -148,12 +150,22 @@ export function EditorArea({
           }}
         />
         <p className="retro-label" style={{ fontSize: 11, opacity: 0.5 }}>
-          {activeDoc.wordCount} words
+          {liveWordCount ?? activeDoc.wordCount} words
         </p>
       </div>
 
       <div
-        style={{ ...notebookBgStyle, flex: 1, overflowY: 'auto', padding: '16px 24px 48px 72px' }}
+        style={{
+          ...notebookBgStyle,
+          // Shift the ruled-paper pattern up by ~7px so each rule line lands
+          // on a text baseline (matches lineHeight: 32px with Patrick Hand's
+          // baseline at ~24/32). The red margin gradient is vertical so this
+          // Y offset doesn't affect its position.
+          backgroundPosition: '0 -7px',
+          flex: 1,
+          overflowY: 'auto',
+          padding: '16px 24px 48px 72px',
+        }}
       >
         {loadingDoc ? (
           <div className="skeleton" style={{ height: 200, borderRadius: 3 }} />

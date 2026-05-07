@@ -37,6 +37,9 @@ export const StudyDocs = () => {
   const [loadingDoc, setLoadingDoc] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
   const [titleInput, setTitleInput] = useState('');
+  // Live word count — updated on every keystroke via onUpdate. Falls back to
+  // the persisted activeDoc.wordCount until the editor mounts.
+  const [liveWordCount, setLiveWordCount] = useState<number | null>(null);
 
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -100,6 +103,7 @@ export const StudyDocs = () => {
       .then(async (doc) => {
         setActiveDoc(doc);
         setTitleInput(doc.title);
+        setLiveWordCount(null); // fall back to persisted count until editor mounts
         setCoachHistory([]);
 
         const token = await getToken();
@@ -140,8 +144,10 @@ export const StudyDocs = () => {
       // undefined (reading 'doc')" inside ProseMirror state migration).
       editable: !isReadOnly,
       onUpdate: ({ editor: ed }) => {
+        const text = ed.getText();
+        setLiveWordCount(countWords(text));
         setSaveStatus('unsaved');
-        debouncedSave(ed.getText(), ed.getJSON());
+        debouncedSave(text, ed.getJSON());
       },
     },
     // Recreate the editor only when navigating between docs. The fresh ydoc
@@ -341,6 +347,7 @@ export const StudyDocs = () => {
             applyPreset={applyPreset}
             grammarEnabled={grammarEnabled}
             setGrammarEnabled={setGrammarEnabled}
+            liveWordCount={liveWordCount}
             saveStatus={saveStatus}
             coachOpen={coachOpen}
             onShareClick={() => setShareOpen(true)}

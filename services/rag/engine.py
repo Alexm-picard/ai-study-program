@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from services.llm_service import get_llm_service
 from services.rag.expansion import ExpansionCache, expand_query
 from services.rag.mmr import rerank_chunks_mmr
-from services.rag.prompts import TutoringMode, construct_prompt
+from services.rag.prompts import TutoringMode, construct_prompt, sanitize_llm_output
 from services.semantic_cache import CacheHit, get_semantic_cache_manager
 from services.vector_search import vector_search, vector_search_multi
 from workers.embeddings import get_embedding_generator
@@ -94,8 +94,11 @@ class RAGQueryEngine:
 
         _req_id = _req_id_var.get("-")
         _query_start = _time.monotonic()
-        user_id_str = user_id
-        user_id_uuid = UUID(user_id)
+        # Callers pass either a string (Clerk sub claim) or a UUID (internal PK).
+        # Normalize to both forms once so downstream cache + vector search calls
+        # don't have to think about it.
+        user_id_uuid = user_id if isinstance(user_id, UUID) else UUID(user_id)
+        user_id_str = str(user_id_uuid)
         use_cache = not conversation_history
 
         if use_cache:
@@ -210,6 +213,10 @@ class RAGQueryEngine:
             user_prompt, system_prompt=system_prompt, conversation_history=conversation_history
         )
         _add_stage(_req_id, "llm_call", round((_time.monotonic() - _t) * 1000))
+
+        # Output-boundary defence — strip any system-prompt echoes the
+        # model may have produced despite the sealed-block instructions.
+        llm_answer = sanitize_llm_output(llm_answer)
 
         follow_up_questions = self.llm_service.extract_follow_up_questions(llm_answer)
         generated_flashcards = await self.llm_service.generate_flashcards(

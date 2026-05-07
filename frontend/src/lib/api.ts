@@ -35,7 +35,7 @@ function transformKeys(val: unknown): unknown {
       Object.entries(val as Record<string, unknown>).map(([k, v]) => [
         toCamelCase(k),
         transformKeys(v),
-      ])
+      ]),
     );
   }
   return val;
@@ -110,7 +110,9 @@ class ApiClient {
     return response.data;
   }
 
-  async getDocumentDownloadUrl(documentId: string): Promise<{ signedUrl: string; fileType: string }> {
+  async getDocumentDownloadUrl(
+    documentId: string,
+  ): Promise<{ signedUrl: string; fileType: string }> {
     const response = await this.client.get(`/documents/${documentId}/download-url`);
     return response.data;
   }
@@ -158,7 +160,11 @@ class ApiClient {
     return response.data;
   }
 
-  async createFlashcard(question: string, answer: string, sourceChunkId?: string): Promise<Flashcard> {
+  async createFlashcard(
+    question: string,
+    answer: string,
+    sourceChunkId?: string,
+  ): Promise<Flashcard> {
     const response = await this.client.post('/study/flashcards/create', {
       question,
       answer,
@@ -184,22 +190,32 @@ class ApiClient {
   }
 
   async getDriveThumbnail(driveFileId: string): Promise<{ thumbnailLink: string | null }> {
-    const response = await this.client.get(`/integrations/google-drive/files/${driveFileId}/thumbnail`);
+    const response = await this.client.get(
+      `/integrations/google-drive/files/${driveFileId}/thumbnail`,
+    );
     return response.data;
   }
 
   async listGoogleDriveFiles(folderId?: string): Promise<DriveFileList> {
-    const response = await this.client.get('/integrations/google-drive/files', { params: { folder_id: folderId } });
+    const response = await this.client.get('/integrations/google-drive/files', {
+      params: { folder_id: folderId },
+    });
     return response.data;
   }
 
   async importGoogleDriveFile(fileId: string): Promise<ImportFileResponse> {
-    const response = await this.client.post('/integrations/google-drive/import', { drive_file_id: fileId });
+    const response = await this.client.post('/integrations/google-drive/import', {
+      drive_file_id: fileId,
+    });
     return response.data;
   }
 
   // Chat endpoints
-  async createChatSession(data: { tutoringMode?: string; documentId?: string; title?: string }): Promise<ChatSession> {
+  async createChatSession(data: {
+    tutoringMode?: string;
+    documentId?: string;
+    title?: string;
+  }): Promise<ChatSession> {
     const response = await this.client.post('/study/chat/sessions', {
       tutoring_mode: data.tutoringMode,
       document_id: data.documentId,
@@ -219,7 +235,9 @@ class ApiClient {
   }
 
   async sendChatMessage(sessionId: string, content: string): Promise<ChatMessage> {
-    const response = await this.client.post(`/study/chat/sessions/${sessionId}/messages`, { content });
+    const response = await this.client.post(`/study/chat/sessions/${sessionId}/messages`, {
+      content,
+    });
     return response.data;
   }
 
@@ -243,7 +261,10 @@ class ApiClient {
     return response.data;
   }
 
-  async createSupportTicket(title: string, description: string): Promise<{
+  async createSupportTicket(
+    title: string,
+    description: string,
+  ): Promise<{
     issueNumber: number;
     issueUrl: string;
     message: string;
@@ -304,7 +325,12 @@ class ApiClient {
 
   async saveEditorDoc(
     docId: string,
-    patch: { title?: string; contentJson?: Record<string, unknown>; contentText?: string; wordCount?: number },
+    patch: {
+      title?: string;
+      contentJson?: Record<string, unknown>;
+      contentText?: string;
+      wordCount?: number;
+    },
   ): Promise<EditorDoc> {
     // The response interceptor only transforms responses, not request bodies.
     // Manually map camelCase fields to snake_case for the backend.
@@ -383,10 +409,18 @@ class ApiClient {
             if (!line.trim()) continue;
             try {
               const chunk = JSON.parse(line) as { token?: string; done?: boolean; error?: string };
-              if (chunk.error) { onError(chunk.error); return; }
-              if (chunk.done) { onDone(); return; }
+              if (chunk.error) {
+                onError(chunk.error);
+                return;
+              }
+              if (chunk.done) {
+                onDone();
+                return;
+              }
               if (chunk.token) onToken(chunk.token);
-            } catch { /* ignore malformed lines */ }
+            } catch {
+              /* ignore malformed lines */
+            }
           }
         }
         onDone();
@@ -398,7 +432,11 @@ class ApiClient {
     return ctrl;
   }
 
-  async inviteCollaborator(docId: string, email: string, permission: 'viewer' | 'editor'): Promise<EditorDoc> {
+  async inviteCollaborator(
+    docId: string,
+    email: string,
+    permission: 'viewer' | 'editor',
+  ): Promise<EditorDoc> {
     const response = await this.client.post(`/editor-docs/${docId}/invite`, { email, permission });
     return response.data;
   }
@@ -407,8 +445,15 @@ class ApiClient {
     await this.client.delete(`/editor-docs/${docId}/collaborators/${collaboratorUserId}`);
   }
 
-  async updateCollaboratorPermission(docId: string, collaboratorUserId: string, permission: 'viewer' | 'editor'): Promise<EditorDoc> {
-    const response = await this.client.patch(`/editor-docs/${docId}/collaborators/${collaboratorUserId}`, { permission });
+  async updateCollaboratorPermission(
+    docId: string,
+    collaboratorUserId: string,
+    permission: 'viewer' | 'editor',
+  ): Promise<EditorDoc> {
+    const response = await this.client.patch(
+      `/editor-docs/${docId}/collaborators/${collaboratorUserId}`,
+      { permission },
+    );
     return response.data;
   }
 
@@ -426,11 +471,16 @@ class ApiClient {
     return response.data;
   }
 
-  // Returns the WebSocket URL for real-time collab (caller must provide Clerk token)
-  getCollabWsUrl(docId: string, token: string): string {
-    const base = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000')
-      .replace(/^http/, 'ws');
-    return `${base}/collab/${docId}?token=${encodeURIComponent(token)}`;
+  // Returns the WebSocket *base* URL for real-time collab. y-websocket's
+  // WebsocketProvider appends `/${roomName}` and the params query string itself,
+  // so we must NOT include the docId or token in this URL — passing them here
+  // produces `wss://.../collab/<id>?token=.../<id>` which is malformed.
+  getCollabWsBaseUrl(): string {
+    const base = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(
+      /^http/,
+      'ws',
+    );
+    return `${base}/collab`;
   }
 
   // Knowledge gap detection
@@ -446,10 +496,12 @@ class ApiClient {
   }
 
   /** Generic GET — exposes the authenticated axios instance for ad-hoc requests. */
-  get<T = unknown>(url: string, config?: Parameters<AxiosInstance['get']>[1]): Promise<{ data: T }> {
+  get<T = unknown>(
+    url: string,
+    config?: Parameters<AxiosInstance['get']>[1],
+  ): Promise<{ data: T }> {
     return this.client.get<T>(url, config);
   }
-
 }
 
 export const api = new ApiClient();

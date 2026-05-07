@@ -104,10 +104,9 @@ export const StudyDocs = () => {
 
         const token = await getToken();
         if (token) {
-          const wsUrl = api.getCollabWsUrl(doc.docId, token);
-          const provider = new WebsocketProvider(wsUrl, doc.docId, ydoc, {
+          const provider = new WebsocketProvider(api.getCollabWsBaseUrl(), doc.docId, ydoc, {
             connect: true,
-            params: {},
+            params: { token },
           });
           providerRef.current = provider;
 

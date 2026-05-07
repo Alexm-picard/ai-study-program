@@ -9,7 +9,12 @@ export function EditorStyles() {
       .ProseMirror h3 { font-family: 'Kalam', cursive; font-size: 1.2em; font-weight: 700; color: ${C.inkLight}; margin: 0.6em 0 0.2em; }
       .ProseMirror p { margin: 0 0 0.5em; }
       .ProseMirror ul, .ProseMirror ol { padding-left: 1.5em; margin: 0.3em 0 0.5em; }
+      .ProseMirror ul { list-style: disc; }
+      .ProseMirror ul ul { list-style: circle; }
+      .ProseMirror ul ul ul { list-style: square; }
+      .ProseMirror ol { list-style: decimal; }
       .ProseMirror li { margin-bottom: 0.2em; }
+      .ProseMirror li > p { margin: 0; }
       .ProseMirror blockquote { border-left: 3px solid ${C.navy}; padding-left: 12px; color: ${C.inkLight}; margin: 0.5em 0; font-style: italic; }
       .ProseMirror code { font-family: ui-monospace, monospace; background: rgba(99,102,241,0.08); padding: 1px 4px; border-radius: 3px; font-size: 0.9em; }
       .ProseMirror pre { background: #1e1e2e; color: #cdd6f4; border-radius: 4px; padding: 12px 16px; font-family: ui-monospace, monospace; font-size: 0.85em; overflow-x: auto; margin: 0.5em 0; }

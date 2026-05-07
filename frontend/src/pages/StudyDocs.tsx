@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -52,19 +52,27 @@ export const StudyDocs = () => {
 
   const [presetOpen, setPresetOpen] = useState(false);
 
-  const ydocRef = useRef<Y.Doc | null>(null);
+  // Eagerly create one Y.Doc per route so Collaboration is always available
+  // when the editor mounts. Without this the editor's first render had neither
+  // StarterKit history (disabled) nor Collaboration history (ref still null),
+  // so editor.can().undo was undefined and the toolbar crashed.
+  const ydoc = useMemo(() => new Y.Doc(), [routeDocId]);
   const providerRef = useRef<WebsocketProvider | null>(null);
 
   const shareToken = searchParams.get('token');
   useEffect(() => {
     if (!shareToken) return;
-    api.getDocByShareToken(shareToken).then((doc) => {
-      navigate(`/docs/${doc.docId}`, { replace: true });
-    }).catch(() => navigate('/docs'));
+    api
+      .getDocByShareToken(shareToken)
+      .then((doc) => {
+        navigate(`/docs/${doc.docId}`, { replace: true });
+      })
+      .catch(() => navigate('/docs'));
   }, [shareToken, navigate]);
 
   useEffect(() => {
-    api.listEditorDocs()
+    api
+      .listEditorDocs()
       .then(setDocs)
       .catch(() => {})
       .finally(() => setLoadingDocs(false));
@@ -75,10 +83,8 @@ export const StudyDocs = () => {
       providerRef.current.destroy();
       providerRef.current = null;
     }
-    if (ydocRef.current) {
-      ydocRef.current.destroy();
-      ydocRef.current = null;
-    }
+    // ydoc is owned by useMemo and replaced when routeDocId changes — React
+    // garbage-collects the previous instance, so no manual destroy needed.
   }, []);
 
   useEffect(() => {
@@ -90,37 +96,34 @@ export const StudyDocs = () => {
     setLoadingDoc(true);
     destroyProvider();
 
-    api.getEditorDoc(routeDocId).then(async (doc) => {
-      setActiveDoc(doc);
-      setTitleInput(doc.title);
-      setCoachHistory([]);
+    api
+      .getEditorDoc(routeDocId)
+      .then(async (doc) => {
+        setActiveDoc(doc);
+        setTitleInput(doc.title);
+        setCoachHistory([]);
 
-      const ydoc = new Y.Doc();
-      ydocRef.current = ydoc;
+        const token = await getToken();
+        if (token) {
+          const wsUrl = api.getCollabWsUrl(doc.docId, token);
+          const provider = new WebsocketProvider(wsUrl, doc.docId, ydoc, {
+            connect: true,
+            params: {},
+          });
+          providerRef.current = provider;
 
-      const token = await getToken();
-      if (token) {
-        const wsUrl = api.getCollabWsUrl(doc.docId, token);
-        const provider = new WebsocketProvider(wsUrl, doc.docId, ydoc, {
-          connect: true,
-          params: {},
-        });
-        providerRef.current = provider;
-
-        const colorIdx = Math.abs(
-          (user?.firstName ?? 'A').charCodeAt(0)
-        ) % CURSOR_COLORS.length;
-        provider.awareness.setLocalStateField('user', {
-          name: user?.firstName ?? 'Anonymous',
-          color: CURSOR_COLORS[colorIdx],
-        });
-      }
-    })
+          const colorIdx = Math.abs((user?.firstName ?? 'A').charCodeAt(0)) % CURSOR_COLORS.length;
+          provider.awareness.setLocalStateField('user', {
+            name: user?.firstName ?? 'Anonymous',
+            color: CURSOR_COLORS[colorIdx],
+          });
+        }
+      })
       .catch(() => navigate('/docs'))
       .finally(() => setLoadingDoc(false));
 
     return destroyProvider;
-  }, [routeDocId, navigate, destroyProvider, getToken, user?.firstName]);
+  }, [routeDocId, navigate, destroyProvider, getToken, user?.firstName, ydoc]);
 
   const isReadOnly = activeDoc?.myPermission === 'viewer';
 
@@ -129,13 +132,11 @@ export const StudyDocs = () => {
       extensions: [
         StarterKit.configure({ undoRedo: false }),
         Mathematics,
-        ...(ydocRef.current
-          ? [
-              Collaboration.configure({ document: ydocRef.current }),
-              ...(providerRef.current
-                ? [CollaborationCursor.configure({ provider: providerRef.current })]
-                : []),
-            ]
+        // Always include Collaboration so the Yjs UndoManager is registered
+        // on first render — that's what backs editor.can().undo().
+        Collaboration.configure({ document: ydoc }),
+        ...(providerRef.current
+          ? [CollaborationCursor.configure({ provider: providerRef.current })]
           : []),
       ],
       editable: !isReadOnly,
@@ -144,32 +145,37 @@ export const StudyDocs = () => {
         debouncedSave(ed.getText(), ed.getJSON());
       },
     },
-    [routeDocId, ydocRef.current, providerRef.current, isReadOnly],
+    [routeDocId, ydoc, providerRef.current, isReadOnly],
   );
 
-  useSaplingGrammar(
-    editor?.view.dom as HTMLElement | null,
-    grammarEnabled && !isReadOnly,
-  );
+  useSaplingGrammar(editor?.view.dom as HTMLElement | null, grammarEnabled && !isReadOnly);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const debouncedSave = useCallback(
     debounce((text: string, json: Record<string, unknown>) => {
       if (!activeDoc || isReadOnly) return;
       setSaveStatus('saving');
-      api.saveEditorDoc(activeDoc.docId, {
-        contentJson: json,
-        contentText: text,
-        wordCount: countWords(text),
-      })
+      api
+        .saveEditorDoc(activeDoc.docId, {
+          contentJson: json,
+          contentText: text,
+          wordCount: countWords(text),
+        })
         .then((saved) => {
           setActiveDoc(saved);
           setDocs((prev) =>
             prev.map((d) =>
               d.docId === saved.docId
-                ? { docId: saved.docId, title: saved.title, wordCount: saved.wordCount, updatedAt: saved.updatedAt, ownerUserId: saved.ownerUserId, myPermission: saved.myPermission }
-                : d
-            )
+                ? {
+                    docId: saved.docId,
+                    title: saved.title,
+                    wordCount: saved.wordCount,
+                    updatedAt: saved.updatedAt,
+                    ownerUserId: saved.ownerUserId,
+                    myPermission: saved.myPermission,
+                  }
+                : d,
+            ),
           );
           setSaveStatus('saved');
         })
@@ -182,20 +188,35 @@ export const StudyDocs = () => {
     if (!activeDoc || isReadOnly || titleInput === activeDoc.title) return;
     api.saveEditorDoc(activeDoc.docId, { title: titleInput }).then((saved) => {
       setActiveDoc(saved);
-      setDocs((prev) => prev.map((d) => d.docId === saved.docId ? { ...d, title: saved.title } : d));
+      setDocs((prev) =>
+        prev.map((d) => (d.docId === saved.docId ? { ...d, title: saved.title } : d)),
+      );
     });
   };
 
   const handleNewDoc = async () => {
     const doc = await api.createEditorDoc('Untitled');
-    setDocs((prev) => [{ docId: doc.docId, title: doc.title, wordCount: 0, updatedAt: doc.updatedAt, ownerUserId: doc.ownerUserId, myPermission: 'owner' }, ...prev]);
+    setDocs((prev) => [
+      {
+        docId: doc.docId,
+        title: doc.title,
+        wordCount: 0,
+        updatedAt: doc.updatedAt,
+        ownerUserId: doc.ownerUserId,
+        myPermission: 'owner',
+      },
+      ...prev,
+    ]);
     navigate(`/docs/${doc.docId}`);
   };
 
   const handleDeleteDoc = async (docId: string) => {
     await api.deleteEditorDoc(docId);
     setDocs((prev) => prev.filter((d) => d.docId !== docId));
-    if (activeDoc?.docId === docId) { setActiveDoc(null); navigate('/docs'); }
+    if (activeDoc?.docId === docId) {
+      setActiveDoc(null);
+      navigate('/docs');
+    }
   };
 
   const applyPreset = async (preset: (typeof FORMAT_PRESETS)[number]) => {
@@ -212,7 +233,9 @@ export const StudyDocs = () => {
         wordCount: countWords(text),
       });
       setActiveDoc(saved);
-    } catch { /* auto-save will retry */ }
+    } catch {
+      /* auto-save will retry */
+    }
     setSaveStatus('saved');
   };
 
@@ -229,7 +252,8 @@ export const StudyDocs = () => {
     setCoachLoading(true);
 
     const selection = editor?.state.selection
-      ? editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, ' ') || undefined
+      ? editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, ' ') ||
+        undefined
       : undefined;
 
     let assistantText = '';
@@ -287,7 +311,15 @@ export const StudyDocs = () => {
           onDelete={handleDeleteDoc}
         />
 
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
+        <div
+          style={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+            minWidth: 0,
+          }}
+        >
           <EditorArea
             activeDoc={activeDoc}
             editor={editor}

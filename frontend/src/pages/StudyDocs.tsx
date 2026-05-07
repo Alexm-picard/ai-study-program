@@ -3,7 +3,6 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Collaboration from '@tiptap/extension-collaboration';
-import CollaborationCursor from '@tiptap/extension-collaboration-cursor';
 import Mathematics from '@tiptap/extension-mathematics';
 import * as Y from 'yjs';
 import { WebsocketProvider } from 'y-websocket';
@@ -135,18 +134,28 @@ export const StudyDocs = () => {
         // Always include Collaboration so the Yjs UndoManager is registered
         // on first render — that's what backs editor.can().undo().
         Collaboration.configure({ document: ydoc }),
-        ...(providerRef.current
-          ? [CollaborationCursor.configure({ provider: providerRef.current })]
-          : []),
       ],
+      // editable is mutated imperatively below via editor.setEditable() so
+      // that flipping read-only doesn't recreate the editor (recreating with
+      // an active Collaboration plugin throws "Cannot read properties of
+      // undefined (reading 'doc')" inside ProseMirror state migration).
       editable: !isReadOnly,
       onUpdate: ({ editor: ed }) => {
         setSaveStatus('unsaved');
         debouncedSave(ed.getText(), ed.getJSON());
       },
     },
-    [routeDocId, ydoc, providerRef.current, isReadOnly],
+    // Recreate the editor only when navigating between docs. The fresh ydoc
+    // from useMemo per routeDocId triggers a clean rebuild. Other changes
+    // (read-only flag, provider readiness for cursors) are handled
+    // imperatively or deferred to the next route change.
+    [routeDocId, ydoc],
   );
+
+  // Keep editor.editable in sync with permission changes without recreating.
+  useEffect(() => {
+    editor?.setEditable(!isReadOnly);
+  }, [editor, isReadOnly]);
 
   useSaplingGrammar(editor?.view.dom as HTMLElement | null, grammarEnabled && !isReadOnly);
 

@@ -1,15 +1,34 @@
 """MMR (Maximal Marginal Relevance) reranking helpers — NumPy accelerated."""
 
-from typing import Any
+from typing import Any, TypedDict
 
 import numpy as np
 
 
+class RerankableChunk(TypedDict, total=False):
+    """The shape MMR rerank expects.
+
+    Constructed inside ``RAGQueryEngine`` from the pgvector search hit.
+    ``total=False`` because the unit tests pass a subset (just enough
+    keys for whichever code path they're exercising), and the function
+    handles missing fields gracefully — but the field types still get
+    checked when present.
+    """
+
+    chunk_id: str
+    document_id: str
+    content: str
+    chunk_index: int
+    similarity: float
+    metadata: dict[str, Any]
+    embedding: list[float]
+
+
 def rerank_chunks_mmr(
-    chunks: list[dict[str, Any]],
+    chunks: list[RerankableChunk],
     rerank_top_k: int = 5,
     lambda_param: float = 0.7,
-) -> list[dict[str, Any]]:
+) -> list[RerankableChunk]:
     """MMR reranking: balances relevance vs. inter-chunk diversity.
 
     Uses NumPy vectorised cosine similarity when embeddings are present

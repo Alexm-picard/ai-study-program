@@ -3,7 +3,14 @@
 import asyncio
 import logging
 import re
-from typing import Any
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    # Imported only for type-checking to avoid a runtime import cycle:
+    # ``services.llm_service`` and ``workers.embeddings`` both import
+    # from this module's parent at module-init time on cold start.
+    from services.llm_service import LLMService
+    from workers.embeddings import EmbeddingGenerator
 
 logger = logging.getLogger(__name__)
 
@@ -22,9 +29,11 @@ class ExpansionCache:
 
     @staticmethod
     def normalize(question: str) -> str:
+        """Lowercase + collapse whitespace so trivial variants share a cache slot."""
         return re.sub(r"\s+", " ", question.lower().strip())
 
     def get(self, key: str) -> list[list[float]] | None:
+        """Look up a normalised key; bumps it to the MRU position on hit."""
         if key in self._cache:
             self._order.remove(key)
             self._order.append(key)
@@ -34,6 +43,7 @@ class ExpansionCache:
         return None
 
     def put(self, key: str, value: list[list[float]]) -> None:
+        """Insert/refresh a key; evicts the LRU entry once at capacity."""
         if key in self._cache:
             self._order.remove(key)
         elif len(self._cache) >= self._max:
@@ -53,8 +63,8 @@ class ExpansionCache:
 
 async def expand_query(
     question: str,
-    llm_service: Any,
-    embedding_generator: Any,
+    llm_service: "LLMService",
+    embedding_generator: "EmbeddingGenerator",
     cache: ExpansionCache,
 ) -> list[list[float]]:
     """Generate 2 alternative phrasings and return their embeddings.
@@ -97,7 +107,16 @@ async def expand_query(
             cache.put(cache_key, [])
             return []
 
-        embeddings = [embedding_generator.generate_single_embedding(r) for r in rephrases]
+        # Batch both rephrases into a single Cloudflare embedding call
+        # instead of issuing N individual round-trips. For N=2 this halves
+        # the latency; more importantly it stops the per-call overhead
+        # growing linearly if the rephrase count ever increases.
+        batch = [
+            {"content": r, "chunk_index": i, "token_count": 0, "metadata": {}}
+            for i, r in enumerate(rephrases)
+        ]
+        embedded = embedding_generator.generate_embeddings(batch)
+        embeddings = [e.embedding for e in embedded]
         cache.put(cache_key, embeddings)
         logger.debug(
             "Expansion cache MISS for %r — cached %d embeddings", question[:60], len(embeddings)

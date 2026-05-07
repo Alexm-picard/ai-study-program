@@ -157,11 +157,15 @@ export function EditorArea({
       <div
         style={{
           ...notebookBgStyle,
-          // Shift the ruled-paper pattern up by ~7px so each rule line lands
-          // on a text baseline (matches lineHeight: 32px with Patrick Hand's
-          // baseline at ~24/32). The red margin gradient is vertical so this
-          // Y offset doesn't affect its position.
-          backgroundPosition: '0 -7px',
+          // Shift the ruled-paper pattern down by 10px so each rule lands
+          // on a text baseline. With padding-top:16 + lineHeight:32 +
+          // baseline at ~78% of line-height (≈25px from top of line), the
+          // first baseline sits at y=41 from element top. Original rule
+          // was at y=31, so +10px shifts it onto the baseline. Subsequent
+          // baselines/rules then repeat in lockstep at 32px intervals.
+          // The red margin gradient is vertical so this Y offset doesn't
+          // affect its position.
+          backgroundPosition: '0 10px',
           flex: 1,
           overflowY: 'auto',
           padding: '16px 24px 48px 72px',

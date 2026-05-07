@@ -7,13 +7,16 @@ export function EditorStyles() {
       .ProseMirror h1 { font-family: 'Kalam', cursive; font-size: 2em; font-weight: 700; color: ${C.ink}; margin: 0.6em 0 0.3em; line-height: 1.2; }
       .ProseMirror h2 { font-family: 'Kalam', cursive; font-size: 1.5em; font-weight: 700; color: ${C.navy}; margin: 0.6em 0 0.3em; }
       .ProseMirror h3 { font-family: 'Kalam', cursive; font-size: 1.2em; font-weight: 700; color: ${C.inkLight}; margin: 0.6em 0 0.2em; }
-      .ProseMirror p { margin: 0 0 0.5em; }
-      .ProseMirror ul, .ProseMirror ol { padding-left: 1.5em; margin: 0.3em 0 0.5em; }
+      /* All block-level lines must be exactly lineHeight (32px) tall so
+         each text baseline lands on a notebook rule. Any margin breaks
+         the alignment after the first line. */
+      .ProseMirror p { margin: 0; }
+      .ProseMirror ul, .ProseMirror ol { padding-left: 1.5em; margin: 0; }
       .ProseMirror ul { list-style: disc; }
       .ProseMirror ul ul { list-style: circle; }
       .ProseMirror ul ul ul { list-style: square; }
       .ProseMirror ol { list-style: decimal; }
-      .ProseMirror li { margin-bottom: 0.2em; }
+      .ProseMirror li { margin: 0; }
       .ProseMirror li > p { margin: 0; }
       .ProseMirror blockquote { border-left: 3px solid ${C.navy}; padding-left: 12px; color: ${C.inkLight}; margin: 0.5em 0; font-style: italic; }
       .ProseMirror code { font-family: ui-monospace, monospace; background: rgba(99,102,241,0.08); padding: 1px 4px; border-radius: 3px; font-size: 0.9em; }

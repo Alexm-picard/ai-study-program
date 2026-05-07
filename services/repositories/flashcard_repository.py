@@ -1,4 +1,4 @@
-"""Repository for Flashcard aggregate."""
+"""Repository for the Flashcard aggregate (SM-2 spaced repetition)."""
 
 from datetime import datetime, timezone
 from uuid import UUID
@@ -9,11 +9,16 @@ from models.flashcard import Flashcard
 
 
 class FlashcardRepository:
+    """Data-access boundary for Flashcard rows."""
+
     def __init__(self, db: Session) -> None:
         self._db = db
 
     def get_by_id(self, flashcard_id: UUID, user_id: UUID) -> Flashcard | None:
-        # Note: the Flashcard model uses ``card_id`` as the primary key.
+        """Return the user's flashcard by id, or None if not found / not owned.
+
+        Note: the Flashcard model uses ``card_id`` as the primary key.
+        """
         return (
             self._db.query(Flashcard)
             .filter(Flashcard.card_id == flashcard_id, Flashcard.user_id == user_id)
@@ -21,6 +26,7 @@ class FlashcardRepository:
         )
 
     def list_for_user(self, user_id: UUID, limit: int = 200) -> list[Flashcard]:
+        """Return the user's flashcards (newest first) capped at ``limit``."""
         return (
             self._db.query(Flashcard)
             .filter(Flashcard.user_id == user_id)
@@ -30,7 +36,7 @@ class FlashcardRepository:
         )
 
     def list_due(self, user_id: UUID) -> list[Flashcard]:
-        # Note: the Flashcard model uses ``next_review_time`` as the SRS due field.
+        """Return cards whose SM-2 ``next_review_time`` is now or earlier."""
         now = datetime.now(timezone.utc)
         return (
             self._db.query(Flashcard)
@@ -40,10 +46,12 @@ class FlashcardRepository:
         )
 
     def save(self, flashcard: Flashcard) -> Flashcard:
+        """Insert or update ``flashcard`` and flush."""
         self._db.add(flashcard)
         self._db.flush()
         return flashcard
 
     def delete(self, flashcard: Flashcard) -> None:
+        """Hard-delete ``flashcard``."""
         self._db.delete(flashcard)
         self._db.flush()

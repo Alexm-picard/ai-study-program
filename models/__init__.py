@@ -20,6 +20,7 @@ from models.editor_document import EditorDocument
 from models.editor_document_collaborator import EditorDocumentCollaborator
 from models.flashcard import Flashcard
 from models.oauth_token import OAuthToken
+from models.processed_message import ProcessedMessage
 from models.study_pack import PackMembership, StudyPack
 from models.study_session import StudySession
 from models.user import SubscriptionTier, User
@@ -54,6 +55,7 @@ __all__ = [
     "ConfigType",
     "StudyPack",
     "PackMembership",
+    "ProcessedMessage",
     "EditorDocument",
     "EditorDocChunk",
     "EditorDocumentCollaborator",

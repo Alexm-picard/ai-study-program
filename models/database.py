@@ -79,6 +79,68 @@ def _apply_rls_guc(session: Session, transaction, connection) -> None:  # type: 
     )
 
 
+# ---------------------------------------------------------------------------
+# Pre-auth bypass window
+#
+# A handful of paths need to read/write user-scoped tables *before* any
+# authenticated user exists:
+#
+#   * ``api.auth.get_current_user`` looks up ``users.clerk_user_id`` from
+#     the JWT ``sub`` claim. At that point there is no authenticated user
+#     UUID, so the ``app.current_user_id`` GUC cannot be set yet.
+#   * ``api.webhooks.clerk_webhook`` creates ``users`` rows in response to
+#     Clerk ``user.created`` events. No request-scoped user identity yet.
+#
+# With migration 0007's FORCE ROW LEVEL SECURITY on ``users``, those
+# queries would return zero rows even to the ``postgres`` table owner.
+# ``rls_bypass`` toggles ``row_security`` off for the duration of the
+# block via ``SET LOCAL``, so it stays scoped to the current transaction
+# and can never leak out. Use sparingly — every call site should be
+# listed in the ADR-on-auth bootstrap.
+# ---------------------------------------------------------------------------
+
+
+class _RlsBypassCtx:
+    """Internal — use :func:`rls_bypass`. Context manager shim."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+        self._applied = False
+
+    def __enter__(self) -> "_RlsBypassCtx":
+        bind = self._session.get_bind()
+        if bind is None or bind.dialect.name != "postgresql":
+            return self
+        # SET LOCAL scopes to the current transaction and reverts on commit
+        # or rollback automatically — no manual restore needed in __exit__.
+        self._session.execute(text("SET LOCAL row_security = off"))
+        self._applied = True
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        # Intentional no-op: SET LOCAL is unset when the transaction ends.
+        # If the caller does multiple commits inside the block they must
+        # re-enter; that's loud at review time rather than silent at
+        # runtime, which is what we want for a bypass primitive.
+        return None
+
+
+def rls_bypass(session: Session) -> _RlsBypassCtx:
+    """Temporarily disable RLS policy enforcement for ``session``.
+
+    Only for pre-auth bootstrap paths where ``set_rls_user`` cannot yet
+    have a user_id to set. Runs ``SET LOCAL row_security = off`` so the
+    bypass is scoped to the current transaction; any later ``commit()``
+    restores enforcement automatically.
+
+    Usage::
+
+        with rls_bypass(db):
+            user = db.query(User).filter(User.clerk_user_id == sub).first()
+    """
+    return _RlsBypassCtx(session)
+
+
 def get_db():
     """Get database session."""
     db = SessionLocal()

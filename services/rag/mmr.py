@@ -25,10 +25,10 @@ class RerankableChunk(TypedDict, total=False):
 
 
 def rerank_chunks_mmr(
-    chunks: list[RerankableChunk],
+    chunks: list[dict[str, Any]],
     rerank_top_k: int = 5,
     lambda_param: float = 0.7,
-) -> list[RerankableChunk]:
+) -> list[dict[str, Any]]:
     """MMR reranking: balances relevance vs. inter-chunk diversity.
 
     Uses NumPy vectorised cosine similarity when embeddings are present

@@ -1,0 +1,43 @@
+name: Commit messages
+
+# Enforce Conventional Commits (https://www.conventionalcommits.org/) on
+# every PR. Lints the entire commit range from the PR base branch up to
+# the head, so a contributor can't sneak a chore: typo through a
+# squash-merged PR with mismatched messages.
+#
+# We don't enforce on pushes to main — main only receives squashed PRs,
+# and the squash commit message is the one that matters (and is already
+# checked here at PR time).
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+jobs:
+  commitlint:
+    name: Conventional Commits
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Need full history so commitlint can walk base..head.
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install commitlint
+        run: |
+          npm install --no-save \
+            @commitlint/cli@19 \
+            @commitlint/config-conventional@19
+
+      - name: Validate PR commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          npx commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose

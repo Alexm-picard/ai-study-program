@@ -20,18 +20,21 @@ import re
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
+# MUST be set before any oauthlib import. Google returns extra scopes
+# (openid, profile, email) even when not requested, and oauthlib reads
+# this flag once at import time — setting it later (e.g. from a lifespan
+# startup hook) has no effect because oauthlib has already cached strict
+# behaviour. Without this, every Drive OAuth callback raises
+# ``Warning: Scope has changed from ...`` during token exchange.
+os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
+
 
 def configure_oauth() -> None:
-    """Relax the oauthlib scope check.
+    """Kept as a no-op for backwards compatibility with the lifespan startup hook.
 
-    Google returns extra scopes (openid, profile, email) even when not
-    requested.  Without this setting, requests-oauthlib raises a
-    ``ScopeChanged`` warning as an error during token exchange.
-
-    Called once from the FastAPI ``lifespan`` startup hook so the side
-    effect is explicit instead of happening at import time.
+    The actual scope-relax is set at module load time above; calling this
+    function later cannot change oauthlib's behaviour.
     """
-    os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
 
 
 import redis as _redis

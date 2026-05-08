@@ -74,7 +74,7 @@ describe('Study', () => {
     renderStudy();
     await waitFor(() => expect(screen.getByRole('textbox')).toBeInTheDocument());
 
-    const sendButton = screen.getByTitle('Send message (Enter)');
+    const sendButton = screen.getByRole('button', { name: 'Send message' });
     expect(sendButton).toBeDisabled();
   });
 
@@ -85,7 +85,7 @@ describe('Study', () => {
     const textarea = screen.getByRole('textbox');
     fireEvent.change(textarea, { target: { value: 'Test question' } });
 
-    expect(screen.getByTitle('Send message (Enter)')).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Send message' })).not.toBeDisabled();
   });
 
   it('shows "No conversations yet" when session list is empty', async () => {
@@ -123,7 +123,7 @@ describe('Study', () => {
 
     const textarea = screen.getByRole('textbox');
     fireEvent.change(textarea, { target: { value: 'Test question' } });
-    fireEvent.click(screen.getByTitle('Send message (Enter)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
 
     await waitFor(() => {
       expect(screen.getByText('This is a test answer')).toBeInTheDocument();

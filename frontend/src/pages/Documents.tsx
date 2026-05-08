@@ -249,7 +249,7 @@ export const Documents = () => {
                 className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors sticky-wiggle"
                 style={{
                   backgroundColor: 'var(--retro-sticky-yellow)',
-                  color: 'var(--retro-ink)',
+                  color: 'var(--retro-on-sticky-yellow)',
                   boxShadow: '2px 3px 0 rgba(0,0,0,0.12)',
                   fontFamily: "'Patrick Hand', cursive",
                 }}

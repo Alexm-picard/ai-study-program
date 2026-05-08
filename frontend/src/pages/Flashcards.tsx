@@ -340,9 +340,15 @@ export const Flashcards = () => {
             aria-live="polite"
             aria-atomic="true"
           >
-            {/* Front — question */}
+            {/* Front — question.
+                ``sticky-peel`` removed: the rotateX animation shrunk the
+                card's hit box, sliding it out from under the cursor,
+                which dropped :hover, snapped the card back, and looped —
+                producing visible jitter even with the cursor stationary.
+                The flip-on-reveal is the primary interaction; the peel
+                effect was decorative and not worth the regression. */}
             <div
-              className="flip-card-front flex flex-col justify-center px-10 py-8 sticky-peel"
+              className="flip-card-front flex flex-col justify-center px-10 py-8"
               style={indexCardStyle}
             >
               <p className="text-[10px] font-bold uppercase tracking-widest mb-4 retro-label">

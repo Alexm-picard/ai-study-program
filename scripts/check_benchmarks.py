@@ -40,11 +40,31 @@ def main() -> int:
     )
     args = p.parse_args()
 
+    # A missing baseline is informational, not a failure. The baseline file
+    # is gitignored (machine-specific pytest-benchmark output), so on a fresh
+    # checkout / fork / first CI run there's nothing to compare against.
+    # Once a trusted baseline is uploaded (e.g. via an S3-backed artifact
+    # restore step), this branch stops firing and the regression gate kicks
+    # in for real.
+    if not args.baseline.exists():
+        print(
+            f"NOTE: baseline file not found at {args.baseline}. "
+            "Skipping regression check (no comparison data available).",
+            file=sys.stderr,
+        )
+        return 0
+
     try:
         current = load_means(args.current)
         baseline = load_means(args.baseline)
-    except (json.JSONDecodeError, KeyError, FileNotFoundError) as exc:
+    except (json.JSONDecodeError, KeyError) as exc:
         print(f"ERROR: could not parse benchmark files: {exc}", file=sys.stderr)
+        return 2
+    except FileNotFoundError as exc:
+        # ``--current`` is required and produced by the same CI step; if
+        # *that* file is missing the benchmark run itself failed and we
+        # want CI to fail loudly, not silently pass.
+        print(f"ERROR: current benchmark file missing: {exc}", file=sys.stderr)
         return 2
 
     regressions: list[tuple[str, float, float]] = []

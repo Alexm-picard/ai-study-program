@@ -184,6 +184,7 @@ jobs:
         # Floor configured in pyproject.toml [tool.interrogate]. Currently
         # 65% on api/ + services/; ratchet upward as adoption catches up.
         run: |
+          pip install interrogate
           interrogate api/ services/ -c pyproject.toml
 
       - name: Upload coverage to Codecov

@@ -688,7 +688,7 @@ export function PackCard({
               padding: '2px 8px',
               backgroundColor:
                 copiedCode === pack.inviteCode ? '#bbf7d0' : 'var(--retro-sticky-yellow)',
-              color: copiedCode === pack.inviteCode ? '#14532d' : 'var(--retro-ink)',
+              color: copiedCode === pack.inviteCode ? '#14532d' : 'var(--retro-on-sticky-yellow)',
               borderRadius: 3,
               fontFamily: "'Patrick Hand', cursive",
               fontSize: '0.78rem',
@@ -1087,7 +1087,10 @@ export function PackDetailPanel({
                       member.role === 'owner'
                         ? 'var(--retro-sticky-yellow)'
                         : 'var(--retro-sticky-blue)',
-                    color: member.role === 'owner' ? 'var(--retro-ink)' : 'var(--retro-navy)',
+                    color:
+                      member.role === 'owner'
+                        ? 'var(--retro-on-sticky-yellow)'
+                        : 'var(--retro-on-sticky-blue)',
                     borderRadius: 3,
                     fontFamily: "'Patrick Hand', cursive",
                     fontSize: '0.72rem',
@@ -1124,7 +1127,11 @@ export function PackDetailPanel({
           </div>
         </div>
 
-        {/* Invite code */}
+        {/* Invite code — the panel surface stays light yellow in both
+            themes (it's a "post-it" affordance), so all foreground
+            elements use always-dark on-color tokens rather than
+            following the page ink, which would flip cream-on-yellow
+            and become unreadable in dark mode. */}
         <div
           className="mb-4 p-3"
           style={{ backgroundColor: '#fef9c3', border: '1px dashed #d4cdb8', borderRadius: 3 }}
@@ -1133,7 +1140,8 @@ export function PackDetailPanel({
             style={{
               fontFamily: "'Patrick Hand', cursive",
               fontSize: '0.78rem',
-              color: 'var(--retro-ink-light)',
+              color: 'var(--retro-on-sticky-yellow)',
+              opacity: 0.7,
               marginBottom: 4,
             }}
           >
@@ -1145,7 +1153,7 @@ export function PackDetailPanel({
                 fontFamily: "'Patrick Hand', cursive",
                 fontSize: '1.4rem',
                 fontWeight: 700,
-                color: 'var(--retro-navy)',
+                color: 'var(--retro-on-sticky-yellow)',
                 letterSpacing: '0.18em',
                 flex: 1,
               }}
@@ -1160,7 +1168,7 @@ export function PackDetailPanel({
                 padding: '5px 10px',
                 fontSize: '0.8rem',
                 backgroundColor: copied ? '#bbf7d0' : 'var(--retro-sticky-yellow)',
-                color: copied ? '#14532d' : 'var(--retro-ink)',
+                color: copied ? '#14532d' : 'var(--retro-on-sticky-yellow)',
               }}
             >
               <span className="material-symbols-outlined text-[14px]">

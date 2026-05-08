@@ -94,7 +94,7 @@
       "Body_upload_document_documents_upload_post": {
         "properties": {
           "file": {
-            "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File",
             "type": "string"
           },
@@ -814,7 +814,7 @@
         "type": "object"
       },
       "DocumentListResponse": {
-        "description": "Document list response with pagination.",
+        "description": "Document list response with dual-mode pagination.\n\n``next_cursor`` is populated when the caller used keyset pagination\n(by supplying ``?cursor=...``). Clients on the legacy ``?page=``\ncontract can ignore it. Clients that prefer keyset pagination pass the\nprevious response's ``next_cursor`` back and eventually receive\n``next_cursor=None`` when the end of the list is reached.",
         "properties": {
           "documents": {
             "items": {
@@ -822,6 +822,17 @@
             },
             "title": "Documents",
             "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           },
           "page": {
             "title": "Page",
@@ -984,6 +995,25 @@
         "title": "DocumentUploadResponse",
         "type": "object"
       },
+      "DownloadUrlResponse": {
+        "description": "Response shape for ``GET /{id}/download-url`` \u2014 short-lived signed URL.",
+        "properties": {
+          "file_type": {
+            "title": "File Type",
+            "type": "string"
+          },
+          "signed_url": {
+            "title": "Signed Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "signed_url",
+          "file_type"
+        ],
+        "title": "DownloadUrlResponse",
+        "type": "object"
+      },
       "DriveFile": {
         "properties": {
           "file_id": {
@@ -1075,6 +1105,20 @@
           "total"
         ],
         "title": "DueCardsResponse",
+        "type": "object"
+      },
+      "EditorDocAckResponse": {
+        "description": "Plain ``{\"detail\": \"...\"}`` ack for delete/revoke actions.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "EditorDocAckResponse",
         "type": "object"
       },
       "EditorDocCreate": {
@@ -1917,6 +1961,75 @@
         "title": "ProcessDocumentRequest",
         "type": "object"
       },
+      "ProcessDocumentResponse": {
+        "description": "Result envelope returned by ``POST /internal/process-document``.\n\n``process_document_message`` produces a heterogeneous result dict\ndepending on the worker's path (success / retryable failure /\npermanent failure / already-processed). All fields are optional\nhere so the model accepts any of those shapes; clients that care\ninspect ``success`` first.",
+        "properties": {
+          "can_retry": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Can Retry"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "retry_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Count"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "total_chunks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Chunks"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "title": "ProcessDocumentResponse",
+        "type": "object"
+      },
       "ProcessingStatus": {
         "description": "Document processing status.",
         "enum": [
@@ -2015,6 +2128,25 @@
           "cached"
         ],
         "title": "QueryResponse",
+        "type": "object"
+      },
+      "ReprocessAckResponse": {
+        "description": "Acknowledgment shape for the ``POST /{id}/reprocess`` endpoint.",
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "document_id"
+        ],
+        "title": "ReprocessAckResponse",
         "type": "object"
       },
       "RetentionDistribution": {
@@ -2137,6 +2269,46 @@
           "content"
         ],
         "title": "SendMessageRequest",
+        "type": "object"
+      },
+      "ShareLinkResponse": {
+        "description": "Response shape for ``POST /{doc_id}/share-link``.",
+        "properties": {
+          "doc_id": {
+            "title": "Doc Id",
+            "type": "string"
+          },
+          "share_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Token"
+          }
+        },
+        "required": [
+          "share_token",
+          "doc_id"
+        ],
+        "title": "ShareLinkResponse",
+        "type": "object"
+      },
+      "StudyPackAckResponse": {
+        "description": "Plain ``{\"detail\": \"...\"}`` ack for delete/leave actions.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "StudyPackAckResponse",
         "type": "object"
       },
       "StudySessionExport": {
@@ -2389,6 +2561,13 @@
       },
       "ValidationError": {
         "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
           "loc": {
             "items": {
               "anyOf": [
@@ -2454,6 +2633,18 @@
           "sample_questions"
         ],
         "title": "WeakTopicResponse",
+        "type": "object"
+      },
+      "WebhookAckResponse": {
+        "description": "Standard ``{\"status\": \"ok\"}`` envelope for webhook acks.",
+        "properties": {
+          "status": {
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "WebhookAckResponse",
         "type": "object"
       }
     },
@@ -2523,6 +2714,7 @@
     },
     "/documents/": {
       "get": {
+        "description": "List a user's documents.\n\nSupports two pagination modes:\n\n* **Keyset** (preferred): client supplies ``?cursor=...`` from the\n  previous response. O(log n) per page \u2014 scales to arbitrary history.\n* **Offset** (legacy): client supplies ``?page=N&page_size=K``. Kept\n  for existing frontend callers. Degrades at large offsets.\n\nWhen both are supplied, ``cursor`` wins and ``page`` is ignored.",
         "operationId": "list_documents_documents__get",
         "parameters": [
           {
@@ -2543,6 +2735,24 @@
               "default": 20,
               "title": "Page Size",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Opaque keyset cursor from a previous response",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque keyset cursor from a previous response",
+              "title": "Cursor"
             }
           },
           {
@@ -2776,9 +2986,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Document Download Url Documents  Document Id  Download Url Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/DownloadUrlResponse"
                 }
               }
             },
@@ -2925,9 +3133,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Reprocess Document Documents  Document Id  Reprocess Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ReprocessAckResponse"
                 }
               }
             },
@@ -3144,9 +3350,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Delete Editor Doc Editor Docs  Doc Id  Delete",
-                  "type": "object"
+                  "$ref": "#/components/schemas/EditorDocAckResponse"
                 }
               }
             },
@@ -3420,9 +3624,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Remove Collaborator Editor Docs  Doc Id  Collaborators  Collaborator User Id  Delete",
-                  "type": "object"
+                  "$ref": "#/components/schemas/EditorDocAckResponse"
                 }
               }
             },
@@ -3594,9 +3796,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Revoke Share Link Editor Docs  Doc Id  Share Link Delete",
-                  "type": "object"
+                  "$ref": "#/components/schemas/EditorDocAckResponse"
                 }
               }
             },
@@ -3642,9 +3842,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Generate Share Link Editor Docs  Doc Id  Share Link Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ShareLinkResponse"
                 }
               }
             },
@@ -4115,9 +4313,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Process Document Internal Process Document Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ProcessDocumentResponse"
                 }
               }
             },
@@ -4507,9 +4703,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Delete Pack Study Packs  Pack Id  Delete",
-                  "type": "object"
+                  "$ref": "#/components/schemas/StudyPackAckResponse"
                 }
               }
             },
@@ -4659,9 +4853,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Leave Pack Study Packs  Pack Id  Leave Delete",
-                  "type": "object"
+                  "$ref": "#/components/schemas/StudyPackAckResponse"
                 }
               }
             },
@@ -4767,8 +4959,24 @@
     },
     "/study/chat/sessions": {
       "get": {
-        "description": "List all chat sessions for the current user, newest first.",
+        "description": "List chat sessions for the current user, newest first.\n\nPreviously this endpoint (a) returned an unbounded list and (b) called\n``len(s.messages)`` per row which triggered an N+1 read of every\nmessage in every session. Now it bounds results with ``limit`` and\ngets message counts via a single LEFT JOIN aggregate \u2014 one DB round\ntrip regardless of session count.",
         "operationId": "list_chat_sessions_study_chat_sessions_get",
+        "parameters": [
+          {
+            "description": "Maximum number of sessions to return (newest first). Upper bound is a cap \u2014 clients wanting more should add cursor pagination when chat history grows past this threshold.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "description": "Maximum number of sessions to return (newest first). Upper bound is a cap \u2014 clients wanting more should add cursor pagination when chat history grows past this threshold.",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4783,6 +4991,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -5643,9 +5861,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Clerk Webhook Webhooks Clerk Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/WebhookAckResponse"
                 }
               }
             },

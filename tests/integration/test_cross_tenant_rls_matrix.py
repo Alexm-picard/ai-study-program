@@ -206,8 +206,16 @@ def test_policy_filters_when_guc_unset(table, integration_db):
     the schema-wide invariant.
     """
     conn = integration_db.connection()
-    # Explicitly clear the GUC so cast(NULL::uuid) hides every row.
-    conn.execute(text("SELECT set_config('app.current_user_id', '', true)"))
+    # Don't set the GUC at all. Each test starts a fresh transaction (the
+    # pg_session fixture rolls back on teardown) and we only ever use
+    # ``set_config(..., is_local=true)``, so no previous test's GUC value
+    # leaks into this one — ``current_setting('app.current_user_id', true)``
+    # returns NULL, the cast yields NULL::uuid, and the policy hides every
+    # row, which is exactly what we're asserting.
+    #
+    # NOTE: do *not* set the GUC to '' to "clear" it — Postgres rejects
+    # ''::uuid with InvalidTextRepresentation, which masks the actual RLS
+    # check we're trying to verify.
     # Same reason as ``_set_user``: drop superuser so RLS actually applies.
     conn.execute(text("SET LOCAL ROLE app_rls_test"))
 

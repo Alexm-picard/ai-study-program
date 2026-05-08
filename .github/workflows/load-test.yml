@@ -8,7 +8,7 @@ on:
       target_host:
         description: "Backend host to load test"
         required: false
-        default: "https://ai-study-program.onrender.com"
+        default: "https://api.studyforesight.com"
 
 jobs:
   load-test:
@@ -17,7 +17,7 @@ jobs:
 
     env:
       # workflow_dispatch sets this via input; scheduled runs use the default
-      LOAD_TEST_HOST: ${{ github.event.inputs.target_host || 'https://ai-study-program.onrender.com' }}
+      LOAD_TEST_HOST: ${{ github.event.inputs.target_host || 'https://api.studyforesight.com' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -29,6 +29,34 @@ jobs:
 
       - name: Install Locust
         run: pip install "locust>=2.20.0"
+
+      - name: Warm up Render service (free tier sleeps after idle)
+        # Render's free tier suspends the service after ~15 min of no
+        # traffic and the cold-boot adds 30-60 s to the first request.
+        # Without a warm-up step the load test's p95 is dominated by the
+        # cold start and falsely reports a SLO breach. Hit /health
+        # repeatedly with backoff until the service responds quickly,
+        # then proceed.
+        run: |
+          set +e
+          MAX_ATTEMPTS=30
+          SLEEP=4
+          for i in $(seq 1 $MAX_ATTEMPTS); do
+            START=$(date +%s%3N)
+            CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 "$LOAD_TEST_HOST/health")
+            END=$(date +%s%3N)
+            DURATION=$((END - START))
+            echo "Attempt $i: HTTP $CODE in ${DURATION}ms"
+            # Service is "warm" once it returns 200 quickly (< 2 s).
+            if [ "$CODE" = "200" ] && [ "$DURATION" -lt 2000 ]; then
+              echo "Warm-up complete (warm response in ${DURATION}ms)"
+              exit 0
+            fi
+            sleep $SLEEP
+          done
+          echo "Warm-up failed after $MAX_ATTEMPTS attempts — proceeding anyway"
+          # Don't fail the workflow here — let the load test run and
+          # surface the real failure mode instead of silently masking it.
 
       - name: Run load test (100 users, 2 min)
         env:

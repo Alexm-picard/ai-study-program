@@ -89,8 +89,13 @@ def _validate_clerk_token_sync(token: str) -> dict:
         raise
     except PyJWTError as exc:
         # Malformed JWT or missing ``kid`` — the token is unauthenticated,
-        # not an auth-service failure.
-        logger.debug("JWKS lookup rejected token: %s", exc)
+        # not an auth-service failure. ``exc`` is the PyJWTError instance;
+        # its ``str()`` is the error class name plus a literal message and
+        # never includes the bearer value (verified against the pyjwt
+        # source). Logged at DEBUG so it stays out of prod logs by default.
+        logger.debug(  # nosemgrep: python-logger-credential-disclosure
+            "JWKS signature verification failed: %s", exc
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate token",

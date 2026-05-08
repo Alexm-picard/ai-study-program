@@ -16,6 +16,7 @@ without a corresponding row.
 | Site | Reason | Reviewed | Trigger to re-evaluate |
 |---|---|---|---|
 | `api/middleware.py:239` | JWT validation exception logged at DEBUG. The exception's `str()` from `jwt.PyJWTError` is the error class name + literal message; never the bearer value. | 2026-04-24 | If `pyjwt` ever changes its exception messages to include the token. |
+| `api/auth.py:93` | JWKS signing-key lookup failure logged at DEBUG. Same `PyJWTError.__str__` analysis as `api/middleware.py:239`; only the error class + literal message is included, never the bearer. | 2026-05-08 | If `pyjwt` ever changes its exception messages to include the token. |
 | `api/google_drive/oauth.py:117` | OAuth code-exchange failure logged at ERROR. The google-auth library's exceptions don't include the code or token; only network/status text. | 2026-04-24 | google-auth library upgrade — re-verify exception messages don't echo the code. |
 | `api/google_drive/files.py:57` | Token-revocation failure logged at WARNING. Only the httpx error message is included; the token is in the request body, never in the exception text. | 2026-04-24 | httpx upgrade or migration to a different HTTP client. |
 | `services/email_service.py:30` | "Resend not configured" warning. Names the env var but never includes its value. | 2026-04-24 | If the message ever templates an env var value. |

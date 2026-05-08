@@ -32,6 +32,7 @@ _TABLES_WITHOUT_USER_ID_ARE_OK = frozenset(
     {
         "alembic_version",
         "chat_messages",  # owner derived via chat_sessions FK
+        "processed_messages",  # webhook/worker dedup keys — system-scope, no per-user partition
         "study_packs",  # owner derived via pack_memberships.user_id
         "system_config",  # global configuration — no per-user partition
     }

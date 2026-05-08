@@ -63,6 +63,26 @@ def pg_engine(pg_container):
     if result.returncode != 0:
         raise RuntimeError(f"Alembic failed: {result.stderr}")
 
+    # Create a non-superuser role for RLS enforcement tests.
+    #
+    # Postgres superusers and roles with BYPASSRLS always skip RLS, even
+    # when ``FORCE ROW LEVEL SECURITY`` is set. The default testcontainers
+    # user is a superuser, so any test querying with the default role
+    # would never see RLS in action. The cross-tenant matrix tests
+    # ``SET LOCAL ROLE app_rls_test`` to a role that lacks both
+    # superuser and BYPASSRLS, so the policies actually fire.
+    with engine.connect() as conn:
+        conn.execute(text("DROP ROLE IF EXISTS app_rls_test"))
+        conn.execute(text("CREATE ROLE app_rls_test NOSUPERUSER NOBYPASSRLS LOGIN"))
+        conn.execute(text("GRANT USAGE ON SCHEMA public TO app_rls_test"))
+        conn.execute(
+            text(
+                "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_rls_test"
+            )
+        )
+        conn.execute(text("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_rls_test"))
+        conn.commit()
+
     yield engine
     engine.dispose()
 

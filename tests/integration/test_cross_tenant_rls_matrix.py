@@ -29,11 +29,21 @@ pytestmark = pytest.mark.integration
 
 
 def _set_user(conn, user_id):
-    """Set the per-transaction GUC the RLS policies key off."""
+    """Set the per-transaction GUC the RLS policies key off, and switch to
+    the non-superuser ``app_rls_test`` role so RLS is actually enforced.
+
+    The default testcontainers user is a superuser; superusers bypass RLS
+    even with ``FORCE ROW LEVEL SECURITY`` set, so the test would always
+    "pass" the no-leak check by accident. ``SET LOCAL ROLE`` is reverted
+    on commit/rollback, so each test starts from a clean superuser
+    context — the helpers that need to bypass RLS for setup
+    (``_create_user`` / ``_create_document``) are unaffected.
+    """
     conn.execute(
         text("SELECT set_config('app.current_user_id', :uid, true)"),
         {"uid": str(user_id)},
     )
+    conn.execute(text("SET LOCAL ROLE app_rls_test"))
 
 
 def _create_user(conn, user_id, email):
@@ -198,6 +208,8 @@ def test_policy_filters_when_guc_unset(table, integration_db):
     conn = integration_db.connection()
     # Explicitly clear the GUC so cast(NULL::uuid) hides every row.
     conn.execute(text("SELECT set_config('app.current_user_id', '', true)"))
+    # Same reason as ``_set_user``: drop superuser so RLS actually applies.
+    conn.execute(text("SET LOCAL ROLE app_rls_test"))
 
     n = conn.execute(text(f"SELECT count(*) FROM {table}")).scalar()
     assert n == 0, (

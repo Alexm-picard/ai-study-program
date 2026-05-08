@@ -192,11 +192,11 @@ export function MessageBubble({
       <div
         className="max-w-[82%] px-4 py-3.5 text-sm"
         style={{
-          backgroundColor: '#fffef8',
-          border: '1px solid #e0d9c8',
+          backgroundColor: 'var(--retro-cream)',
+          border: '1px solid var(--retro-tan)',
           borderRadius: 3,
           backgroundImage: [
-            'repeating-linear-gradient(to bottom, transparent 0px, transparent 23px, rgba(147,197,253,0.3) 23px, rgba(147,197,253,0.3) 24px)',
+            'repeating-linear-gradient(to bottom, transparent 0px, transparent 23px, var(--retro-rule-line) 23px, var(--retro-rule-line) 24px)',
           ].join(', '),
           boxShadow: '2px 3px 6px rgba(0,0,0,0.07)',
         }}

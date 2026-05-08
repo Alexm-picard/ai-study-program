@@ -40,17 +40,17 @@ export function ChatComposer({
     <div
       className="flex-shrink-0 p-4"
       style={{
-        borderTop: '1px solid rgba(147,197,253,0.4)',
+        borderTop: '1px solid var(--retro-rule-line)',
         backgroundColor: 'var(--retro-cream)',
         backgroundImage:
-          'repeating-linear-gradient(to bottom, transparent 0px, transparent 31px, rgba(147,197,253,0.3) 31px, rgba(147,197,253,0.3) 32px)',
+          'repeating-linear-gradient(to bottom, transparent 0px, transparent 31px, var(--retro-rule-line) 31px, var(--retro-rule-line) 32px)',
       }}
     >
       <div className="max-w-4xl mx-auto">
         <div
           className="flex items-end gap-3 p-3 transition-all"
           style={{
-            backgroundColor: '#fffef8',
+            backgroundColor: 'var(--retro-cream)',
             border: '1px solid var(--retro-tan)',
             borderRadius: 3,
             boxShadow: '2px 3px 6px rgba(0,0,0,0.07)',

@@ -59,7 +59,10 @@ class UserRepository:
         """
         from datetime import datetime, timezone
 
-        user.deleted_at = datetime.now(timezone.utc)  # type: ignore[attr-defined]
+        # mypy sees ``user.deleted_at`` as ``Column[datetime]`` from the
+        # SQLAlchemy descriptor protocol; at runtime the assignment goes
+        # through the instrumented attribute and ``datetime`` is correct.
+        user.deleted_at = datetime.now(timezone.utc)  # type: ignore[assignment]
         self._db.flush()
 
     def delete(self, user: User) -> None:

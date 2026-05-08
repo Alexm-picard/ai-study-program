@@ -18,7 +18,9 @@ export const graphCardStyle: React.CSSProperties = {
 
 export const stickyYellowBtn: React.CSSProperties = {
   backgroundColor: 'var(--retro-sticky-yellow)',
-  color: 'var(--retro-ink)',
+  // Sticky yellow stays bright in both themes — text must always be dark
+  // (var(--retro-ink) flips to cream in dark mode and goes invisible).
+  color: 'var(--retro-on-sticky-yellow)',
   boxShadow: '2px 3px 0 rgba(0,0,0,0.18)',
   borderRadius: 3,
   fontFamily: "'Patrick Hand', cursive",

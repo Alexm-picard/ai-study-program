@@ -781,7 +781,7 @@ export function SharePanel({
                     style={{
                       padding: '7px 12px',
                       backgroundColor: copied ? '#27ae60' : C.stickyYellow,
-                      color: C.ink,
+                      color: copied ? '#ffffff' : 'var(--retro-on-sticky-yellow)',
                       border: 'none',
                       borderRadius: 3,
                       fontFamily: "'Patrick Hand', cursive",
@@ -818,7 +818,7 @@ export function SharePanel({
                 style={{
                   padding: '7px 16px',
                   backgroundColor: C.stickyBlue,
-                  color: C.ink,
+                  color: 'var(--retro-on-sticky-blue)',
                   border: 'none',
                   borderRadius: 3,
                   boxShadow: '1px 2px 0 rgba(0,0,0,0.1)',
@@ -950,7 +950,7 @@ export function CoachSidebar({
                   style={{
                     padding: '7px 10px',
                     backgroundColor: C.stickyBlue,
-                    color: C.ink,
+                    color: 'var(--retro-on-sticky-blue)',
                     border: 'none',
                     borderRadius: 3,
                     fontFamily: "'Patrick Hand', cursive",
@@ -988,7 +988,7 @@ export function CoachSidebar({
                       transform: 'rotate(-0.5deg)',
                       fontFamily: "'Patrick Hand', cursive",
                       fontSize: 13,
-                      color: C.ink,
+                      color: 'var(--retro-on-sticky-yellow)',
                       lineHeight: 1.5,
                     }
                   : {
@@ -1364,7 +1364,7 @@ export function EditorToolbar({
             padding: '5px 10px',
             marginRight: 6,
             backgroundColor: C.stickyBlue,
-            color: C.ink,
+            color: 'var(--retro-on-sticky-blue)',
             border: 'none',
             borderRadius: 3,
             boxShadow: '1px 2px 0 rgba(0,0,0,0.1)',
@@ -1390,7 +1390,7 @@ export function EditorToolbar({
         style={{
           padding: '5px 12px',
           backgroundColor: coachOpen ? C.navy : 'var(--retro-sticky-blue)',
-          color: coachOpen ? '#fff' : C.ink,
+          color: coachOpen ? '#fff' : 'var(--retro-on-sticky-blue)',
           border: 'none',
           borderRadius: 3,
           boxShadow: '1px 2px 0 rgba(0,0,0,0.12)',

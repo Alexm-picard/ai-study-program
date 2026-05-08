@@ -233,7 +233,9 @@ export function Hero() {
             fontFamily: "'Kalam', cursive",
             fontSize: 'clamp(42px, 7vw, 80px)',
             fontWeight: 700,
-            color: C.ink,
+            // On the page background, follow the theme — was static C.ink
+            // (#1c1410) which disappeared on the dark page.
+            color: 'var(--retro-ink)',
             margin: 0,
             lineHeight: 1.15,
           }}
@@ -314,7 +316,7 @@ export function Hero() {
           style={{
             fontFamily: "'Patrick Hand', cursive",
             fontSize: 'clamp(16px, 2.2vw, 21px)',
-            color: C.inkLight,
+            color: 'var(--retro-ink-light)',
             lineHeight: 1.65,
             maxWidth: 520,
             marginBottom: 36,
@@ -355,7 +357,7 @@ export function Hero() {
           style={{
             fontFamily: "'Patrick Hand', cursive",
             fontSize: 13,
-            color: C.inkLight,
+            color: 'var(--retro-ink-light)',
             marginTop: 14,
             opacity: 0.7,
           }}

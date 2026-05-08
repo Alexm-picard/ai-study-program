@@ -21,9 +21,9 @@ export function RetroNav() {
         left: 0,
         right: 0,
         zIndex: 100,
-        backgroundColor: scrolled ? 'rgba(250,249,240,0.95)' : 'transparent',
+        backgroundColor: scrolled ? 'var(--retro-header-bg)' : 'transparent',
         backdropFilter: scrolled ? 'blur(8px)' : 'none',
-        borderBottom: scrolled ? `1px solid ${C.ruleLine}` : '1px solid transparent',
+        borderBottom: scrolled ? '1px solid var(--retro-header-border)' : '1px solid transparent',
         transition: 'background-color 200ms ease, border-color 200ms ease',
       }}
     >

@@ -92,7 +92,7 @@ export function EditorArea({
             style={{
               padding: '10px 24px',
               backgroundColor: C.stickyYellow,
-              color: C.ink,
+              color: 'var(--retro-on-sticky-yellow)',
               border: 'none',
               borderRadius: 3,
               boxShadow: '2px 3px 0 rgba(0,0,0,0.18)',

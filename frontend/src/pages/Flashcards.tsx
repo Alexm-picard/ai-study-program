@@ -8,13 +8,17 @@ import { Layout } from '../components/Layout';
 
 // ── Retro index card style ─────────────────────────────────────────────────
 
+// Theme-aware index card. Bg + border + rule + margin all flip with the
+// .dark class so the card surface and the text on it stay legible in
+// both modes (was hardcoded #fffef8 white, which produced cream-on-
+// white in dark mode once retro-ink reversed).
 const indexCardStyle: CSSProperties = {
-  backgroundColor: '#fffef8',
-  border: '1px solid #e0d9c8',
+  backgroundColor: 'var(--retro-cream)',
+  border: '1px solid var(--retro-tan)',
   borderRadius: 3,
   backgroundImage: [
-    'repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, rgba(147,197,253,0.35) 27px, rgba(147,197,253,0.35) 28px)',
-    'linear-gradient(to right, transparent 47px, rgba(239,68,68,0.25) 47px, rgba(239,68,68,0.25) 48px, transparent 48px)',
+    'repeating-linear-gradient(to bottom, transparent 0px, transparent 27px, var(--retro-rule-line) 27px, var(--retro-rule-line) 28px)',
+    'linear-gradient(to right, transparent 47px, var(--retro-rule-margin) 47px, var(--retro-rule-margin) 48px, transparent 48px)',
   ].join(', '),
   boxShadow: '2px 3px 8px rgba(0,0,0,0.1)',
 };

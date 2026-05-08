@@ -21,7 +21,7 @@ export function ChatPreviewSection() {
             style={{
               fontFamily: "'Patrick Hand', cursive",
               fontSize: 13,
-              color: C.inkLight,
+              color: 'var(--retro-ink-light)',
               textTransform: 'uppercase',
               letterSpacing: '0.15em',
               marginBottom: 10,
@@ -34,7 +34,7 @@ export function ChatPreviewSection() {
               fontFamily: "'Kalam', cursive",
               fontSize: 'clamp(26px, 3.5vw, 40px)',
               fontWeight: 700,
-              color: C.ink,
+              color: 'var(--retro-ink)',
               margin: 0,
             }}
           >

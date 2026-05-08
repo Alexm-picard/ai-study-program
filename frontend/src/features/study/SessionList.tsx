@@ -46,7 +46,7 @@ export function SessionList({
           className="w-full flex items-center justify-center gap-2 py-2.5 px-4 hover:opacity-90 text-sm font-semibold rounded-lg transition-all active:scale-[0.98] sticky-wiggle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           style={{
             backgroundColor: 'var(--retro-sticky-yellow)',
-            color: 'var(--retro-ink)',
+            color: 'var(--retro-on-sticky-yellow)',
             boxShadow: '2px 3px 0 rgba(0,0,0,0.15)',
             fontFamily: "'Patrick Hand', cursive",
           }}

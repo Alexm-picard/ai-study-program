@@ -1,29 +1,24 @@
-import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { C } from '../shared/retroTokens';
 
 export function RetroNav() {
-  const [scrolled, setScrolled] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 16);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
   return (
     <nav
       role="navigation"
       aria-label="Main navigation"
+      className="app-header"
       style={{
         position: 'fixed',
         top: 0,
         left: 0,
         right: 0,
         zIndex: 100,
-        backgroundColor: scrolled ? 'var(--retro-header-bg)' : 'transparent',
-        backdropFilter: scrolled ? 'blur(8px)' : 'none',
-        borderBottom: scrolled ? '1px solid var(--retro-header-border)' : '1px solid transparent',
+        // Always show the opposite-tone bar — was previously
+        // transparent-when-not-scrolled, which left the logo + Sign In
+        // unreadable over hero/chalkboard sections.
+        backgroundColor: 'var(--retro-header-bg)',
+        backdropFilter: 'blur(8px)',
+        borderBottom: '1px solid var(--retro-header-border)',
         transition: 'background-color 200ms ease, border-color 200ms ease',
       }}
     >
@@ -63,7 +58,7 @@ export function RetroNav() {
               fontFamily: "'Kalam', cursive",
               fontSize: 20,
               fontWeight: 700,
-              color: C.ink,
+              color: 'var(--retro-header-fg)',
               letterSpacing: '-0.3px',
             }}
           >
@@ -77,7 +72,7 @@ export function RetroNav() {
             style={{
               fontFamily: "'Patrick Hand', cursive",
               fontSize: 15,
-              color: C.inkLight,
+              color: 'var(--retro-header-fg)',
               textDecoration: 'none',
               padding: '6px 14px',
               borderRadius: 4,
@@ -96,12 +91,13 @@ export function RetroNav() {
           </Link>
           <Link
             to="/register"
+            className="no-invert"
             style={{
               display: 'inline-block',
               fontFamily: "'Kalam', cursive",
               fontSize: 14,
               fontWeight: 700,
-              color: C.ink,
+              color: 'var(--retro-on-sticky-yellow)',
               textDecoration: 'none',
               backgroundColor: C.stickyYellow,
               padding: '8px 20px',
@@ -130,7 +126,7 @@ export function RetroNav() {
             style={{
               fontFamily: "'Patrick Hand', cursive",
               fontSize: 13,
-              color: C.inkLight,
+              color: 'var(--retro-header-fg)',
               textDecoration: 'none',
               padding: '4px 10px',
             }}
@@ -139,11 +135,12 @@ export function RetroNav() {
           </Link>
           <Link
             to="/register"
+            className="no-invert"
             style={{
               fontFamily: "'Kalam', cursive",
               fontSize: 12,
               fontWeight: 700,
-              color: C.ink,
+              color: 'var(--retro-on-sticky-yellow)',
               textDecoration: 'none',
               backgroundColor: C.stickyYellow,
               padding: '6px 14px',

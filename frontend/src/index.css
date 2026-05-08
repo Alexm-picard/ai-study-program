@@ -53,9 +53,13 @@
   --retro-graph-line: rgba(99, 102, 241, 0.12);
 
   /* Translucent surfaces (alpha can't be re-derived from a hex var, so
-     the alpha-baked variants live as their own tokens). */
-  --retro-header-bg: rgba(250, 249, 240, 0.95);
-  --retro-header-border: rgba(147, 197, 253, 0.4);
+     the alpha-baked variants live as their own tokens). The header bar
+     is intentionally the *opposite* tone of the page background so the
+     chrome reads as a distinct strip rather than blending into the
+     paper. ``--retro-header-fg`` is the matching text/icon color. */
+  --retro-header-bg: rgba(20, 17, 13, 0.92); /* dark over cream page */
+  --retro-header-fg: #f0ece2; /* cream text on dark bar */
+  --retro-header-border: rgba(20, 17, 13, 0.18);
 
   /* "On" colors — text/icon foreground for branded sticky surfaces.
      These stay constant in both themes because the sticky background
@@ -164,6 +168,27 @@
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
+   APP HEADER (intentional opposite-of-theme bar)
+   Both the dashboard top header and the landing nav opt in by adding the
+   ``app-header`` class. The bar's background is the opposite tone of the
+   page (set via --retro-header-bg), so child text/icons need to follow
+   --retro-header-fg rather than the theme's regular ink.
+───────────────────────────────────────────────────────────────────────────── */
+
+.app-header {
+  color: var(--retro-header-fg);
+}
+.app-header .material-symbols-outlined {
+  color: var(--retro-header-fg);
+}
+/* Don't override colors on elements that intentionally have their own
+   surface (yellow sticky button, search input, avatar bubble, etc.). */
+.app-header .no-invert,
+.app-header .no-invert * {
+  color: revert;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
    DARK MODE OVERRIDES
 ───────────────────────────────────────────────────────────────────────────── */
 
@@ -244,8 +269,9 @@
   --retro-rule-line: rgba(147, 197, 253, 0.18);
   --retro-rule-margin: rgba(239, 68, 68, 0.45);
   --retro-graph-line: rgba(165, 180, 252, 0.1);
-  --retro-header-bg: rgba(20, 17, 13, 0.92);
-  --retro-header-border: rgba(125, 163, 214, 0.25);
+  --retro-header-bg: rgba(250, 249, 240, 0.95); /* cream over dark page */
+  --retro-header-fg: #1c1410; /* dark text on cream bar */
+  --retro-header-border: rgba(250, 249, 240, 0.3);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────

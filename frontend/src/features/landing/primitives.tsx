@@ -204,11 +204,13 @@ export function ChalkArrow({ direction = 'right' }: { direction?: 'right' | 'dow
   );
 }
 
+// Same theme-aware notebookBgStyle as features/shared/retroTokens.ts —
+// see comment there. Uses CSS custom properties so dark mode flips it.
 export const notebookBgStyle: React.CSSProperties = {
-  backgroundColor: C.cream,
+  backgroundColor: 'var(--retro-cream)',
   backgroundImage: [
-    `repeating-linear-gradient(to bottom, transparent, transparent 31px, ${C.ruleLine} 31px, ${C.ruleLine} 32px)`,
-    `linear-gradient(to right, transparent 51px, ${C.ruleMargin} 51px, ${C.ruleMargin} 53px, transparent 53px)`,
+    `repeating-linear-gradient(to bottom, transparent, transparent 31px, var(--retro-rule-line) 31px, var(--retro-rule-line) 32px)`,
+    `linear-gradient(to right, transparent 51px, var(--retro-rule-margin) 51px, var(--retro-rule-margin) 53px, transparent 53px)`,
   ].join(', '),
 };
 

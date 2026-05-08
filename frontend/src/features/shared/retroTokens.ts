@@ -46,22 +46,28 @@ export const graphCardStyle: React.CSSProperties = {
   boxShadow: '2px 3px 8px rgba(0,0,0,0.08)',
 };
 
-/** Notebook-paper background (cream + blue rules + red margin line) */
+/** Notebook-paper background (cream + blue rules + red margin line).
+ *
+ * References CSS custom properties so the surface flips with the
+ * ``.dark`` selector (see :root and .dark in src/index.css). Keep this
+ * referenced via ``...notebookBgStyle`` rather than splitting it into
+ * inline backgroundColor: C.cream — the JS palette is a single static
+ * snapshot and won't react to the theme. */
 export const notebookBgStyle: React.CSSProperties = {
-  backgroundColor: C.cream,
+  backgroundColor: 'var(--retro-cream)',
   backgroundImage: [
     `repeating-linear-gradient(
       to bottom,
       transparent,
       transparent 31px,
-      ${C.ruleLine} 31px,
-      ${C.ruleLine} 32px
+      var(--retro-rule-line) 31px,
+      var(--retro-rule-line) 32px
     )`,
     `linear-gradient(
       to right,
       transparent 51px,
-      ${C.ruleMargin} 51px,
-      ${C.ruleMargin} 53px,
+      var(--retro-rule-margin) 51px,
+      var(--retro-rule-margin) 53px,
       transparent 53px
     )`,
   ].join(', '),

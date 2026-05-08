@@ -171,11 +171,13 @@ export const FORMAT_PRESETS: FormatPreset[] = [
   },
 ];
 
+// Theme-aware notebook surface: every value is a CSS custom property so
+// the page background flips with .dark (see src/index.css).
 export const notebookBgStyle: React.CSSProperties = {
-  backgroundColor: C.cream,
+  backgroundColor: 'var(--retro-cream)',
   backgroundImage: [
-    `repeating-linear-gradient(to bottom, transparent, transparent 31px, ${C.ruleLine} 31px, ${C.ruleLine} 32px)`,
-    `linear-gradient(to right, transparent 51px, ${C.ruleMargin} 51px, ${C.ruleMargin} 53px, transparent 53px)`,
+    `repeating-linear-gradient(to bottom, transparent, transparent 31px, var(--retro-rule-line) 31px, var(--retro-rule-line) 32px)`,
+    `linear-gradient(to right, transparent 51px, var(--retro-rule-margin) 51px, var(--retro-rule-margin) 53px, transparent 53px)`,
   ].join(', '),
 };
 
@@ -589,7 +591,7 @@ export function SharePanel({
                   padding: '7px 10px',
                   fontFamily: "'Patrick Hand', cursive",
                   fontSize: 13,
-                  backgroundColor: C.cream,
+                  backgroundColor: 'var(--retro-cream)',
                   border: `1px solid ${C.borderColor}`,
                   borderRadius: 3,
                   outline: 'none',
@@ -603,7 +605,7 @@ export function SharePanel({
                   padding: '7px 8px',
                   borderRadius: 3,
                   border: `1px solid ${C.borderColor}`,
-                  backgroundColor: C.cream,
+                  backgroundColor: 'var(--retro-cream)',
                   fontFamily: "'Patrick Hand', cursive",
                   fontSize: 13,
                   color: C.ink,
@@ -660,7 +662,7 @@ export function SharePanel({
                     alignItems: 'center',
                     gap: 10,
                     padding: '8px 10px',
-                    backgroundColor: C.cream,
+                    backgroundColor: 'var(--retro-cream)',
                     border: `1px solid ${C.borderColor}`,
                     borderRadius: 3,
                   }}
@@ -706,7 +708,7 @@ export function SharePanel({
                           padding: '3px 6px',
                           borderRadius: 3,
                           border: `1px solid ${C.borderColor}`,
-                          backgroundColor: C.cream,
+                          backgroundColor: 'var(--retro-cream)',
                           fontFamily: "'Patrick Hand', cursive",
                           fontSize: 12,
                           color: C.ink,
@@ -768,7 +770,7 @@ export function SharePanel({
                       padding: '7px 10px',
                       fontFamily: "'Patrick Hand', cursive",
                       fontSize: 12,
-                      backgroundColor: C.cream,
+                      backgroundColor: 'var(--retro-cream)',
                       border: `1px solid ${C.borderColor}`,
                       borderRadius: 3,
                       color: C.inkLight,
@@ -864,7 +866,7 @@ export function CoachSidebar({
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',
-        backgroundColor: C.cream,
+        backgroundColor: 'var(--retro-cream)',
       }}
     >
       <div
@@ -1012,7 +1014,7 @@ export function CoachSidebar({
         style={{
           padding: '10px 12px',
           borderTop: `1px solid ${C.borderColor}`,
-          backgroundColor: C.cream,
+          backgroundColor: 'var(--retro-cream)',
         }}
       >
         <div style={{ display: 'flex', gap: 6 }}>
@@ -1106,7 +1108,7 @@ export function EditorToolbar({
         gap: 2,
         padding: '6px 12px',
         borderBottom: `1px solid ${C.borderColor}`,
-        backgroundColor: C.cream,
+        backgroundColor: 'var(--retro-cream)',
         flexWrap: 'wrap',
       }}
     >
@@ -1323,7 +1325,7 @@ export function EditorToolbar({
                 height: 24,
                 borderRadius: '50%',
                 backgroundColor: CURSOR_COLORS[i % CURSOR_COLORS.length],
-                border: `2px solid ${C.cream}`,
+                border: '2px solid var(--retro-cream)',
                 marginLeft: i > 0 ? -8 : 0,
                 display: 'flex',
                 alignItems: 'center',

@@ -126,7 +126,7 @@ export function EditorArea({
         onCoachToggle={onCoachToggle}
       />
 
-      <div style={{ padding: '16px 24px 0 72px', backgroundColor: C.cream }}>
+      <div style={{ padding: '16px 24px 0 72px', backgroundColor: 'var(--retro-cream)' }}>
         <input
           value={titleInput}
           onChange={(e) => onTitleChange(e.target.value)}

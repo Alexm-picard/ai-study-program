@@ -8,7 +8,6 @@ immediately.
 
 import pytest
 
-
 _STRICT_HEADERS = {
     "Strict-Transport-Security",
     "X-Content-Type-Options",
@@ -30,7 +29,7 @@ def open_client(client):
 def test_all_expected_security_headers_present_on_public_route(open_client):
     resp = open_client.get("/health")
     # httpx normalises header names to lowercase — compare case-insensitively.
-    actual = {k.lower() for k in resp.headers.keys()}
+    actual = {k.lower() for k in resp.headers}
     expected = {h.lower() for h in _STRICT_HEADERS}
     missing = expected - actual
     assert not missing, f"Security headers missing from /health response: {sorted(missing)}"

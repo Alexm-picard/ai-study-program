@@ -7,7 +7,7 @@ Three things to pin:
 3. Both layers failing → fails closed (returns False).
 """
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from services.premium_service import (
     _CACHE_TTL_SECONDS,

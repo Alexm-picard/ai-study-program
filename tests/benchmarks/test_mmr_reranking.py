@@ -17,7 +17,9 @@ from services.rag.mmr import rerank_chunks_mmr
 def _make_chunk(i: int, dim: int = 1024) -> dict:
     """Build a fake chunk with a random unit-norm embedding vector."""
     # Deterministic per-index so benchmarks are reproducible across runs.
-    rng = random.Random(i)
+    # ``random.Random`` is intentional here — this is a synthetic embedding
+    # generator for a benchmark, not security-sensitive code.
+    rng = random.Random(i)  # noqa: S311
     vec = [rng.uniform(-1.0, 1.0) for _ in range(dim)]
     return {
         "chunk_id": f"c{i}",

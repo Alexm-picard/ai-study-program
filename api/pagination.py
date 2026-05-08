@@ -43,7 +43,7 @@ def encode_cursor(created_at: datetime, row_id: UUID | str) -> str:
     accepts the old shape for the duration of a compat window.
     """
     iso = created_at.isoformat()
-    raw = f"{iso}{_CURSOR_SEPARATOR}{row_id}".encode("utf-8")
+    raw = f"{iso}{_CURSOR_SEPARATOR}{row_id}".encode()
     return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
 
 

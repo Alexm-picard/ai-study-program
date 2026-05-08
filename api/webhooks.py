@@ -18,8 +18,8 @@ from svix.webhooks import Webhook, WebhookVerificationError
 from api.config import settings
 from models.database import get_db, rls_bypass
 from models.user import SubscriptionTier, User
-from services.repositories import UserRepository
 from services.email_service import send_welcome_email
+from services.repositories import UserRepository
 
 logger = logging.getLogger(__name__)
 

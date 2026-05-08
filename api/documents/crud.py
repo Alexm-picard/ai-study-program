@@ -9,8 +9,6 @@ from sqlalchemy import case, literal, tuple_
 from sqlalchemy import update as sa_update
 from sqlalchemy.orm import Session
 
-from api.pagination import decode_cursor, encode_cursor
-
 from api.auth import get_current_user
 from api.documents.schemas import (
     ChunkItem,
@@ -18,11 +16,12 @@ from api.documents.schemas import (
     DocumentDeletionResponse,
     DocumentListResponse,
     DocumentRecoveryResponse,
+    DocumentStatusResponse,
     DownloadUrlResponse,
     ReprocessAckResponse,
-    DocumentStatusResponse,
 )
 from api.documents.upload import _process_document_background
+from api.pagination import decode_cursor, encode_cursor
 from models.chunk import Chunk
 from models.database import get_db
 from models.document import Document, ProcessingStatus

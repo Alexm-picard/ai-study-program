@@ -211,6 +211,27 @@
   /* ── Outline / Border ────────────────────────────────────────────────── */
   --color-outline: #52525b; /* zinc-600 */
   --color-outline-variant: #27272a; /* zinc-800 */
+
+  /* ── Retro notebook palette ─────────────────────────────────────────────
+     Warm-dark "burnt walnut paper" reversal of the light palette. The
+     blue rule lines stay blue (dimmed) and the red margin stripe stays
+     red (slight bump for legibility) so the notebook aesthetic survives.
+     Ink is reversed to a cream tone so handwritten body text reads on
+     the dark page. */
+  --retro-cream: #14110d; /* notebook page background */
+  --retro-paper-dark: #0c0a08; /* sidebar / slightly-darker paper */
+  --retro-paper-darker: #1d1916; /* secondary button surface */
+  --retro-tan: #2a221a; /* panel borders */
+  --retro-muted: #6b5f50; /* disabled / secondary text */
+  --retro-graph-bg: #181410;
+  --retro-ink: #f0ece2; /* primary text on paper */
+  --retro-ink-light: #b8b0a3; /* secondary text */
+  --retro-navy: #7da3d6; /* heading / accent navy */
+  --retro-marker: #e57264; /* marker red lifted for dark contrast */
+  --retro-border: #2a221a;
+  --retro-rule-line: rgba(147, 197, 253, 0.18);
+  --retro-rule-margin: rgba(239, 68, 68, 0.45);
+  --retro-graph-line: rgba(165, 180, 252, 0.1);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────

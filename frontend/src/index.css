@@ -52,6 +52,18 @@
   --retro-rule-margin: rgba(239, 68, 68, 0.35);
   --retro-graph-line: rgba(99, 102, 241, 0.12);
 
+  /* Translucent surfaces (alpha can't be re-derived from a hex var, so
+     the alpha-baked variants live as their own tokens). */
+  --retro-header-bg: rgba(250, 249, 240, 0.95);
+  --retro-header-border: rgba(147, 197, 253, 0.4);
+
+  /* "On" colors — text/icon foreground for branded sticky surfaces.
+     These stay constant in both themes because the sticky background
+     itself is the same bright yellow/pink/blue in both modes. */
+  --retro-on-sticky-yellow: #1c1410;
+  --retro-on-sticky-pink: #7f1d1d;
+  --retro-on-sticky-blue: #1e3a5f;
+
   /* Typography — legacy aliases retained for any stale call-sites;
      both now resolve to the classic sans-serif stack. */
   --font-kalam: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, Helvetica, sans-serif;
@@ -232,6 +244,8 @@
   --retro-rule-line: rgba(147, 197, 253, 0.18);
   --retro-rule-margin: rgba(239, 68, 68, 0.45);
   --retro-graph-line: rgba(165, 180, 252, 0.1);
+  --retro-header-bg: rgba(20, 17, 13, 0.92);
+  --retro-header-border: rgba(125, 163, 214, 0.25);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -798,7 +812,7 @@ input[type='range'] {
 .page-title {
   font-size: 2rem;
   font-weight: 700;
-  color: #1c1410;
+  color: var(--retro-ink);
   line-height: 1.15;
   letter-spacing: -0.01em;
   font-family: var(--font-classic);

@@ -117,8 +117,8 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       <header
         className="fixed top-0 left-0 right-0 lg:left-60 z-40 h-14 flex items-center justify-between px-4 lg:px-6 backdrop-blur-xl transition-all duration-150"
         style={{
-          backgroundColor: 'rgba(250,249,240,0.95)',
-          borderBottom: scrolled ? '1px solid rgba(147,197,253,0.4)' : '1px solid transparent',
+          backgroundColor: 'var(--retro-header-bg)',
+          borderBottom: scrolled ? '1px solid var(--retro-header-border)' : '1px solid transparent',
         }}
       >
         {/* Left: hamburger + search */}
@@ -211,7 +211,10 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
             className="flex items-center gap-1.5 h-8 px-3 rounded-lg text-sm font-semibold active:scale-[0.97] transition-transform duration-100 sticky-wiggle"
             style={{
               backgroundColor: 'var(--retro-sticky-yellow)',
-              color: 'var(--retro-ink)',
+              // Always-dark text on the bright sticky-note yellow — the
+              // surface stays yellow in both themes so the foreground
+              // doesn't follow --retro-ink (which flips to cream).
+              color: 'var(--retro-on-sticky-yellow)',
               boxShadow: '2px 3px 0 rgba(0,0,0,0.18)',
               transform: 'rotate(-1deg)',
               fontFamily: "'Patrick Hand', cursive",

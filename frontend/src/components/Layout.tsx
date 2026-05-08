@@ -107,10 +107,13 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
       {/* ── Top Header ─────────────────────────────────────────────────── */}
       <header
-        className="app-header fixed top-0 left-0 right-0 lg:left-60 z-40 h-14 flex items-center justify-between px-4 lg:px-6 backdrop-blur-xl transition-all duration-150"
+        className="fixed top-0 left-0 right-0 lg:left-60 z-40 h-14 flex items-center justify-between px-4 lg:px-6 backdrop-blur-xl transition-all duration-150"
         style={{
-          backgroundColor: 'var(--retro-header-bg)',
-          borderBottom: '1px solid var(--retro-header-border)',
+          // Theme-matching bar — blends with the page so the dashboard
+          // doesn't feel chopped up. The landing page uses a separate
+          // inverted-tone bar (--retro-header-bg) for visual distinction.
+          backgroundColor: 'var(--retro-app-bar-bg)',
+          borderBottom: '1px solid var(--retro-app-bar-border)',
         }}
       >
         {/* Left: hamburger + search */}
@@ -141,7 +144,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={handleSearchKeyDown}
-              className="no-invert w-full h-8 pl-9 pr-3 text-sm rounded-lg focus:outline-none transition-all duration-150"
+              className="w-full h-8 pl-9 pr-3 text-sm rounded-lg focus:outline-none transition-all duration-150"
               style={{
                 backgroundColor: 'var(--retro-cream)',
                 border: '1px solid var(--retro-muted)',
@@ -200,7 +203,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
           {/* Upload CTA */}
           <Link
             to="/documents"
-            className="no-invert flex items-center gap-1.5 h-8 px-3 rounded-lg text-sm font-semibold active:scale-[0.97] transition-transform duration-100 sticky-wiggle"
+            className="flex items-center gap-1.5 h-8 px-3 rounded-lg text-sm font-semibold active:scale-[0.97] transition-transform duration-100 sticky-wiggle"
             style={{
               backgroundColor: 'var(--retro-sticky-yellow)',
               // Always-dark text on the bright sticky-note yellow — the

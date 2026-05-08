@@ -53,13 +53,17 @@
   --retro-graph-line: rgba(99, 102, 241, 0.12);
 
   /* Translucent surfaces (alpha can't be re-derived from a hex var, so
-     the alpha-baked variants live as their own tokens). The header bar
-     is intentionally the *opposite* tone of the page background so the
-     chrome reads as a distinct strip rather than blending into the
-     paper. ``--retro-header-fg`` is the matching text/icon color. */
-  --retro-header-bg: rgba(20, 17, 13, 0.92); /* dark over cream page */
-  --retro-header-fg: #f0ece2; /* cream text on dark bar */
+     the alpha-baked variants live as their own tokens).
+     ``--retro-header-bg`` is the inverted "opposite-of-page" bar used
+     by the LANDING nav (lands a cream bar over the dark hero so the
+     chrome reads as a distinct strip). ``--retro-app-bar-bg`` is the
+     theme-matching bar used by the in-app dashboard header — it
+     blends with the page so the workspace doesn't feel chopped up. */
+  --retro-header-bg: rgba(20, 17, 13, 0.92); /* dark over cream page (LANDING) */
+  --retro-header-fg: #f0ece2; /* cream text on dark bar (LANDING) */
   --retro-header-border: rgba(20, 17, 13, 0.18);
+  --retro-app-bar-bg: rgba(250, 249, 240, 0.95); /* matches cream page (DASHBOARD) */
+  --retro-app-bar-border: rgba(147, 197, 253, 0.4);
 
   /* "On" colors — text/icon foreground for branded sticky surfaces.
      These stay constant in both themes because the sticky background
@@ -269,9 +273,11 @@
   --retro-rule-line: rgba(147, 197, 253, 0.18);
   --retro-rule-margin: rgba(239, 68, 68, 0.45);
   --retro-graph-line: rgba(165, 180, 252, 0.1);
-  --retro-header-bg: rgba(250, 249, 240, 0.95); /* cream over dark page */
-  --retro-header-fg: #1c1410; /* dark text on cream bar */
+  --retro-header-bg: rgba(250, 249, 240, 0.95); /* cream over dark page (LANDING) */
+  --retro-header-fg: #1c1410; /* dark text on cream bar (LANDING) */
   --retro-header-border: rgba(250, 249, 240, 0.3);
+  --retro-app-bar-bg: rgba(20, 17, 13, 0.92); /* matches dark page (DASHBOARD) */
+  --retro-app-bar-border: rgba(125, 163, 214, 0.25);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────

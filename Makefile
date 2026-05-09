@@ -1,5 +1,14 @@
 .PHONY: help install test test-cov test-unit test-integration test-property lint format type-check pre-commit clean dev seed eval eval-offline eval-mock-llm benchmark-chunking bench check
 
+# Use the project's venv binaries directly. macOS `make` runs each recipe
+# line in a stripped-down `/bin/sh` whose PATH doesn't pick up an
+# `activate`-modified PYTHON path, so plain `python` fails with
+# "No such file or directory" even after `source venv/bin/activate`.
+# Override at invocation time if your venv lives elsewhere:
+#   make eval-offline PYTHON=/opt/homebrew/bin/python3
+PYTHON ?= venv/bin/python
+PIP    ?= venv/bin/pip
+
 help:
 	@echo "AI Study Platform - Development Commands"
 	@echo ""
@@ -30,20 +39,20 @@ help:
 	@echo "  make pgbouncer-auth   Generate PgBouncer authentication file"
 
 eval:
-	python -m eval.run_eval
+	$(PYTHON) -m eval.run_eval
 
 eval-offline:
-	python -m eval.run_eval --offline
+	$(PYTHON) -m eval.run_eval --offline
 
 eval-mock-llm:
-	python -m eval.run_eval --mock-llm
+	$(PYTHON) -m eval.run_eval --mock-llm
 
 benchmark-chunking:
-	python -m eval.chunking_benchmark --save
+	$(PYTHON) -m eval.chunking_benchmark --save
 
 install:
-	pip install -r requirements.txt
-	pip install -r requirements-dev.txt
+	$(PIP) install -r requirements.txt
+	$(PIP) install -r requirements-dev.txt
 
 pre-commit:
 	pre-commit install
@@ -82,7 +91,7 @@ dev:
 	@echo "Postgres + Redis are running. Next steps:"
 	@echo "  1. cp .env.example .env   (then fill in API keys)"
 	@echo "  2. pip install -r requirements.txt -r requirements-dev.txt"
-	@echo "  3. DIRECT_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/studyforesight python -m alembic upgrade head"
+	@echo "  3. DIRECT_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/studyforesight $(PYTHON) -m alembic upgrade head"
 	@echo "  4. uvicorn api.main:app --reload          # backend on :8000"
 	@echo "  5. cd frontend && npm install && npm run dev  # frontend on :5173"
 
@@ -103,17 +112,17 @@ dev-replica:
 	@echo "Run 'uvicorn api.main:app --reload' to start the API server"
 
 db-pool-stats:
-	@python -c "from models.database import get_pool_stats; import json; print(json.dumps(get_pool_stats(), indent=2))"
+	@$(PYTHON) -c "from models.database import get_pool_stats; import json; print(json.dumps(get_pool_stats(), indent=2))"
 
 pgbouncer-auth:
-	python scripts/generate-pgbouncer-auth.py
+	$(PYTHON) scripts/generate-pgbouncer-auth.py
 	@echo "PgBouncer authentication file generated!"
 
 seed: ## Seed the database with sample data for local development
-	@python scripts/seed_dev_data.py
+	@$(PYTHON) scripts/seed_dev_data.py
 
 bench:
-	DIRECT_DATABASE_URL=$(DATABASE_URL) python scripts/bench_vector_search.py
+	DIRECT_DATABASE_URL=$(DATABASE_URL) $(PYTHON) scripts/bench_vector_search.py
 
 check:
 	ruff check .

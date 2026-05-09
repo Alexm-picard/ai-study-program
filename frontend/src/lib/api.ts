@@ -7,8 +7,6 @@ import type {
   Flashcard,
   ReviewRequest,
   ReviewResponse,
-  DriveFileList,
-  ImportFileResponse,
   ChatSession,
   ChatSessionDetail,
   ChatMessage,
@@ -169,43 +167,6 @@ class ApiClient {
       question,
       answer,
       source_chunk_id: sourceChunkId,
-    });
-    return response.data;
-  }
-
-  // Google Drive endpoints
-  async getGoogleDriveAuthUrl(): Promise<{ authorizationUrl: string }> {
-    const response = await this.client.get('/integrations/google-drive/authorize');
-    return response.data;
-  }
-
-  async checkDriveConnected(): Promise<{ connected: boolean }> {
-    const response = await this.client.get('/integrations/google-drive/status');
-    return response.data;
-  }
-
-  async disconnectDrive(): Promise<{ disconnected: boolean }> {
-    const response = await this.client.delete('/integrations/google-drive/disconnect');
-    return response.data;
-  }
-
-  async getDriveThumbnail(driveFileId: string): Promise<{ thumbnailLink: string | null }> {
-    const response = await this.client.get(
-      `/integrations/google-drive/files/${driveFileId}/thumbnail`,
-    );
-    return response.data;
-  }
-
-  async listGoogleDriveFiles(folderId?: string): Promise<DriveFileList> {
-    const response = await this.client.get('/integrations/google-drive/files', {
-      params: { folder_id: folderId },
-    });
-    return response.data;
-  }
-
-  async importGoogleDriveFile(fileId: string): Promise<ImportFileResponse> {
-    const response = await this.client.post('/integrations/google-drive/import', {
-      drive_file_id: fileId,
     });
     return response.data;
   }

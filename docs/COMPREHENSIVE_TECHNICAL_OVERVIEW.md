@@ -1,5 +1,7 @@
 # AI Study Platform - Comprehensive Technical Overview
 
+> **REMOVED 2026-05-08:** The Google Drive integration described in Section 4 ("Google Drive Integration Flow") and elsewhere in this document was removed to avoid Google OAuth verification requirements. Those sections are retained for historical reference only and no longer reflect the running system.
+
 ## What Is This Application?
 
 The AI Study Platform is an educational SaaS application that transforms passive note-taking into active learning through AI-powered study tools. Students upload their study materials (PDFs, images, audio recordings, text documents), and the platform uses artificial intelligence to help them learn more effectively through:

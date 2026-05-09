@@ -23,9 +23,6 @@ const Study = lazy(() => import('./pages/Study').then((m) => ({ default: m.Study
 const Flashcards = lazy(() =>
   import('./pages/Flashcards').then((m) => ({ default: m.Flashcards })),
 );
-const GoogleDrive = lazy(() =>
-  import('./pages/GoogleDrive').then((m) => ({ default: m.GoogleDrive })),
-);
 const DocumentView = lazy(() =>
   import('./pages/DocumentView').then((m) => ({ default: m.DocumentView })),
 );
@@ -129,16 +126,6 @@ function AppRoutes() {
           <Page>
             <ProtectedRoute>
               <DocumentView />
-            </ProtectedRoute>
-          </Page>
-        }
-      />
-      <Route
-        path="/drive"
-        element={
-          <Page>
-            <ProtectedRoute>
-              <GoogleDrive />
             </ProtectedRoute>
           </Page>
         }

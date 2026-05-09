@@ -27,7 +27,7 @@ export const Privacy = () => {
       {/* Content */}
       <main className="max-w-4xl mx-auto px-5 sm:px-8 py-12">
         <h1 className="text-3xl font-bold text-on-surface mb-2">Privacy Policy</h1>
-        <p className="text-sm text-on-surface-variant mb-10">Last updated: March 29, 2026</p>
+        <p className="text-sm text-on-surface-variant mb-10">Last updated: May 8, 2026</p>
 
         <div className="prose prose-sm max-w-none space-y-8 text-on-surface-variant leading-relaxed">
           <section>
@@ -55,61 +55,7 @@ export const Privacy = () => {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-on-surface mb-3">
-              2. Google Drive Integration
-            </h2>
-            <p>
-              If you choose to connect your Google Drive account, StudyForesight requests the
-              following OAuth scopes:
-            </p>
-            <ul className="list-disc pl-5 mt-2 space-y-1">
-              <li>
-                <code className="bg-surface-container px-1 rounded text-xs">drive.readonly</code> —
-                read files you explicitly select for import.
-              </li>
-              <li>
-                <code className="bg-surface-container px-1 rounded text-xs">
-                  drive.metadata.readonly
-                </code>{' '}
-                — list and display your Drive files so you can choose what to import.
-              </li>
-            </ul>
-            <p className="mt-3">
-              We request only read-only access.{' '}
-              <strong className="text-on-surface">
-                We never create, modify, or delete any files in your Google Drive.
-              </strong>
-            </p>
-            <p className="mt-3">
-              When you import a file from Drive, a copy of that file is downloaded and stored in
-              your private StudyForesight storage bucket — the same way a directly uploaded file is
-              stored. The connection to your Drive is not used for any purpose other than letting
-              you browse and import files.
-            </p>
-            <p className="mt-3">
-              Your Google OAuth access token and refresh token are encrypted at rest using AES-256
-              (Fernet) before being stored in our database. You can disconnect your Google Drive
-              account at any time from{' '}
-              <strong className="text-on-surface">Settings → Integrations</strong>, which
-              permanently deletes the stored tokens.
-            </p>
-            <p className="mt-3">
-              StudyForesight's use and transfer of information received from Google APIs adheres to
-              the{' '}
-              <a
-                href="https://developers.google.com/terms/api-services-user-data-policy"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary hover:underline"
-              >
-                Google API Services User Data Policy
-              </a>
-              , including the Limited Use requirements.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-lg font-semibold text-on-surface mb-3">3. How We Use Your Data</h2>
+            <h2 className="text-lg font-semibold text-on-surface mb-3">2. How We Use Your Data</h2>
             <ul className="list-disc pl-5 space-y-1">
               <li>
                 To extract text and generate embeddings from your documents for the AI study
@@ -129,7 +75,7 @@ export const Privacy = () => {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-on-surface mb-3">4. Data Retention</h2>
+            <h2 className="text-lg font-semibold text-on-surface mb-3">3. Data Retention</h2>
             <p>
               Documents you delete are soft-deleted immediately (no longer visible or accessible)
               and permanently purged from storage within 30 days. When you delete your account, all
@@ -139,7 +85,7 @@ export const Privacy = () => {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-on-surface mb-3">5. Third-Party Services</h2>
+            <h2 className="text-lg font-semibold text-on-surface mb-3">4. Third-Party Services</h2>
             <p>
               StudyForesight uses the following third-party services, each subject to their own
               privacy policy:
@@ -176,7 +122,7 @@ export const Privacy = () => {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-on-surface mb-3">6. Your Rights</h2>
+            <h2 className="text-lg font-semibold text-on-surface mb-3">5. Your Rights</h2>
             <p>
               You may request access to, correction of, or deletion of your personal data at any
               time by contacting us or deleting your account from the Account page. We will respond
@@ -186,7 +132,7 @@ export const Privacy = () => {
 
           <section>
             <h2 className="text-lg font-semibold text-on-surface mb-3">
-              7. Changes to This Policy
+              6. Changes to This Policy
             </h2>
             <p>
               We may update this policy occasionally. We will notify you of material changes via
@@ -196,7 +142,7 @@ export const Privacy = () => {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-on-surface mb-3">8. Contact</h2>
+            <h2 className="text-lg font-semibold text-on-surface mb-3">7. Contact</h2>
             <p>
               Questions about this policy? Contact us through the in-app support form on the
               Settings page.

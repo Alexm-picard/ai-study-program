@@ -10,7 +10,6 @@ vi.mock('../lib/api', () => ({
   api: {
     setTokenGetter: vi.fn(),
     getDocuments: vi.fn(),
-    checkDriveConnected: vi.fn(),
     deleteDocument: vi.fn(),
     reprocessDocument: vi.fn(),
     uploadDocument: vi.fn(),
@@ -46,7 +45,6 @@ describe('Documents', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(api.getDocuments).mockResolvedValue({ documents: mockDocuments, total: 1 });
-    vi.mocked(api.checkDriveConnected).mockResolvedValue({ connected: false });
   });
 
   it('renders Library heading', async () => {

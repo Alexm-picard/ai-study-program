@@ -67,9 +67,6 @@ class Document(Base):
         String(64), nullable=True, index=True
     )  # SHA-256 hex digest for duplicate detection
 
-    # Google Drive import source (set when imported from Drive; None for device uploads)
-    drive_file_id = Column(String(256), nullable=True, index=True)
-
     # Preview generation fields
     preview_status = Column(String(20), nullable=False, default="pending", server_default="pending")
     preview_type = Column(String(20), nullable=True)  # "image" | "html" | "text" | "audio"

@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import { Layout } from '../components/Layout';
@@ -18,7 +18,6 @@ const VIRTUALIZE_THRESHOLD = 30; // skip the virtualizer overhead for small libr
 
 export const Documents = () => {
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [uploading, setUploading] = useState(false);
   const [retrying, setRetrying] = useState<string | null>(null);
@@ -26,7 +25,6 @@ export const Documents = () => {
   const [dragActive, setDragActive] = useState(false);
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '');
   const [sortKey, setSortKey] = useState<SortKey>('date');
-  const [browseOpen, setBrowseOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const browseMenuRef = useRef<HTMLDivElement>(null);
 
@@ -45,17 +43,6 @@ export const Documents = () => {
   });
 
   const documents: Document[] = documentsData?.documents ?? [];
-
-  // ── Drive connection check (best-effort, non-blocking) ───────────────────
-  const { data: driveData } = useQuery({
-    queryKey: ['drive', 'connected'],
-    queryFn: () => api.checkDriveConnected(),
-    // Don't retry on failure — it just means not connected
-    retry: false,
-    // Not critical to re-check often
-    staleTime: 60_000,
-  });
-  const driveConnected = driveData?.connected ?? false;
 
   // ── Upload mutation ──────────────────────────────────────────────────────
   const uploadMutation = useMutation({
@@ -121,26 +108,8 @@ export const Documents = () => {
     if (e.target.files?.[0]) void handleFileUpload(e.target.files[0]);
   };
 
-  // Close browse dropdown on outside click
-  useEffect(() => {
-    if (!browseOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (browseMenuRef.current && !browseMenuRef.current.contains(e.target as Node)) {
-        setBrowseOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [browseOpen]);
-
   const handleFromDevice = () => {
-    setBrowseOpen(false);
     fileInputRef.current?.click();
-  };
-
-  const handleFromDrive = () => {
-    setBrowseOpen(false);
-    navigate('/drive');
   };
 
   const handleDelete = async (documentId: string) => {
@@ -242,10 +211,10 @@ export const Documents = () => {
             </p>
           </div>
           {!uploading && (
-            <div className="relative flex-shrink-0" ref={browseMenuRef}>
+            <div className="flex-shrink-0" ref={browseMenuRef}>
               <button
                 type="button"
-                onClick={() => setBrowseOpen((v) => !v)}
+                onClick={handleFromDevice}
                 className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors sticky-wiggle"
                 style={{
                   backgroundColor: 'var(--retro-sticky-yellow)',
@@ -254,41 +223,9 @@ export const Documents = () => {
                   fontFamily: "'Patrick Hand', cursive",
                 }}
               >
+                <span className="material-symbols-outlined text-[14px]">computer</span>
                 Browse
-                <span className="material-symbols-outlined text-[14px]">
-                  {browseOpen ? 'expand_less' : 'expand_more'}
-                </span>
               </button>
-              {browseOpen && (
-                <div
-                  className="absolute right-0 top-full mt-1.5 w-44 rounded-xl shadow-lg overflow-hidden z-20"
-                  style={{
-                    backgroundColor: 'var(--retro-paper-dark)',
-                    border: '1px solid #d4cdb8',
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={handleFromDevice}
-                    className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm text-on-surface hover:bg-surface-container transition-colors"
-                  >
-                    <span className="material-symbols-outlined text-[17px] text-on-surface-variant">
-                      computer
-                    </span>
-                    From device
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleFromDrive}
-                    className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm text-on-surface hover:bg-surface-container transition-colors border-t border-outline-variant"
-                  >
-                    <span className="material-symbols-outlined text-[17px] text-on-surface-variant">
-                      add_to_drive
-                    </span>
-                    Google Drive
-                  </button>
-                </div>
-              )}
             </div>
           )}
         </div>
@@ -407,7 +344,6 @@ export const Documents = () => {
               key={doc.documentId}
               doc={doc}
               retrying={retrying}
-              driveConnected={driveConnected}
               onDelete={handleDelete}
               onRetry={handleRetry}
             />
@@ -417,7 +353,6 @@ export const Documents = () => {
         <VirtualizedDocumentGrid
           documents={sorted}
           retrying={retrying}
-          driveConnected={driveConnected}
           onDelete={handleDelete}
           onRetry={handleRetry}
         />
@@ -434,13 +369,11 @@ export const Documents = () => {
 function VirtualizedDocumentGrid({
   documents,
   retrying,
-  driveConnected,
   onDelete,
   onRetry,
 }: {
   documents: Document[];
   retrying: string | null;
-  driveConnected: boolean;
   onDelete: (id: string) => void;
   onRetry: (id: string) => void;
 }) {
@@ -489,7 +422,6 @@ function VirtualizedDocumentGrid({
                   key={doc.documentId}
                   doc={doc}
                   retrying={retrying}
-                  driveConnected={driveConnected}
                   onDelete={onDelete}
                   onRetry={onRetry}
                 />

@@ -29,7 +29,6 @@ class DocumentStatusResponse(BaseModel):
     created_at: datetime
     processed_at: datetime | None
     error_message: str | None
-    drive_file_id: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

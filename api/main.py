@@ -25,8 +25,6 @@ from api.documents import router as documents_router
 from api.editor_collab import collab_router
 from api.editor_documents import router as editor_documents_router
 from api.errors import AppException
-from api.google_drive import oauth_router as google_drive_oauth_router
-from api.google_drive import router as google_drive_router
 from api.internal import router as internal_router
 from api.internal_network import require_internal_network
 from api.middleware import (
@@ -178,8 +176,6 @@ app.include_router(auth_router)
 app.include_router(documents_router)
 app.include_router(preferences_router)
 app.include_router(study_router)
-app.include_router(google_drive_router)
-app.include_router(google_drive_oauth_router)
 app.include_router(user_router)
 app.include_router(internal_router)
 app.include_router(webhooks_router)

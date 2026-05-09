@@ -1,5 +1,7 @@
 # Production Readiness Checkpoint - Task 21
 
+> **REMOVED 2026-05-08:** Section "6. Google Drive Integration (100%)" and any other Drive-related entries in this document refer to a feature that was removed to avoid Google OAuth verification requirements. Those entries are retained for historical reference only.
+
 **Date**: March 11, 2026
 **Status**: ✅ Core System Ready | ⚠️ Integration Tests Need Environment Setup
 

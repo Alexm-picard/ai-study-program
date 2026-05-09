@@ -1,5 +1,7 @@
 # StudyForesight — Threat Model
 
+> **REMOVED 2026-05-08:** The Google Drive integration described in Section 2 ("Google Drive OAuth Token Storage") and the trust-boundary diagram was removed to avoid Google OAuth verification requirements. Those sections are retained for historical reference only and no longer reflect the running system. The `oauth_tokens` table and `services/encryption.py` still exist as generic OAuth scaffolding for any future provider.
+
 ## Scope
 
 This document covers the StudyForesight backend API (FastAPI/Python on Render), the React frontend (Vercel), and the supporting services: Supabase Postgres, Upstash Redis, Cloudflare Workers AI, Clerk authentication, and Google Drive OAuth.

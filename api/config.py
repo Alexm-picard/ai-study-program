@@ -82,11 +82,6 @@ class Settings(BaseSettings):
     # "sqs" | "background"
     queue_backend: str = "background"
 
-    # Google OAuth
-    google_client_id: str = ""
-    google_client_secret: str = ""
-    google_redirect_uri: str = "http://localhost:8000/oauth/google/callback"
-
     # Application
     environment: str = "development"
     secret_key: str = Field(..., min_length=32)

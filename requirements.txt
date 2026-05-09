@@ -40,11 +40,7 @@ sentry-sdk[fastapi]>=1.40.6
 
 # Cloudflare Workers AI (HTTP calls via httpx, no extra SDK needed)
 
-# Google Drive integration
-google-auth>=2.27.0
-google-auth-oauthlib>=1.2.0
-google-auth-httplib2>=0.2.0
-google-api-python-client>=2.116.0
+# Symmetric encryption for OAuth-token-at-rest (services/encryption.py)
 cryptography>=42.0.0
 
 # OCR for IMAGE files (pure pip — no system packages needed)

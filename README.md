@@ -77,13 +77,12 @@ C4Container
         Container(api, "FastAPI Backend", "Python 3.11 / FastAPI / SQLAlchemy", "REST API: auth, document ingestion, RAG, SRS, analytics")
         Container(worker, "Document Worker", "Python (BackgroundTasks / QStash)", "Text extraction, chunking, embedding, preview generation")
         ContainerDb(postgres, "Postgres + pgvector", "Supabase Postgres 15", "Users, documents, chunks (1024-dim embeddings), flashcards, sessions")
-        ContainerDb(redis, "Redis", "Upstash Redis", "Semantic cache, rate limiting, OAuth PKCE state, idempotency keys")
+        ContainerDb(redis, "Redis", "Upstash Redis", "Semantic cache, rate limiting, idempotency keys")
         Container(storage, "Object Storage", "Supabase Storage", "Raw uploaded files (private bucket)")
     }
 
     System_Ext(clerk, "Clerk", "Auth & user management (JWKS RS256)")
     System_Ext(cloudflare, "Cloudflare Workers AI", "bge-large-en-v1.5 embeddings + llama-3.1-8b-instruct inference")
-    System_Ext(google, "Google Drive API", "File import via OAuth PKCE")
     System_Ext(qstash, "Upstash QStash", "Durable async queue for document processing")
 
     Rel(user, frontend, "Uses", "HTTPS")
@@ -94,7 +93,6 @@ C4Container
     Rel(api, storage, "Upload/Download", "HTTPS")
     Rel(api, qstash, "Enqueue job", "HTTPS")
     Rel(api, clerk, "JWKS verification", "HTTPS")
-    Rel(api, google, "OAuth token exchange", "HTTPS")
     Rel(worker, cloudflare, "Embed text + generate", "HTTPS")
     Rel(worker, postgres, "Write chunks", "SQLAlchemy")
     Rel(qstash, api, "POST /internal/process-document", "HTTPS + sig")
@@ -245,8 +243,6 @@ Full interactive docs at `http://localhost:8000/docs` (Swagger UI).
 | `GET` | `/study/query/stream` | Streaming RAG response via Server-Sent Events |
 | `GET` | `/study/flashcards/export` | Export flashcards as FSRS-compatible JSON or Anki format |
 | `GET` | `/study/export` | Export all study data as JSON |
-| `GET` | `/integrations/google-drive/files` | List Drive files |
-| `POST` | `/integrations/google-drive/import` | Import file from Drive |
 | `GET` | `/health` | Liveness check |
 | `GET` | `/ready` | Readiness check (DB, Redis, embeddings) |
 | `GET` | `/internal/ws-stats` | WebSocket connection stats |
@@ -368,7 +364,9 @@ Migrations run as a Render pre-deploy job (see `infrastructure/render.yaml`) bef
 
 ## Live Demo
 
-No public demo is currently hosted. To run locally:
+Public demo: **<https://studyforesight.com>** (API: `api.studyforesight.com`, auth: `clerk.studyforesight.com`).
+
+To run locally instead:
 
 ```bash
 docker compose up -d                          # Postgres + Redis

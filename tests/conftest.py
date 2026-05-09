@@ -126,16 +126,6 @@ if "stripe" not in sys.modules:
 if "resend" not in sys.modules:
     _install_stub("resend")
 
-# Google libraries
-for _mod in [
-    "google.oauth2.credentials",
-    "google.oauth2.service_account",
-    "google_auth_oauthlib.flow",
-    "googleapiclient.discovery",
-    "googleapiclient.errors",
-]:
-    _install_stub(_mod)
-
 # numpy (used by semantic_cache) — install a lightweight stub if not present
 try:
     import numpy  # noqa: F401

@@ -164,13 +164,11 @@ async function renderPdfThumbnail(url: string): Promise<string | null> {
 export function FileCard({
   doc,
   retrying,
-  driveConnected,
   onDelete,
   onRetry,
 }: {
   doc: Document;
   retrying: string | null;
-  driveConnected: boolean;
   onDelete: (id: string) => void;
   onRetry: (id: string) => void;
 }) {
@@ -186,14 +184,9 @@ export function FileCard({
   const status = STATUS_META[doc.processingStatus] ?? STATUS_META['PENDING']!;
   const isProcessing = doc.processingStatus === 'PROCESSING' || doc.processingStatus === 'PENDING';
 
-  // Drive-imported docs use Drive thumbnail when connected; others use native preview
-  const useDrivePreview = driveConnected && !!doc.driveFileId;
   const canNativePreview =
-    !useDrivePreview &&
-    doc.processingStatus === 'COMPLETED' &&
-    (doc.fileType === 'IMAGE' || doc.fileType === 'PDF');
-  const canDocxPreview =
-    !useDrivePreview && doc.processingStatus === 'COMPLETED' && doc.fileType === 'DOCX';
+    doc.processingStatus === 'COMPLETED' && (doc.fileType === 'IMAGE' || doc.fileType === 'PDF');
+  const canDocxPreview = doc.processingStatus === 'COMPLETED' && doc.fileType === 'DOCX';
 
   // Close menu on outside click
   useEffect(() => {
@@ -203,29 +196,6 @@ export function FileCard({
     document.addEventListener('mousedown', onClick);
     return () => document.removeEventListener('mousedown', onClick);
   }, []);
-
-  // Lazy-load Drive thumbnail
-  useEffect(() => {
-    if (!useDrivePreview) return;
-    const observer = new IntersectionObserver(
-      async ([entry]) => {
-        if (!entry || !entry.isIntersecting) return;
-        observer.disconnect();
-        setPreviewLoading(true);
-        try {
-          const { thumbnailLink } = await api.getDriveThumbnail(doc.driveFileId!);
-          if (thumbnailLink) setPreviewUrl(thumbnailLink);
-        } catch {
-          // fall through — icon fallback remains
-        } finally {
-          setPreviewLoading(false);
-        }
-      },
-      { rootMargin: '150px' },
-    );
-    if (cardRef.current) observer.observe(cardRef.current);
-    return () => observer.disconnect();
-  }, [doc.driveFileId, useDrivePreview]);
 
   // Lazy-load DOCX HTML preview
   useEffect(() => {
@@ -253,7 +223,7 @@ export function FileCard({
     return () => observer.disconnect();
   }, [doc.documentId, canDocxPreview]);
 
-  // Lazy-load native preview (signed URL / PDF render) when Drive not in use
+  // Lazy-load native preview (signed URL / PDF render)
   useEffect(() => {
     if (!canNativePreview) return;
     const observer = new IntersectionObserver(

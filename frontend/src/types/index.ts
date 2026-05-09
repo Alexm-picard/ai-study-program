@@ -9,7 +9,6 @@ export interface Document {
   createdAt: string;
   processedAt?: string;
   errorMessage?: string;
-  driveFileId?: string;
 }
 
 export interface UploadResponse {
@@ -60,27 +59,6 @@ export interface ReviewRequest {
 
 export interface ReviewResponse {
   nextCard?: Flashcard;
-  message: string;
-}
-
-// Google Drive types
-export interface DriveFile {
-  fileId: string;
-  name: string;
-  mimeType: string;
-  size: number;
-  modifiedTime: string;
-  thumbnailLink?: string;
-}
-
-export interface DriveFileList {
-  files: DriveFile[];
-  nextPageToken?: string;
-}
-
-export interface ImportFileResponse {
-  success: boolean;
-  documentId?: string;
   message: string;
 }
 

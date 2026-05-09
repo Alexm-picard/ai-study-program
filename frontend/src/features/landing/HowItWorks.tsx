@@ -5,7 +5,7 @@ const STEPS = [
   {
     number: '01',
     title: 'Upload your notes',
-    description: 'PDF, DOCX, images, audio — any format. Drag and drop or connect Google Drive.',
+    description: 'PDF, DOCX, images, audio — any format. Drag and drop directly from your device.',
   },
   {
     number: '02',

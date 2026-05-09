@@ -143,7 +143,6 @@ describe('transformKeys', () => {
       title: 'My Notes',
       file_type: 'PDF',
       processing_status: 'COMPLETED',
-      drive_file_id: null,
       created_at: '2024-01-01T00:00:00Z',
     };
     const result = transformKeys(backend) as Record<string, unknown>;
@@ -151,7 +150,6 @@ describe('transformKeys', () => {
     expect(result.userId).toBe('user-1');
     expect(result.fileType).toBe('PDF');
     expect(result.processingStatus).toBe('COMPLETED');
-    expect(result.driveFileId).toBeNull();
     expect(result.createdAt).toBe('2024-01-01T00:00:00Z');
   });
 });

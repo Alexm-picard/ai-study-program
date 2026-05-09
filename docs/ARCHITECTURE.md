@@ -1,5 +1,7 @@
 # StudyForesight — Architecture
 
+> **REMOVED 2026-05-08:** The Google Drive integration was removed to avoid Google OAuth verification requirements. Any references to `api/google_drive/`, `/integrations/google-drive`, `/oauth/google/callback`, or `drive_file_id` in this document are retained for historical reference only and no longer reflect the running system.
+
 ## Component Overview
 
 ```

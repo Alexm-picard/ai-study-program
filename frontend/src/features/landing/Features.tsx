@@ -58,31 +58,6 @@ const FEATURE_TABS = [
       color: C.stickyPink,
     },
   },
-  {
-    id: 'drive' as const,
-    label: 'Drive Import',
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        width="18"
-        height="18"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-      </svg>
-    ),
-    content: {
-      headline: 'Import from Google Drive',
-      body: 'Connect your Google Drive and import files directly — no downloading and re-uploading. Any file in your Drive becomes study material in seconds.',
-      rotate: -1 as const,
-      color: C.stickyBlue,
-    },
-  },
 ] as const;
 
 type FeatureTabId = (typeof FEATURE_TABS)[number]['id'];

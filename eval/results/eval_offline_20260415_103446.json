@@ -1,0 +1,173 @@
+{
+  "dataset": "offline-baseline",
+  "timestamp": "20260415_103446",
+  "aggregate": {
+    "context_precision": 0.95,
+    "context_recall": 0.6172082457774118,
+    "faithfulness": 0.9833333333333334,
+    "relevance": 0.3333097087979683,
+    "overall": 0.7534640032039467
+  },
+  "results": [
+    {
+      "question": "What is the function of mitochondria in a cell?",
+      "context_precision": 1.0,
+      "context_recall": 0.5416666666666666,
+      "faithfulness": 1.0,
+      "relevance": 0.2721655269759087,
+      "overall": 0.7398497720618483
+    },
+    {
+      "question": "What is the difference between DNA and RNA?",
+      "context_precision": 1.0,
+      "context_recall": 0.6071428571428571,
+      "faithfulness": 1.0,
+      "relevance": 0.33407655239053047,
+      "overall": 0.7686010247638203
+    },
+    {
+      "question": "Explain the process of photosynthesis.",
+      "context_precision": 1.0,
+      "context_recall": 0.6206896551724138,
+      "faithfulness": 1.0,
+      "relevance": 0.2491364395612199,
+      "overall": 0.7549997017053475
+    },
+    {
+      "question": "What is the time complexity of binary search?",
+      "context_precision": 1.0,
+      "context_recall": 0.625,
+      "faithfulness": 1.0,
+      "relevance": 0.43301270189221935,
+      "overall": 0.7928525403784439
+    },
+    {
+      "question": "What is a hash table and how does it handle collisions?",
+      "context_precision": 1.0,
+      "context_recall": 0.5128205128205128,
+      "faithfulness": 1.0,
+      "relevance": 0.28968272975116055,
+      "overall": 0.7361416741553604
+    },
+    {
+      "question": "Explain the difference between a stack and a queue.",
+      "context_precision": 1.0,
+      "context_recall": 0.8823529411764706,
+      "faithfulness": 1.0,
+      "relevance": 0.34299717028501764,
+      "overall": 0.8391876693511211
+    },
+    {
+      "question": "What were the main causes of World War I?",
+      "context_precision": 1.0,
+      "context_recall": 0.7777777777777778,
+      "faithfulness": 1.0,
+      "relevance": 0.4490502093697089,
+      "overall": 0.8342544863183863
+    },
+    {
+      "question": "What was the significance of the Treaty of Versailles?",
+      "context_precision": 1.0,
+      "context_recall": 0.46875,
+      "faithfulness": 1.0,
+      "relevance": 0.26726124191242434,
+      "overall": 0.7206397483824849
+    },
+    {
+      "question": "What is the difference between covalent and ionic bonds?",
+      "context_precision": 1.0,
+      "context_recall": 0.6333333333333333,
+      "faithfulness": 1.0,
+      "relevance": 0.36514837167011077,
+      "overall": 0.7813630076673554
+    },
+    {
+      "question": "What is Le Chatelier's principle?",
+      "context_precision": 1.0,
+      "context_recall": 0.7586206896551724,
+      "faithfulness": 1.0,
+      "relevance": 0.37904902178945177,
+      "overall": 0.8154649767716835
+    },
+    {
+      "question": "What is the fundamental theorem of calculus?",
+      "context_precision": 1.0,
+      "context_recall": 0.75,
+      "faithfulness": 1.0,
+      "relevance": 0.4285714285714285,
+      "overall": 0.8232142857142858
+    },
+    {
+      "question": "What is the Pythagorean theorem?",
+      "context_precision": 1.0,
+      "context_recall": 0.5909090909090909,
+      "faithfulness": 1.0,
+      "relevance": 0.28603877677367767,
+      "overall": 0.7549350280820083
+    },
+    {
+      "question": "What is Newton's second law of motion?",
+      "context_precision": 1.0,
+      "context_recall": 0.7,
+      "faithfulness": 1.0,
+      "relevance": 0.3872983346207417,
+      "overall": 0.8024596669241484
+    },
+    {
+      "question": "What is the difference between kinetic and potential energy?",
+      "context_precision": 1.0,
+      "context_recall": 0.45161290322580644,
+      "faithfulness": 1.0,
+      "relevance": 0.2993421700446249,
+      "overall": 0.7227716598153765
+    },
+    {
+      "question": "What is the law of supply and demand?",
+      "context_precision": 1.0,
+      "context_recall": 0.625,
+      "faithfulness": 1.0,
+      "relevance": 0.5051814855409226,
+      "overall": 0.8072862971081846
+    },
+    {
+      "question": "What are the main themes in George Orwell's 1984?",
+      "context_precision": 1.0,
+      "context_recall": 0.5238095238095238,
+      "faithfulness": 1.0,
+      "relevance": 0.3450327796711771,
+      "overall": 0.7499589368866164
+    },
+    {
+      "question": "What is classical conditioning?",
+      "context_precision": 1.0,
+      "context_recall": 0.7352941176470589,
+      "faithfulness": 1.0,
+      "relevance": 0.25724787771376323,
+      "overall": 0.7852731049545174
+    },
+    {
+      "question": "What is the greenhouse effect?",
+      "context_precision": 1.0,
+      "context_recall": 0.5116279069767442,
+      "faithfulness": 1.0,
+      "relevance": 0.2727977357881894,
+      "overall": 0.732466523901824
+    },
+    {
+      "question": "What is Plato's allegory of the cave?",
+      "context_precision": 1.0,
+      "context_recall": 0.5116279069767442,
+      "faithfulness": 0.6666666666666666,
+      "relevance": 0.3234983196103152,
+      "overall": 0.6426066406662491
+    },
+    {
+      "question": "How do antibiotics work?",
+      "context_precision": 0.0,
+      "context_recall": 0.5161290322580645,
+      "faithfulness": 1.0,
+      "relevance": 0.1796053020267749,
+      "overall": 0.4649533184698711
+    }
+  ]
+}

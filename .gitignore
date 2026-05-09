@@ -4,10 +4,17 @@ __pycache__/
 *$py.class
 *.so
 
-# Evaluation results (regenerated on each run — committed baseline is excluded from this rule)
+# Evaluation results — by default each run produces a timestamped JSON
+# + Markdown pair that's local-only (dev experimentation, mock-LLM
+# fuzzing, etc.). The exceptions below allow committing the canonical
+# offline runs so the public /eval/results endpoint and the README's
+# quoted scores have a real source of truth that ships with the Docker
+# image.
 eval/results/*.json
 eval/results/eval_*.md
 eval/results/chunking_benchmark_2*.md
+!eval/results/eval_offline_*.json
+!eval/results/eval_offline_*.md
 .Python
 build/
 develop-eggs/

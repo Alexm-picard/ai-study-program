@@ -222,6 +222,17 @@ class ApiClient {
     return response.data;
   }
 
+  /** Soft-deletes the user's account (30-day recovery window). */
+  async deleteAccount(): Promise<{
+    message: string;
+    deletedAt: string;
+    permanentDeleteAt: string;
+    recoveryPeriodDays: number;
+  }> {
+    const response = await this.client.delete('/user/account');
+    return response.data;
+  }
+
   async createSupportTicket(
     title: string,
     description: string,

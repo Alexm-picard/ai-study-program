@@ -1,6 +1,9 @@
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../contexts/AuthContext';
+import { api } from '../lib/api';
+import { apiErrorMessage } from '../lib/apiError';
 import type React from 'react';
 
 const graphCardStyle: React.CSSProperties = {
@@ -53,7 +56,31 @@ function QuickLink({ to, icon, title, description }: QuickLinkProps) {
 }
 
 export const Account = () => {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmText, setConfirmText] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+
+  const handleDeleteAccount = async () => {
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      const result = await api.deleteAccount();
+      // Backend returns deletion timestamps; we surface the recovery window
+      // in a final toast-like message before signing the user out.
+      const recoveryDate = new Date(result.permanentDeleteAt).toLocaleDateString();
+      alert(
+        `Your account is marked for deletion. You can sign back in before ${recoveryDate} to recover it; after that, all data is permanently removed.`,
+      );
+      await logout();
+      navigate('/', { replace: true });
+    } catch (err: unknown) {
+      setDeleteError(apiErrorMessage(err, 'Failed to delete account. Please try again.'));
+      setDeleting(false);
+    }
+  };
 
   const tier =
     (user?.publicMetadata as { subscription_tier?: string })?.subscription_tier ?? 'free';
@@ -167,7 +194,103 @@ export const Account = () => {
             />
           </div>
         </section>
+
+        {/* Danger zone */}
+        <section
+          className="overflow-hidden mt-6"
+          style={{ ...graphCardStyle, borderColor: 'rgba(239,68,68,0.25)' }}
+        >
+          <div className="px-6 py-5" style={{ borderBottom: '1px solid rgba(239,68,68,0.25)' }}>
+            <h2 className="font-semibold text-error retro-heading">Danger Zone</h2>
+            <p className="text-xs mt-0.5 retro-label">
+              Permanent. Recoverable for 30 days, then deleted forever.
+            </p>
+          </div>
+          <div className="px-6 py-5 flex items-center justify-between gap-4">
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-on-surface">Delete account</p>
+              <p className="text-xs text-on-surface-variant mt-0.5">
+                Removes your documents, flashcards, chat history, and study sessions.
+              </p>
+            </div>
+            <button
+              onClick={() => setConfirmOpen(true)}
+              className="btn btn-secondary btn-sm text-error border-error/30 hover:bg-error/5 flex-shrink-0"
+            >
+              Delete account
+            </button>
+          </div>
+        </section>
       </div>
+
+      {/* Delete confirmation modal */}
+      {confirmOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-account-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40"
+          onClick={() => !deleting && setConfirmOpen(false)}
+        >
+          <div
+            className="bg-surface rounded-xl shadow-xl max-w-md w-full p-6"
+            style={{ border: '1px solid var(--md-sys-color-outline-variant)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="delete-account-title" className="text-lg font-bold text-on-surface mb-2">
+              Delete your account?
+            </h2>
+            <p className="text-sm text-on-surface-variant mb-1">
+              This marks your account for deletion. You can sign back in within{' '}
+              <strong className="text-on-surface">30 days</strong> to recover it. After that, all
+              your data is permanently removed.
+            </p>
+            <p className="text-sm text-on-surface-variant mb-4">
+              Type <strong className="text-on-surface">DELETE</strong> to confirm.
+            </p>
+            <input
+              type="text"
+              value={confirmText}
+              onChange={(e) => setConfirmText(e.target.value)}
+              placeholder="DELETE"
+              autoFocus
+              disabled={deleting}
+              className="w-full px-3 py-2 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-error mb-3"
+              style={{
+                backgroundColor: 'var(--retro-cream)',
+                border: '1px solid #8a7f6e',
+                color: 'var(--retro-ink)',
+              }}
+            />
+            {deleteError && (
+              <div className="flex items-center gap-2 text-sm text-error bg-error-container/20 border border-error/15 rounded-lg px-3 py-2 mb-3">
+                <span className="material-symbols-outlined text-[16px]">error</span>
+                {deleteError}
+              </div>
+            )}
+            <div className="flex items-center justify-end gap-2">
+              <button
+                onClick={() => {
+                  setConfirmOpen(false);
+                  setConfirmText('');
+                  setDeleteError('');
+                }}
+                disabled={deleting}
+                className="btn btn-secondary btn-sm"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteAccount}
+                disabled={confirmText !== 'DELETE' || deleting}
+                className="btn btn-primary btn-sm bg-error hover:bg-error/90 text-on-error"
+              >
+                {deleting ? 'Deleting…' : 'Delete account'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </Layout>
   );
 };

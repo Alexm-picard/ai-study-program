@@ -327,29 +327,58 @@ export function Hero() {
         </p>
 
         {/* CTA */}
-        <div style={{ display: 'inline-block', position: 'relative' }}>
-          <TapeBadge rotate={-4} top={-10} left="50%" width={64} />
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 16,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'inline-block', position: 'relative' }}>
+            <TapeBadge rotate={-4} top={-10} left="50%" width={64} />
+            <Link
+              to="/register"
+              className="cta-sticky"
+              style={{
+                display: 'inline-block',
+                fontFamily: "'Kalam', cursive",
+                fontSize: 18,
+                fontWeight: 700,
+                color: C.ink,
+                textDecoration: 'none',
+                backgroundColor: C.stickyYellow,
+                padding: '14px 36px',
+                borderRadius: 3,
+                boxShadow: 'var(--shadow-stamp)',
+                transform: 'rotate(-1.5deg)',
+                cursor: 'pointer',
+                minHeight: 44,
+                minWidth: 44,
+              }}
+            >
+              Start studying free →
+            </Link>
+          </div>
+
           <Link
-            to="/register"
-            className="cta-sticky"
+            to="/demo"
             style={{
-              display: 'inline-block',
-              fontFamily: "'Kalam', cursive",
-              fontSize: 18,
-              fontWeight: 700,
-              color: C.ink,
-              textDecoration: 'none',
-              backgroundColor: C.stickyYellow,
-              padding: '14px 36px',
-              borderRadius: 3,
-              boxShadow: 'var(--shadow-stamp)',
-              transform: 'rotate(-1.5deg)',
-              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              fontFamily: "'Patrick Hand', cursive",
+              fontSize: 16,
+              fontWeight: 600,
+              color: 'var(--retro-ink-light)',
+              textDecoration: 'underline',
+              textDecorationColor: 'rgba(60,40,20,0.3)',
+              textUnderlineOffset: 4,
+              padding: '14px 8px',
               minHeight: 44,
-              minWidth: 44,
             }}
           >
-            Start studying free →
+            See a demo first
           </Link>
         </div>
 
@@ -362,7 +391,7 @@ export function Hero() {
             opacity: 0.7,
           }}
         >
-          No credit card required
+          No credit card required · No sign-up needed for the demo
         </p>
       </div>
     </section>

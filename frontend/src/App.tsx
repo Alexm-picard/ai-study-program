@@ -40,6 +40,7 @@ const EvalDashboard = lazy(() =>
 const HowItWorks = lazy(() =>
   import('./pages/HowItWorks').then((m) => ({ default: m.HowItWorks })),
 );
+const Demo = lazy(() => import('./pages/Demo').then((m) => ({ default: m.Demo })));
 const NotFound = lazy(() => import('./pages/NotFound').then((m) => ({ default: m.NotFound })));
 
 /** Wraps a page with a per-route error boundary + Suspense skeleton. */
@@ -231,6 +232,14 @@ function AppRoutes() {
         element={
           <Page>
             <HowItWorks />
+          </Page>
+        }
+      />
+      <Route
+        path="/demo"
+        element={
+          <Page>
+            <Demo />
           </Page>
         }
       />

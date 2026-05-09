@@ -100,8 +100,8 @@ export const Privacy = () => {
                 (hosted on AWS).
               </li>
               <li>
-                <strong className="text-on-surface">Pinecone</strong> — vector embeddings storage
-                for semantic search.
+                <strong className="text-on-surface">Postgres + pgvector (Supabase)</strong> — vector
+                embeddings storage for semantic search.
               </li>
               <li>
                 <strong className="text-on-surface">Cloudflare Workers AI</strong> — LLM inference

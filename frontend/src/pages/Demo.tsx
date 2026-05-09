@@ -32,7 +32,7 @@ const SAMPLE_CONVERSATION: ChatTurn[] = [
   {
     role: 'assistant',
     content:
-      "Per turn, the citric-acid cycle (Krebs cycle) produces 3 NADH, 1 FADH₂, 1 GTP (which is functionally equivalent to ATP), and 2 CO₂ as a waste product. Because each glucose molecule yields two pyruvate molecules entering the cycle, you double those numbers when accounting for one glucose: 6 NADH, 2 FADH₂, 2 GTP, and 4 CO₂.",
+      'Per turn, the citric-acid cycle (Krebs cycle) produces 3 NADH, 1 FADH₂, 1 GTP (which is functionally equivalent to ATP), and 2 CO₂ as a waste product. Because each glucose molecule yields two pyruvate molecules entering the cycle, you double those numbers when accounting for one glucose: 6 NADH, 2 FADH₂, 2 GTP, and 4 CO₂.',
     citations: [
       {
         source: 'Krebs Cycle — Biology 201 lecture notes.pdf · p. 4',
@@ -150,15 +150,18 @@ export const Demo = () => {
             See StudyForesight in action
           </h1>
           <p className="text-base text-on-surface-variant max-w-xl mx-auto">
-            Below is a real-shape preview of the RAG chat and spaced-repetition flashcard flow.
-            No LLM calls fire on this page — every word is baked in for browsing.
+            Below is a real-shape preview of the RAG chat and spaced-repetition flashcard flow. No
+            LLM calls fire on this page — every word is baked in for browsing.
           </p>
         </div>
 
         {/* RAG chat preview */}
         <section className="mb-10" aria-labelledby="chat-heading">
           <div className="flex items-center justify-between mb-3 px-1">
-            <h2 id="chat-heading" className="text-sm font-bold uppercase tracking-widest retro-label">
+            <h2
+              id="chat-heading"
+              className="text-sm font-bold uppercase tracking-widest retro-label"
+            >
               1. Chat with your documents
             </h2>
             <span className="text-xs text-on-surface-variant/60">/study</span>
@@ -168,7 +171,10 @@ export const Demo = () => {
             {/* Document context strip */}
             <div
               className="flex items-center gap-3 px-5 py-3 text-xs"
-              style={{ borderBottom: '1px solid #e0d9c8', backgroundColor: 'rgba(255,255,255,0.4)' }}
+              style={{
+                borderBottom: '1px solid #e0d9c8',
+                backgroundColor: 'rgba(255,255,255,0.4)',
+              }}
             >
               <span className="material-symbols-outlined text-[16px] text-on-surface-variant">
                 picture_as_pdf
@@ -298,7 +304,11 @@ export const Demo = () => {
                   key={b.label}
                   disabled
                   className="px-4 py-2 rounded-lg text-xs font-bold cursor-not-allowed opacity-70"
-                  style={{ backgroundColor: b.color, color: b.text, fontFamily: "'Patrick Hand', cursive" }}
+                  style={{
+                    backgroundColor: b.color,
+                    color: b.text,
+                    fontFamily: "'Patrick Hand', cursive",
+                  }}
                   title="Sign up to review flashcards"
                 >
                   {b.label}

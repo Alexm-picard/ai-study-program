@@ -3682,6 +3682,52 @@
         ]
       }
     },
+    "/eval/results": {
+      "get": {
+        "description": "Return the most recent RAG evaluation results.\n\nReads JSON result files from ``eval/results/`` (newest first) and\nreturns the aggregate metrics + per-question breakdown for the\nlatest run. Up to ``limit`` historical runs are included in\n``history`` (aggregate only \u2014 full per-question data is omitted to\nkeep the payload small).",
+        "operationId": "eval_results_eval_results_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Eval Results Eval Results Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Eval Results",
+        "tags": [
+          "eval"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "description": "Liveness probe \u2014 always returns 200 if the process is running.",
@@ -3748,61 +3794,6 @@
           }
         },
         "summary": "Circuit Breaker Status",
-        "tags": [
-          "internal"
-        ]
-      }
-    },
-    "/internal/eval/results": {
-      "get": {
-        "description": "Return the most recent RAG evaluation results.\n\nReads JSON result files from eval/results/ (newest first) and returns\nthe aggregate metrics and per-question breakdown for the latest run.\nUp to ``limit`` historical runs are included in the ``history`` list.",
-        "operationId": "eval_results_internal_eval_results_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 10,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-internal-secret",
-            "required": true,
-            "schema": {
-              "title": "X-Internal-Secret",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Eval Results Internal Eval Results Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Eval Results",
         "tags": [
           "internal"
         ]

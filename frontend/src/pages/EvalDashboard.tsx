@@ -27,9 +27,7 @@ export function EvalDashboard() {
     setIsEmpty(false);
 
     api
-      .get<EvalResult>('/internal/eval/results', {
-        headers: { 'X-Internal-Secret': 'dev' },
-      })
+      .get<EvalResult>('/eval/results')
       .then((res) => {
         if (!res.data || !res.data.latest) {
           setIsEmpty(true);

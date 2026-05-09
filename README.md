@@ -189,7 +189,7 @@ Evaluated on a 20-question dataset spanning 12 academic subjects (biology, CS, h
 | Answer Relevance | 0.333 |
 | **Overall** | **0.753** |
 
-Run `make eval-offline` to reproduce. Results are served live at `/internal/eval/results` and displayed in the Eval Dashboard page.
+Run `make eval-offline` to reproduce. Results are served live at `/eval/results` and displayed in the Eval Dashboard page.
 
 ### Chunking Strategy Benchmark
 
@@ -247,7 +247,7 @@ Full interactive docs at `http://localhost:8000/docs` (Swagger UI).
 | `GET` | `/ready` | Readiness check (DB, Redis, embeddings) |
 | `GET` | `/internal/ws-stats` | WebSocket connection stats |
 | `GET` | `/internal/trace/{request_id}` | Per-request pipeline timing |
-| `GET` | `/internal/eval/results` | Latest RAG eval scores |
+| `GET` | `/eval/results` | Latest RAG eval scores (public) |
 
 ---
 

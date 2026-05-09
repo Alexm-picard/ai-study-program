@@ -25,6 +25,7 @@ from api.documents import router as documents_router
 from api.editor_collab import collab_router
 from api.editor_documents import router as editor_documents_router
 from api.errors import AppException
+from api.eval import router as eval_router
 from api.internal import router as internal_router
 from api.internal_network import require_internal_network
 from api.middleware import (
@@ -176,6 +177,7 @@ app.include_router(auth_router)
 app.include_router(documents_router)
 app.include_router(preferences_router)
 app.include_router(study_router)
+app.include_router(eval_router)
 app.include_router(user_router)
 app.include_router(internal_router)
 app.include_router(webhooks_router)

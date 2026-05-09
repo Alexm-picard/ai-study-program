@@ -289,7 +289,7 @@ export const HowItWorks = () => {
           </div>
           <p className="text-xs mt-3" style={{ color: '#6b5c4e' }}>
             Run <span style={mono}>make eval-offline</span> to reproduce. Live scores available at{' '}
-            <span style={mono}>/internal/eval/results</span> and displayed in the{' '}
+            <span style={mono}>/eval/results</span> and displayed in the{' '}
             <a href="/eval" style={{ color: 'var(--retro-navy)' }}>
               Eval Dashboard
             </a>

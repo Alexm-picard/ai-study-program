@@ -56,6 +56,12 @@ def test_interval_always_at_least_one_day(rating, response_time, interval, ef, r
     assert result.new_interval >= 1
 
 
+# deadline=None — this property runs the SM-2 scheduler 3 times per
+# example (one per failing rating). On a cold CI worker the first
+# example occasionally exceeds Hypothesis's default 200ms deadline
+# even though every subsequent run completes in ~1ms. Correctness, not
+# wall-clock time, is what we're asserting here.
+@h_settings(deadline=None)
 @given(
     response_time=st.integers(min_value=0, max_value=120),
     interval=st.integers(min_value=1, max_value=365),

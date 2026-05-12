@@ -20,6 +20,7 @@ from api.study.schemas import (
 from models.chat import ChatMessage, ChatSession
 from models.database import get_db
 from models.user import User
+from services.analytics import track_chat_message_sent, track_chat_session_created
 from services.rag import TutoringMode
 from services.repositories import ChatRepository
 
@@ -50,6 +51,11 @@ async def create_chat_session(
     db.add(session)
     db.commit()
     db.refresh(session)
+    track_chat_session_created(
+        user_id=str(current_user.user_id),
+        session_id=str(session.session_id),
+        tutoring_mode=stored_mode,
+    )
     return ChatSessionResponse(
         session_id=session.session_id,
         title=session.title,
@@ -189,6 +195,12 @@ async def send_chat_message(
         )
 
     assistant_msg = result.assistant_message
+    track_chat_message_sent(
+        user_id=str(current_user.user_id),
+        session_id=str(session_id),
+        tutoring_mode=session.tutoring_mode or "",
+        message_length=len(sanitized_content),
+    )
     return ChatMessageResponse(
         message_id=assistant_msg.message_id,
         role=assistant_msg.role,

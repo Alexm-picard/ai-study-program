@@ -18,6 +18,7 @@ from svix.webhooks import Webhook, WebhookVerificationError
 from api.config import settings
 from models.database import get_db, rls_bypass
 from models.user import SubscriptionTier, User
+from services.analytics import track_user_signed_up
 from services.email_service import send_welcome_email
 from services.repositories import UserRepository
 
@@ -154,3 +155,4 @@ def _handle_clerk_user_created(data: dict, db: Session) -> None:
     last_name = data.get("last_name") or ""
     user_name = f"{first_name} {last_name}".strip() or user_email
     send_welcome_email(user_email, user_name)
+    track_user_signed_up(user_id=clerk_user_id)

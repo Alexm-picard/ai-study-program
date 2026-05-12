@@ -21,7 +21,11 @@ from api.study.schemas import (
 )
 from models.database import get_db
 from models.user import User
-from services.analytics import track_flashcard_reviewed
+from services.analytics import (
+    track_flashcard_created,
+    track_flashcard_reviewed,
+    track_flashcards_exported,
+)
 from services.idempotency import get_idempotency_service
 from services.study_session_service import get_study_session_service
 
@@ -176,6 +180,11 @@ async def create_flashcard(
             source_chunk_id=request.source_chunk_id,
             initial_ef_adjustment=ef_adjustment,
         )
+        track_flashcard_created(
+            user_id=str(current_user.user_id),
+            card_id=str(card.card_id),
+            has_source_chunk=request.source_chunk_id is not None,
+        )
         return CreateFlashcardResponse(
             card_id=str(card.card_id),
             question=card.question,
@@ -244,6 +253,11 @@ async def export_flashcards(
                 )
             )
         body = _json.dumps(output, default=str, indent=2)
+        track_flashcards_exported(
+            user_id=str(current_user.user_id),
+            export_format="fsrs",
+            card_count=len(cards),
+        )
         return Response(
             content=body,
             media_type="application/json",
@@ -257,6 +271,11 @@ async def export_flashcards(
         back = card.answer.replace("\t", " ").replace("\n", " ")
         lines.append(f"{front}\t{back}\tstudyforesight")
     body = "\n".join(lines)
+    track_flashcards_exported(
+        user_id=str(current_user.user_id),
+        export_format="anki",
+        card_count=len(cards),
+    )
     return Response(
         content=body,
         media_type="text/plain",

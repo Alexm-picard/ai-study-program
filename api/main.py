@@ -27,7 +27,6 @@ from api.editor_documents import router as editor_documents_router
 from api.errors import AppException
 from api.eval import router as eval_router
 from api.internal import router as internal_router
-from api.internal_network import require_internal_network
 from api.middleware import (
     JWTContextMiddleware,
     RateLimitMiddleware,
@@ -73,6 +72,16 @@ async def lifespan(app: FastAPI):
         logger.info("Database connection pool closed")
     except Exception as exc:
         logger.warning("Failed to close database pool: %s", exc)
+
+    try:
+        from services.analytics import _get_client
+
+        client = _get_client()
+        if client is not None:
+            client.shutdown()
+            logger.info("PostHog client flushed")
+    except Exception as exc:
+        logger.warning("PostHog flush failed: %s", exc)
 
     logger.info("Shutdown complete")
 
@@ -353,9 +362,12 @@ async def readiness() -> dict:
     )
 
 
-@app.get("/metrics", include_in_schema=False, dependencies=[Depends(require_internal_network)])
+@app.get("/metrics", include_in_schema=True, tags=["health"])
 async def metrics():
-    """Prometheus text-format metrics (internal IPs only — see METRICS_ALLOWED_IPS)."""
+    """Prometheus text-format metrics — publicly readable for portfolio transparency.
+
+    Only aggregate counters and histograms (no PII). Safe to expose.
+    """
     from fastapi.responses import Response
     from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 

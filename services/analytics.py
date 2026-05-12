@@ -7,6 +7,7 @@ affect the main request path.
 If POSTHOG_API_KEY is not configured the module operates as a no-op.
 """
 
+import atexit
 import logging
 from typing import Any
 
@@ -17,26 +18,28 @@ _posthog_client = None
 
 
 def _get_client():
-    """Return a configured PostHog client, or None if not configured."""
+    """Return a configured PostHog Posthog() instance, or None if not configured."""
     global _posthog_client
 
     if _posthog_client is not None:
         return _posthog_client
 
     try:
-        import posthog
+        from posthog import Posthog
 
         from api.config import settings
 
         if not settings.posthog_api_key:
             return None
 
-        posthog.api_key = settings.posthog_api_key
-        posthog.host = settings.posthog_host
-        # Disable the default sync flush so captures are non-blocking
-        posthog.sync_mode = False
+        client = Posthog(
+            api_key=settings.posthog_api_key,
+            host=settings.posthog_host,
+            enable_exception_autocapture=True,
+        )
+        atexit.register(client.shutdown)
 
-        _posthog_client = posthog
+        _posthog_client = client
         return _posthog_client
     except Exception as exc:
         logger.warning("PostHog initialisation failed: %s", exc)
@@ -52,6 +55,17 @@ def _capture(distinct_id: str, event: str, properties: dict[str, Any] | None = N
         client.capture(distinct_id, event, properties or {})
     except Exception as exc:
         logger.debug("PostHog capture failed (event=%s): %s", event, exc)
+
+
+def _identify(distinct_id: str, properties: dict[str, Any]) -> None:
+    """Set person properties for a user. Never raises."""
+    try:
+        client = _get_client()
+        if client is None:
+            return
+        client.set(distinct_id=distinct_id, properties=properties)
+    except Exception as exc:
+        logger.debug("PostHog identify failed (distinct_id=%s): %s", distinct_id, exc)
 
 
 # ---------------------------------------------------------------------------
@@ -72,17 +86,22 @@ def track_document_uploaded(user_id: str, document_id: str, file_type: str, file
     )
 
 
-def track_query_made(user_id: str, tutoring_mode: str, cached: bool, confidence: float) -> None:
+def track_query_made(
+    user_id: str,
+    tutoring_mode: str,
+    cached: bool,
+    confidence: float,
+    duration_ms: float | None = None,
+) -> None:
     """Track a RAG query made by the user."""
-    _capture(
-        distinct_id=user_id,
-        event="query_made",
-        properties={
-            "tutoring_mode": tutoring_mode,
-            "cached": cached,
-            "confidence": confidence,
-        },
-    )
+    properties: dict[str, Any] = {
+        "tutoring_mode": tutoring_mode,
+        "cached": cached,
+        "confidence": confidence,
+    }
+    if duration_ms is not None:
+        properties["duration_ms"] = duration_ms
+    _capture(distinct_id=user_id, event="query_made", properties=properties)
 
 
 def track_flashcard_reviewed(
@@ -136,4 +155,68 @@ def track_experiment_outcome(
             "metric": metric,
             "value": value,
         },
+    )
+
+
+def track_user_signed_up(
+    user_id: str,
+    signup_method: str = "clerk",
+) -> None:
+    """Track a new user sign-up and identify them in PostHog."""
+    _identify(distinct_id=user_id, properties={"signup_method": signup_method})
+    _capture(
+        distinct_id=user_id,
+        event="user_signed_up",
+        properties={"signup_method": signup_method},
+    )
+
+
+def track_chat_session_created(user_id: str, session_id: str, tutoring_mode: str) -> None:
+    """Track creation of a new AI chat session."""
+    _capture(
+        distinct_id=user_id,
+        event="chat_session_created",
+        properties={"session_id": session_id, "tutoring_mode": tutoring_mode},
+    )
+
+
+def track_chat_message_sent(
+    user_id: str, session_id: str, tutoring_mode: str, message_length: int
+) -> None:
+    """Track a user message sent in a chat session."""
+    _capture(
+        distinct_id=user_id,
+        event="chat_message_sent",
+        properties={
+            "session_id": session_id,
+            "tutoring_mode": tutoring_mode,
+            "message_length": message_length,
+        },
+    )
+
+
+def track_flashcard_created(user_id: str, card_id: str, has_source_chunk: bool) -> None:
+    """Track a manually-created flashcard."""
+    _capture(
+        distinct_id=user_id,
+        event="flashcard_created",
+        properties={"card_id": card_id, "has_source_chunk": has_source_chunk},
+    )
+
+
+def track_flashcards_exported(user_id: str, export_format: str, card_count: int) -> None:
+    """Track a flashcard export (FSRS or Anki)."""
+    _capture(
+        distinct_id=user_id,
+        event="flashcards_exported",
+        properties={"export_format": export_format, "card_count": card_count},
+    )
+
+
+def track_payment_failed(user_id: str, customer_id: str | None, invoice_id: str | None) -> None:
+    """Track a Stripe invoice payment failure."""
+    _capture(
+        distinct_id=user_id,
+        event="payment_failed",
+        properties={"customer_id": customer_id, "invoice_id": invoice_id},
     )

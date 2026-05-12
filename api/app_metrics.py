@@ -6,8 +6,7 @@ semantic cache hit" and "how long does the RAG pipeline take end-to-end."
 
 All metrics are registered against the global ``prometheus_client``
 registry, which is what ``GET /metrics`` in ``api/main.py`` scrapes.
-Scraped path is gated by ``require_internal_network`` — never expose
-this surface publicly.
+The endpoint is public; only aggregate counters/histograms are exposed.
 """
 
 from prometheus_client import Counter, Histogram

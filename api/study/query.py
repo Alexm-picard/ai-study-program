@@ -2,6 +2,7 @@
 
 import json
 import logging
+import time
 from collections.abc import AsyncIterator
 from uuid import UUID
 
@@ -51,6 +52,7 @@ async def query_study_materials(
     session_service = get_study_session_service()
     active_session = session_service.get_or_create_active_session(current_user.user_id, db)
 
+    query_start = time.monotonic()
     try:
         rag_engine = _study_pkg.get_rag_engine()
         rag_response = await rag_engine.query(
@@ -78,11 +80,13 @@ async def query_study_materials(
 
     session_service.record_query(active_session, rag_response.confidence, db)
 
+    duration_ms = (time.monotonic() - query_start) * 1000
     track_query_made(
         user_id=str(current_user.user_id),
         tutoring_mode=(request.tutoring_mode or TutoringMode.SOCRATIC_QUESTIONING).value,
         cached=rag_response.cached,
         confidence=rag_response.confidence,
+        duration_ms=duration_ms,
     )
 
     return QueryResponse(

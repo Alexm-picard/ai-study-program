@@ -117,12 +117,22 @@ jobs:
         #     release is a non-trivial API-surface upgrade that deserves
         #     its own PR with full schemathesis re-run. Tracked as
         #     follow-up: upgrade fastapi → starlette together.
+        #   PYSEC-2022-42969 — expires 2026-11-01
+        #     `py` library ReDoS in py.path.svnwc Subversion parsing.
+        #     The `py` package is unmaintained — no fix release will
+        #     ship (last release 2022, repo archived). Pulled in only
+        #     as a transitive of `interrogate` (dev-only docstring
+        #     coverage tool), and the vulnerable code path (SVN working
+        #     copy parsing) is never executed by our toolchain. Revisit
+        #     if interrogate drops the py dependency or we switch to a
+        #     different coverage linter.
         run: |
           pip install pip-audit
           pip-audit \
             --ignore-vuln PYSEC-2022-42974 \
             --ignore-vuln CVE-2025-71176 \
-            --ignore-vuln CVE-2025-62727
+            --ignore-vuln CVE-2025-62727 \
+            --ignore-vuln PYSEC-2022-42969
 
       - name: Run unit tests
         env:

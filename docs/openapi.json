@@ -4009,6 +4009,26 @@
         ]
       }
     },
+    "/metrics": {
+      "get": {
+        "description": "Prometheus text-format metrics \u2014 publicly readable for portfolio transparency.\n\nOnly aggregate counters and histograms (no PII). Safe to expose.",
+        "operationId": "metrics_metrics_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Metrics",
+        "tags": [
+          "health"
+        ]
+      }
+    },
     "/ready": {
       "get": {
         "description": "Readiness probe \u2014 validates all service dependencies.\n\nResults are cached for 60 seconds so Kubernetes/ECS probes don't trigger\npaid external calls on every tick. The embedding check validates credential\nexistence only (no live HTTP call) to avoid burning Cloudflare quota.\n\nChecks are categorised as ``required`` (database) or ``optional`` (Redis,\nembedding, storage). Returns 503 only when a required check fails.\n\nResponse shape::\n\n    {\n        \"status\": \"ready\" | \"degraded\" | \"unavailable\",\n        \"checks\": {\"<name>\": {\"ok\": bool, \"required\": bool, \"latency_ms\": float}}\n    }",

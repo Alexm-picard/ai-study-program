@@ -81,11 +81,10 @@ def test_get_client_returns_none_when_posthog_raises():
         settings.posthog_api_key = "phc_test_key"
         _real_analytics._posthog_client = None
 
+        # _get_client now does `from posthog import Posthog; Posthog(...)`, so
+        # the constructor itself must raise to exercise the except branch.
         failing_posthog = MagicMock()
-        # Accessing api_key assignment raises
-        type(failing_posthog).api_key = property(
-            lambda self: None, lambda self, v: (_ for _ in ()).throw(Exception("posthog broken"))
-        )
+        failing_posthog.Posthog.side_effect = Exception("posthog broken")
         with patch.dict("sys.modules", {"posthog": failing_posthog}):
             result = _real_analytics._get_client()
             # Should return None — errors are swallowed

@@ -65,10 +65,11 @@ def test_unauthenticated_request_to_preferences_returns_401(unauth_client):
     assert response.status_code == 401
 
 
-def test_unauthenticated_request_to_metrics_returns_403(unauth_client):
-    # /metrics is restricted to internal IPs — external scrapers must be explicitly allowlisted
+def test_unauthenticated_request_to_metrics_returns_200(unauth_client):
+    # /metrics is publicly readable — only aggregate counters/histograms, no PII.
     response = unauth_client.get("/metrics")
-    assert response.status_code == 403
+    assert response.status_code == 200
+    assert "text/plain" in response.headers.get("content-type", "")
 
 
 def test_unauthenticated_request_to_alerts_returns_404(unauth_client):
@@ -77,7 +78,7 @@ def test_unauthenticated_request_to_alerts_returns_404(unauth_client):
     assert response.status_code == 404
 
 
-def test_metrics_returns_403_from_non_internal_ip(client):
-    """GET /metrics is restricted to METRICS_ALLOWED_IPS — external IPs get 403."""
+def test_metrics_returns_200_for_any_caller(client):
+    """GET /metrics is publicly readable — aggregate metrics only, no auth gate."""
     response = client.get("/metrics")
-    assert response.status_code == 403
+    assert response.status_code == 200

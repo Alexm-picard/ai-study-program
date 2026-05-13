@@ -10,7 +10,7 @@ from api.logging_config import configure_logging
 configure_logging()
 
 import sentry_sdk
-from fastapi import Depends, FastAPI, Request
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sentry_sdk.integrations.fastapi import FastApiIntegration

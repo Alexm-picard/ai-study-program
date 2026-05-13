@@ -223,6 +223,15 @@ _analytics_mod.track_document_uploaded = lambda **_kw: None
 _analytics_mod.track_query_made = lambda **_kw: None
 _analytics_mod.track_flashcard_reviewed = lambda **_kw: None
 _analytics_mod.track_subscription_changed = lambda **_kw: None
+_analytics_mod.track_chat_session_created = lambda **_kw: None
+_analytics_mod.track_chat_message_sent = lambda **_kw: None
+_analytics_mod.track_experiment_assigned = lambda **_kw: None
+_analytics_mod.track_experiment_outcome = lambda **_kw: None
+_analytics_mod.track_user_signed_up = lambda **_kw: None
+_analytics_mod.track_flashcard_created = lambda **_kw: None
+_analytics_mod.track_flashcards_exported = lambda **_kw: None
+_analytics_mod.track_payment_failed = lambda **_kw: None
+_analytics_mod._get_client = lambda: None
 sys.modules["services.analytics"] = _analytics_mod
 
 # audit_log — no-op logger

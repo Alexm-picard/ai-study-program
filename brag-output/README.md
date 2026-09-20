@@ -4,7 +4,7 @@ The launch/demo video for StudyForesight and everything used to build it.
 
 | Path | What it is |
 |------|------------|
-| `brag.mp4` | The rendered video — 1920×1080, H.264/AAC, 21.6s. Plays inline on GitHub. |
+| `brag.mp4` | The rendered video — 1920×1080, H.264/AAC, 21.6s. |
 | `brag.jpg` | Poster frame, used as the thumbnail in the root `README.md`. |
 | `share-copy.txt` | Short launch copy to pair with the video when sharing it. |
 | `brag-plan.md` | The creative plan — angle, hook, scene beats, palette pulled from the real app. |

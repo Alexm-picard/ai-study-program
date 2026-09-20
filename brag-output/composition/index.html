@@ -1,0 +1,1115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>StudyForesight — Brag</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <script src="assets/music/audio-data.js"></script>
+    <style>
+      /* Fonts shipped locally — the real app uses Kalam + Patrick Hand. */
+      @font-face {
+        font-family: "Kalam";
+        src: url("assets/fonts/Kalam-Regular.ttf") format("truetype");
+        font-weight: 400;
+        font-display: block;
+      }
+      @font-face {
+        font-family: "Kalam";
+        src: url("assets/fonts/Kalam-Bold.ttf") format("truetype");
+        font-weight: 700;
+        font-display: block;
+      }
+      @font-face {
+        font-family: "Patrick Hand";
+        src: url("assets/fonts/PatrickHand-Regular.ttf") format("truetype");
+        font-weight: 400;
+        font-display: block;
+      }
+
+      /* Palette lifted verbatim from frontend/src/features/shared/retroTokens.ts */
+      :root {
+        --cream: #faf9f0;
+        --paper-light: #fffef8;
+        --paper-dark: #f5f3e8;
+        --ink: #1c1410;
+        --ink-light: #3d2c22;
+        --muted: #8a7f6e;
+        --navy: #1a3a5c;
+        --marker: #c0392b;
+        --sticky-yellow: #fef08a;
+        --border: #e0d9c8;
+        --tan: #d4cdb8;
+        --rule-line: rgba(147, 197, 253, 0.4);
+        --rule-margin: rgba(239, 68, 68, 0.35);
+        --tape: rgba(254, 240, 138, 0.75);
+        --tape-border: rgba(200, 175, 60, 0.4);
+        --paper-clip: #94a3b8;
+        --highlight-stripe: rgba(239, 68, 68, 0.55);
+        --highlighter: rgba(254, 240, 138, 0.8);
+        --lift: 12px; /* audio-reactive: paper shadow depth */
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--cream);
+      }
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--cream);
+        font-family: "Patrick Hand", "Segoe UI", Helvetica, sans-serif;
+        color: var(--ink);
+      }
+
+      /* ── Persistent desk: the notebook page never leaves ───────────────── */
+      #paper-rules {
+        position: absolute;
+        inset: 0;
+        background-image:
+          repeating-linear-gradient(
+            to bottom,
+            transparent,
+            transparent 52px,
+            var(--rule-line) 52px,
+            var(--rule-line) 54px
+          ),
+          linear-gradient(
+            to right,
+            transparent 138px,
+            var(--rule-margin) 138px,
+            var(--rule-margin) 141px,
+            transparent 141px
+          );
+      }
+      #hole-punch {
+        position: absolute;
+        left: 44px;
+        top: 0;
+        bottom: 0;
+        width: 44px;
+      }
+      #hole-punch i {
+        position: absolute;
+        left: 0;
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        background: rgba(210, 200, 188, 0.8);
+        border: 1px solid rgba(180, 170, 158, 0.6);
+        box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.12);
+      }
+      /* audio-reactive warmth — never glows, just breathes */
+      #warm-overlay {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          ellipse at 50% 42%,
+          rgba(255, 246, 205, 0.9) 0%,
+          rgba(255, 246, 205, 0) 62%
+        );
+        opacity: 0.02;
+      }
+
+      /* ── Shared paper primitives ───────────────────────────────────────── */
+      .scene {
+        position: absolute;
+        inset: 0;
+        padding: 74px 130px 74px 240px;
+      }
+      .inner {
+        width: 100%;
+        height: 100%;
+        position: relative;
+      }
+      .card {
+        background: var(--paper-light);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        box-shadow:
+          3px 4px var(--lift) rgba(0, 0, 0, 0.11),
+          0 0 0 1px rgba(0, 0, 0, 0.04);
+        background-image: repeating-linear-gradient(
+          to bottom,
+          transparent,
+          transparent 42px,
+          rgba(147, 197, 253, 0.35) 42px,
+          rgba(147, 197, 253, 0.35) 44px
+        );
+      }
+      .sticky {
+        background: var(--sticky-yellow);
+        border-radius: 3px;
+        box-shadow:
+          2px 3px var(--lift) rgba(0, 0, 0, 0.15),
+          0 1px 0 rgba(255, 255, 255, 0.5) inset;
+      }
+      .tape {
+        position: absolute;
+        background: var(--tape);
+        border: 1px solid var(--tape-border);
+        border-radius: 3px;
+        transform-origin: center;
+      }
+      .eyebrow {
+        font-size: 25px;
+        color: var(--ink-light);
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+      }
+      .kalam {
+        font-family: "Kalam", "Segoe UI", Helvetica, sans-serif;
+        font-weight: 700;
+      }
+      .h-sec {
+        font-family: "Kalam", "Segoe UI", Helvetica, sans-serif;
+        font-weight: 700;
+        font-size: 80px;
+        color: var(--ink);
+        line-height: 1.12;
+      }
+
+      /* ── Scene 1 ───────────────────────────────────────────────────────── */
+      #s1-inner {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: flex-start;
+        gap: 4px;
+      }
+      #s1-line1 {
+        font-family: "Kalam", "Segoe UI", Helvetica, sans-serif;
+        font-weight: 700;
+        font-size: 158px;
+        line-height: 1.1;
+        color: var(--ink);
+      }
+      #s1-sticky-wrap {
+        position: relative;
+        display: inline-block;
+        margin-top: 10px;
+      }
+      #s1-sticky {
+        position: relative;
+        display: block;
+        padding: 26px 54px 34px;
+      }
+      #s1-line2 {
+        position: relative;
+        display: inline-block;
+        font-family: "Kalam", "Segoe UI", Helvetica, sans-serif;
+        font-weight: 700;
+        font-size: 158px;
+        line-height: 1.1;
+        color: var(--ink);
+      }
+      #s1-stripe {
+        position: absolute;
+        left: -6px;
+        right: -6px;
+        /* Halfway between the line-box default (52%, which sat on the baseline)
+           and true glyph-centre (24.4%) — rides a little below the midline, the
+           way a real marker stroke does. */
+        top: 38.2%;
+        height: 24%;
+        display: block;
+        background: var(--highlight-stripe);
+        border-radius: 2px;
+        transform-origin: left center;
+        z-index: 1;
+      }
+      #s1-line2 span.t {
+        position: relative;
+        z-index: 2;
+      }
+      .deco {
+        position: absolute;
+        padding: 22px 26px;
+        border-radius: 3px;
+        box-shadow:
+          2px 3px var(--lift) rgba(0, 0, 0, 0.15),
+          0 1px 0 rgba(255, 255, 255, 0.5) inset;
+        font-size: 30px;
+        line-height: 1.5;
+        opacity: 0;
+      }
+      #s1-deco-blue {
+        left: 1136px;
+        top: 54px;
+        width: 330px;
+        background: #bae6fd;
+        color: #1e3a5f;
+      }
+      #s1-deco-pink {
+        left: 1078px;
+        top: 556px;
+        width: 352px;
+        background: #fda4af;
+        color: #7f1d1d;
+      }
+      #s1-deco-pink b {
+        font-family: "Kalam", "Segoe UI", Helvetica, sans-serif;
+        font-weight: 700;
+        font-size: 34px;
+        display: block;
+        margin-top: 4px;
+      }
+      #s1-sub {
+        margin-top: 34px;
+        font-size: 38px;
+        color: var(--ink-light);
+        line-height: 1.6;
+        max-width: 900px;
+      }
+
+      /* ── Scene 2 ───────────────────────────────────────────────────────── */
+      #s2-zone {
+        position: absolute;
+        left: 0;
+        top: 252px;
+        width: 1462px;
+        height: 276px;
+        background: var(--paper-dark);
+        border: 3px dashed var(--tan);
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        gap: 34px;
+        padding: 0 46px;
+      }
+      #s2-icon {
+        width: 96px;
+        height: 96px;
+        border-radius: 50%;
+        background: rgba(26, 58, 92, 0.1);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+      }
+      #s2-labels {
+        position: relative;
+        height: 124px;
+        flex: 1 1 auto;
+      }
+      #s2-labels > div {
+        position: absolute;
+        left: 0;
+        top: 0;
+      }
+      .zone-title {
+        font-family: "Kalam", "Segoe UI", Helvetica, sans-serif;
+        font-weight: 700;
+        font-size: 46px;
+        color: var(--ink);
+      }
+      .zone-sub {
+        font-size: 27px;
+        color: var(--muted);
+        margin-top: 10px;
+      }
+      #s2-drag {
+        position: absolute;
+        left: 1180px;
+        top: 700px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        background: var(--paper-light);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 14px 22px;
+        font-size: 26px;
+        color: var(--ink-light);
+        box-shadow: 3px 5px 14px rgba(0, 0, 0, 0.16);
+        opacity: 0;
+      }
+      #s2-cursor {
+        position: absolute;
+        left: 1300px;
+        top: 760px;
+        width: 40px;
+        height: 40px;
+        opacity: 0;
+      }
+      #s2-row {
+        position: absolute;
+        left: 0;
+        top: 596px;
+        width: 1462px;
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        padding: 24px 28px;
+        background: var(--paper-light);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        box-shadow: 3px 4px var(--lift) rgba(0, 0, 0, 0.1);
+      }
+      #s2-fname {
+        font-size: 30px;
+        color: var(--ink);
+        flex: 1 1 auto;
+      }
+      #s2-chips {
+        position: relative;
+        width: 250px;
+        height: 52px;
+        flex: 0 0 auto;
+      }
+      .chip {
+        position: absolute;
+        right: 0;
+        top: 0;
+        padding: 10px 22px;
+        border-radius: 999px;
+        font-size: 25px;
+        letter-spacing: 0.04em;
+      }
+      #s2-bar-track {
+        position: absolute;
+        left: 0;
+        top: 690px;
+        width: 1462px;
+        height: 8px;
+        background: var(--border);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      #s2-bar {
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: var(--navy);
+        transform-origin: left center;
+        border-radius: 999px;
+      }
+
+      /* ── Scene 3 ───────────────────────────────────────────────────────── */
+      .fcard {
+        position: absolute;
+        padding: 40px 48px;
+      }
+      #s3-c1 {
+        left: 288px;
+        top: 246px;
+        width: 880px;
+        height: 500px;
+        z-index: 3;
+      }
+      #s3-c2 {
+        left: 44px;
+        top: 292px;
+        width: 620px;
+        height: 418px;
+        z-index: 2;
+      }
+      #s3-c3 {
+        left: 920px;
+        top: 284px;
+        width: 620px;
+        height: 430px;
+        z-index: 1;
+      }
+      #s3-q {
+        font-family: "Kalam", "Segoe UI", Helvetica, sans-serif;
+        font-weight: 700;
+        font-size: 52px;
+        color: var(--ink);
+        line-height: 1.32;
+        margin-top: 22px;
+      }
+      #s3-divider {
+        margin: 28px 0 22px;
+        border-top: 2px dashed var(--rule-line);
+      }
+      #s3-a {
+        font-size: 36px;
+        color: var(--navy);
+        line-height: 1.5;
+      }
+      .clip-svg {
+        position: absolute;
+        z-index: 4;
+      }
+
+      /* ── Scene 4 ───────────────────────────────────────────────────────── */
+      #s4-card {
+        position: absolute;
+        left: 30px;
+        top: 214px;
+        width: 1550px;
+        height: 556px;
+        padding: 40px 54px 36px 150px;
+      }
+      #s4-margin {
+        position: absolute;
+        left: 108px;
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        background: var(--rule-margin);
+      }
+      .who {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 14px;
+      }
+      .avatar {
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+      }
+      #s4-q {
+        font-family: "Kalam", "Segoe UI", Helvetica, sans-serif;
+        font-weight: 700;
+        font-size: 42px;
+        color: var(--ink);
+        line-height: 1.4;
+        max-width: 1280px;
+      }
+      #s4-ai {
+        margin-top: 30px;
+        background: rgba(250, 249, 240, 0.85);
+        border-left: 5px solid var(--navy);
+        border-radius: 0 4px 4px 0;
+        padding: 22px 28px 24px;
+      }
+      #s4-a {
+        font-size: 38px;
+        color: var(--ink-light);
+        line-height: 1.55;
+        max-width: 1240px;
+      }
+      #s4-a .hl {
+        position: relative;
+        display: inline-block;
+        color: var(--ink);
+        padding: 0 4px;
+      }
+      #s4-a .hl b {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 8%;
+        bottom: 8%;
+        display: block;
+        background: var(--highlighter);
+        border-radius: 3px;
+        transform-origin: left center;
+        z-index: 0;
+      }
+      #s4-a .hl i {
+        position: relative;
+        z-index: 1;
+        font-style: normal;
+      }
+      #s4-src {
+        margin-top: 26px;
+        font-size: 28px;
+        color: var(--ink-light);
+        opacity: 0.78;
+        display: inline-block;
+      }
+
+      /* ── Scene 5 ───────────────────────────────────────────────────────── */
+      #s5-stack {
+        position: absolute;
+        left: 300px;
+        top: 214px;
+        width: 900px;
+        height: 248px;
+      }
+      #s5-next {
+        position: absolute;
+        inset: 0;
+        padding: 34px 42px;
+      }
+      #s5-card {
+        position: absolute;
+        inset: 0;
+        padding: 34px 42px;
+      }
+      #s5-cq {
+        font-family: "Kalam", "Segoe UI", Helvetica, sans-serif;
+        font-weight: 700;
+        font-size: 44px;
+        color: var(--ink);
+        line-height: 1.3;
+        margin-top: 18px;
+      }
+      #s5-grades {
+        position: absolute;
+        left: 300px;
+        top: 552px;
+        display: flex;
+        gap: 22px;
+      }
+      .grade {
+        padding: 22px 46px;
+        border-radius: 5px;
+        border: 2px solid var(--tan);
+        background: var(--paper-dark);
+        font-family: "Kalam", "Segoe UI", Helvetica, sans-serif;
+        font-weight: 700;
+        font-size: 38px;
+        color: var(--ink-light);
+        box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.14);
+      }
+      #s5-good-fill {
+        position: absolute;
+        inset: 0;
+        display: block;
+        background: var(--navy);
+        border-radius: 3px;
+        opacity: 0;
+      }
+      #s5-good {
+        position: relative;
+        overflow: hidden;
+      }
+      #s5-good span {
+        position: relative;
+        z-index: 2;
+      }
+      #s5-cursor {
+        position: absolute;
+        left: 1120px;
+        top: 780px;
+        width: 40px;
+        height: 40px;
+        opacity: 0;
+      }
+      #s5-due {
+        position: absolute;
+        right: 60px;
+        top: 576px;
+        font-size: 32px;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      #s5-due-num {
+        position: relative;
+        display: inline-block;
+        width: 72px;
+        height: 48px;
+        color: var(--navy);
+        font-family: "Kalam", "Segoe UI", Helvetica, sans-serif;
+        font-weight: 700;
+        font-size: 38px;
+      }
+      #s5-due-num span {
+        position: absolute;
+        left: 0;
+        top: 0;
+        display: block;
+        width: 72px;
+        line-height: 48px;
+      }
+
+      /* ── Scene 6 ───────────────────────────────────────────────────────── */
+      #s6-inner {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #s6-wrap {
+        position: relative;
+        display: inline-block;
+      }
+      #s6-sticky {
+        position: relative;
+        display: block;
+        padding: 74px 104px 82px;
+        text-align: center;
+      }
+      #s6-name {
+        font-family: "Kalam", "Segoe UI", Helvetica, sans-serif;
+        font-weight: 700;
+        font-size: 118px;
+        color: var(--ink);
+        line-height: 1.06;
+      }
+      #s6-tag {
+        margin-top: 18px;
+        font-size: 56px;
+        color: var(--ink-light);
+        display: block;
+      }
+      #s6-fine {
+        margin-top: 26px;
+        font-size: 27px;
+        color: var(--ink-light);
+        opacity: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-width="1920"
+      data-height="1080"
+      data-duration="21.6"
+      data-fps="30"
+    >
+      <!-- Persistent notebook page (untimed → needs its own absolute fill) -->
+      <div id="paper-rules"></div>
+      <div id="hole-punch">
+        <i style="top: 108px"></i>
+        <i style="top: 288px"></i>
+        <i style="top: 468px"></i>
+        <i style="top: 648px"></i>
+        <i style="top: 828px"></i>
+        <i style="top: 1008px"></i>
+      </div>
+      <div id="warm-overlay"></div>
+
+      <!-- ═══ Scene 1 — Hook (0.0–3.2) ═══ -->
+      <section id="s1" class="clip scene" data-start="0" data-duration="3.2" data-track-index="0">
+        <div id="s1-inner" class="inner">
+          <div id="s1-line1">Study Smarter</div>
+          <div id="s1-sticky-wrap">
+            <div id="s1-sticky" class="sticky">
+              <div
+                class="tape"
+                style="top: -18px; left: 50%; width: 132px; height: 40px; transform: translateX(-50%) rotate(1.2deg)"
+              ></div>
+              <div id="s1-line2"><b id="s1-stripe"></b><span class="t">Not Harder.</span></div>
+            </div>
+          </div>
+          <div id="s1-sub">
+            Upload any document — PDFs, notes, textbooks, even audio.
+          </div>
+
+          <!-- Set dressing lifted from the real Hero: two pinned stickies. -->
+          <div id="s1-deco-blue" class="deco" aria-hidden="true">
+            <div class="tape" style="top: -14px; left: 50%; width: 76px; height: 28px; transform: translateX(-50%) rotate(3deg)"></div>
+            Upload PDFs, DOCX, audio, images…
+          </div>
+          <div id="s1-deco-pink" class="deco" aria-hidden="true">
+            <div class="tape" style="top: -14px; left: 50%; width: 76px; height: 28px; transform: translateX(-50%) rotate(-5deg)"></div>
+            remember to review<b>chapter 4!!</b>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══ Scene 2 — Drop in anything (3.2–7.2) ═══ -->
+      <section id="s2" class="clip scene" data-start="3.2" data-duration="4" data-track-index="1">
+        <div id="s2-inner" class="inner">
+          <h2 id="s2-h" class="h-sec">Drop in anything.</h2>
+          <div id="s2-h-sub" style="margin-top: 16px; font-size: 30px; color: var(--muted)">
+            PDF · DOCX · TXT · PNG · JPG · MP3 · WAV — up to 50 MB
+          </div>
+
+          <div id="s2-zone">
+            <div id="s2-icon">
+              <svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="#1a3a5c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+            </div>
+            <div id="s2-labels" data-layout-allow-overlap="true">
+              <div id="s2-label-a">
+                <div class="zone-title">Upload a file</div>
+                <div class="zone-sub">Drag and drop directly from your device</div>
+              </div>
+              <div id="s2-label-b" style="opacity: 0">
+                <div class="zone-title" style="color: #1a3a5c">Drop to upload</div>
+                <div class="zone-sub">Release to start processing</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="s2-drag">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#3d2c22" stroke-width="2" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+            </svg>
+            <span>Cognitive Psychology Notes.pdf</span>
+          </div>
+
+          <div id="s2-row" style="opacity: 0">
+            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#c0392b" stroke-width="2" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+            </svg>
+            <span id="s2-fname">Cognitive Psychology Notes.pdf</span>
+            <div id="s2-chips" data-layout-allow-overlap="true">
+              <div id="chip-pending" class="chip" style="background: #ede9d8; color: #3d2c22; opacity: 0">
+                PENDING
+              </div>
+              <div id="chip-processing" class="chip" style="background: #bae6fd; color: #1a3a5c; opacity: 0">
+                PROCESSING
+              </div>
+              <div id="chip-ready" class="chip" style="background: #dcfce7; color: #15803d; opacity: 0">
+                Ready
+              </div>
+            </div>
+          </div>
+          <div id="s2-bar-track" style="opacity: 0"><b id="s2-bar"></b></div>
+
+          <svg id="s2-cursor" viewBox="0 0 24 24" fill="#1c1410" stroke="#fffef8" stroke-width="1.4" aria-hidden="true">
+            <path d="M4 2 L4 19 L9 14.5 L12.5 22 L15.5 20.5 L12 13.5 L19 13 Z" />
+          </svg>
+        </div>
+      </section>
+
+      <!-- ═══ Scene 3 — Flashcards (7.2–11.6) ═══ -->
+      <section id="s3" class="clip scene" data-start="7.2" data-duration="4.4" data-track-index="2">
+        <div id="s3-inner" class="inner">
+          <h2 id="s3-h" class="h-sec">AI-generated flashcards.</h2>
+
+          <!-- Cards 2 and 3 are the deck's edges: ruled blanks, no buried copy. -->
+          <div id="s3-c2" class="fcard card" style="opacity: 0" aria-hidden="true"></div>
+          <div id="s3-c3" class="fcard card" style="opacity: 0" aria-hidden="true"></div>
+
+          <div id="s3-c1" class="fcard card" style="opacity: 0">
+            <div class="eyebrow">Flash Card #1</div>
+            <div id="s3-q">
+              Q: What is the <span style="color: var(--marker)">SM-2</span> algorithm?
+            </div>
+            <div id="s3-divider"></div>
+            <div id="s3-a">A: Spaced repetition scheduling that optimises long-term memory.</div>
+          </div>
+
+          <svg id="s3-clip" class="clip-svg" style="left: 1040px; top: 196px; opacity: 0" viewBox="0 0 24 60" width="40" height="100" fill="none" stroke="#94a3b8" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 4 C6 4 4 8 4 12 L4 46 C4 52 8 56 14 56 C20 56 22 52 22 46 L22 14 C22 10 20 6 14 6 C10 6 8 10 8 14 L8 44 C8 48 10 50 12 50 C14 50 16 48 16 44 L16 16" />
+          </svg>
+        </div>
+      </section>
+
+      <!-- ═══ Scene 4 — Cited answer (11.6–16.4) ═══ -->
+      <section id="s4" class="clip scene" data-start="11.6" data-duration="4.8" data-track-index="3">
+        <div id="s4-inner" class="inner">
+          <h2 id="s4-h" class="h-sec">Ask anything. Get cited answers.</h2>
+
+          <div id="s4-card" class="card" style="opacity: 0">
+            <div id="s4-margin"></div>
+
+            <div class="who">
+              <div class="avatar" style="background: var(--sticky-yellow); border: 2px solid rgba(0, 0, 0, 0.1)">
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#1c1410" stroke-width="2.4" aria-hidden="true">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              </div>
+              <span class="eyebrow">You</span>
+            </div>
+            <div id="s4-q">What is the difference between short-term and long-term memory?</div>
+
+            <div id="s4-ai" style="opacity: 0">
+              <div class="who" style="margin-bottom: 10px">
+                <div class="avatar" style="width: 46px; height: 46px; background: var(--navy)">
+                  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#ffffff" stroke-width="2.4" aria-hidden="true">
+                    <path d="M12 2a10 10 0 1 0 10 10H12V2z" />
+                    <path d="M12 2a10 10 0 0 1 10 10" />
+                  </svg>
+                </div>
+                <span class="eyebrow" style="color: var(--navy)">StudyForesight AI</span>
+              </div>
+              <div id="s4-a">
+                <span class="hl"><b></b><i>Short-term memory</i></span> holds 7±2 items.
+                <span class="hl"><b></b><i>Long-term memory</i></span> stores indefinitely.
+              </div>
+              <div id="s4-src" style="opacity: 0">
+                Source: <em>Cognitive Psychology Notes.pdf — p. 14</em>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══ Scene 5 — SM-2 review (16.4–18.8) ═══ -->
+      <section id="s5" class="clip scene" data-start="16.4" data-duration="2.4" data-track-index="4">
+        <div id="s5-inner" class="inner">
+          <div id="s5-stack" data-layout-allow-overlap="true">
+            <div id="s5-next" class="card" style="opacity: 0" data-layout-allow-overlap="true">
+              <div class="eyebrow">Flash Card #2</div>
+              <div id="s5-cq">Q: What does spaced repetition optimise?</div>
+            </div>
+            <div id="s5-card" class="card" data-layout-allow-overlap="true">
+              <div class="eyebrow">Flash Card #1</div>
+              <div id="s5-cq">Q: What is the <span style="color: var(--marker)">SM-2</span> algorithm?</div>
+            </div>
+          </div>
+
+          <div id="s5-grades">
+            <div class="grade g">Again</div>
+            <div class="grade g">Hard</div>
+            <div id="s5-good" class="grade g"><b id="s5-good-fill"></b><span>Good</span></div>
+            <div class="grade g">Easy</div>
+          </div>
+
+          <div id="s5-due">
+            <span>Due today</span>
+            <span id="s5-due-num" data-layout-allow-overflow="true" data-layout-allow-overlap="true"><span id="s5-due-a">24</span><span id="s5-due-b" style="opacity: 0">23</span></span>
+          </div>
+
+          <svg id="s5-cursor" viewBox="0 0 24 24" fill="#1c1410" stroke="#fffef8" stroke-width="1.4" aria-hidden="true">
+            <path d="M4 2 L4 19 L9 14.5 L12.5 22 L15.5 20.5 L12 13.5 L19 13 Z" />
+          </svg>
+        </div>
+      </section>
+
+      <!-- ═══ Scene 6 — Outro (18.8–21.6) ═══ -->
+      <section id="s6" class="clip scene" data-start="18.8" data-duration="2.8" data-track-index="5">
+        <div id="s6-inner" class="inner">
+          <div id="s6-wrap">
+            <div id="s6-sticky" class="sticky">
+              <div
+                class="tape"
+                style="top: -22px; left: 50%; width: 186px; height: 50px; transform: translateX(-50%) rotate(-2deg)"
+              ></div>
+              <div id="s6-name">StudyForesight</div>
+              <div id="s6-tag-wrap"><span id="s6-tag">Start remembering.</span></div>
+              <div id="s6-fine">Free plan available · No credit card required</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══ Audio: music bed on track 10, SFX ascending from 11 ═══ -->
+      <audio
+        id="music"
+        src="assets/music/happy-beats-business-moves-vol-11-by-ende-dot-app.mp3"
+        data-start="0"
+        data-duration="21.6"
+        data-track-index="10"
+        data-volume="1"
+        data-automation='{"version":1,"lanes":[{"target":"volume","points":[{"t":0,"v":0},{"t":0.4,"v":0.32},{"t":11.75,"v":0.32},{"t":11.95,"v":0.2},{"t":12.55,"v":0.2},{"t":12.78,"v":0.32},{"t":20.4,"v":0.32},{"t":21.6,"v":0}]}]}'
+      ></audio>
+
+      <audio id="sfx-slam" src="assets/sfx/impact/impactSoft_medium_001.ogg" data-start="1.56" data-track-index="11" data-volume="0.7"></audio>
+      <audio id="sfx-drop" src="assets/sfx/interface/drop_002.ogg" data-start="3.68" data-track-index="12" data-volume="0.65"></audio>
+      <audio id="sfx-ready" src="assets/sfx/interface/bong_001.ogg" data-start="5.78" data-track-index="13" data-volume="0.55"></audio>
+      <audio id="sfx-card1" src="assets/sfx/impact/impactWood_light_000.ogg" data-start="7.89" data-track-index="14" data-volume="0.6"></audio>
+      <audio id="sfx-card2" src="assets/sfx/impact/impactWood_light_002.ogg" data-start="8.94" data-track-index="15" data-volume="0.58"></audio>
+      <audio id="sfx-card3" src="assets/sfx/impact/impactWood_light_004.ogg" data-start="9.99" data-track-index="16" data-volume="0.56"></audio>
+
+      <audio id="sfx-k1" src="assets/sfx/keyboard/keypress-003.wav" data-start="11.80" data-track-index="17" data-volume="0.22"></audio>
+      <audio id="sfx-k2" src="assets/sfx/keyboard/keypress-011.wav" data-start="11.88" data-track-index="18" data-volume="0.2"></audio>
+      <audio id="sfx-k3" src="assets/sfx/keyboard/keypress-019.wav" data-start="11.97" data-track-index="19" data-volume="0.22"></audio>
+      <audio id="sfx-k4" src="assets/sfx/keyboard/keypress-007.wav" data-start="12.07" data-track-index="20" data-volume="0.19"></audio>
+      <audio id="sfx-k5" src="assets/sfx/keyboard/keypress-027.wav" data-start="12.15" data-track-index="21" data-volume="0.22"></audio>
+      <audio id="sfx-k6" src="assets/sfx/keyboard/keypress-015.wav" data-start="12.24" data-track-index="22" data-volume="0.2"></audio>
+      <audio id="sfx-k7" src="assets/sfx/keyboard/keypress-031.wav" data-start="12.33" data-track-index="23" data-volume="0.22"></audio>
+      <audio id="sfx-k8" src="assets/sfx/keyboard/keypress-023.wav" data-start="12.42" data-track-index="24" data-volume="0.19"></audio>
+
+      <audio id="sfx-panel" src="assets/sfx/impact/impactSoft_medium_000.ogg" data-start="12.63" data-track-index="25" data-volume="0.55"></audio>
+      <audio id="sfx-stamp" src="assets/sfx/impact/impactWood_medium_000.ogg" data-start="14.72" data-track-index="26" data-volume="0.85"></audio>
+      <audio id="sfx-tap" src="assets/sfx/ui/click2.ogg" data-start="17.90" data-track-index="27" data-volume="0.65"></audio>
+      <audio id="sfx-cardoff" src="assets/sfx/casino/card-slide-1.ogg" data-start="18.00" data-track-index="28" data-volume="0.5"></audio>
+      <audio id="sfx-outro" src="assets/sfx/impact/impactBell_heavy_004.ogg" data-start="19.26" data-track-index="29" data-volume="0.55"></audio>
+    </div>
+
+    <script>
+      // Split a text node into per-character spans for a deterministic typing reveal.
+      function splitChars(el) {
+        var text = el.textContent;
+        el.textContent = "";
+        var out = [];
+        for (var i = 0; i < text.length; i++) {
+          var s = document.createElement("span");
+          s.style.display = "inline";
+          s.textContent = text[i] === " " ? " " : text[i];
+          el.appendChild(s);
+          out.push(s);
+        }
+        return out;
+      }
+
+      function splitWords(el) {
+        // Wrap bare text nodes in word spans, leaving element children (.hl) intact.
+        var nodes = Array.prototype.slice.call(el.childNodes);
+        var out = [];
+        nodes.forEach(function (n) {
+          if (n.nodeType === 3) {
+            var parts = n.textContent.split(/(\s+)/);
+            var frag = document.createDocumentFragment();
+            parts.forEach(function (p) {
+              if (!p) return;
+              if (/^\s+$/.test(p)) {
+                frag.appendChild(document.createTextNode(p));
+              } else {
+                var s = document.createElement("span");
+                s.style.display = "inline-block";
+                s.textContent = p;
+                frag.appendChild(s);
+                out.push(s);
+              }
+            });
+            el.replaceChild(frag, n);
+          } else if (n.nodeType === 1) {
+            out.push(n);
+          }
+        });
+        return out;
+      }
+
+      document.fonts.ready.then(function () {
+        var qChars = splitChars(document.getElementById("s4-q"));
+        var aWords = splitWords(document.getElementById("s4-a"));
+        var stripes = document.querySelectorAll("#s4-a .hl b");
+
+        var tl = gsap.timeline({ paused: true });
+
+        // Stable resting states for the simulated-cursor props (seek-safe baseline).
+        tl.set("#s2-cursor", { x: 0, y: 0 }, 0)
+          .set("#s2-drag", { x: 0, y: 0, rotation: 2 }, 0)
+          .set("#s5-cursor", { x: 0, y: 0 }, 0);
+
+        /* ══ Persistent paper: rules itself in under the hook ══ */
+        tl.fromTo("#paper-rules", { opacity: 0 }, { opacity: 1, duration: 0.55, ease: "power2.out" }, 0.05)
+          .fromTo("#hole-punch i", { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.3, stagger: 0.045, ease: "back.out(2)" }, 0.18);
+
+        /* ══ Scene 1 — Hook (0.0–3.2) ══ */
+        // Pinned stickies settle with the page, before the headline lands.
+        tl.fromTo("#s1-deco-blue", { opacity: 0, y: -26, rotation: -7 }, { opacity: 1, y: 0, rotation: -3, duration: 0.42, ease: "power2.out" }, 0.34)
+          .fromTo("#s1-deco-pink", { opacity: 0, y: -26, rotation: 8 }, { opacity: 1, y: 0, rotation: 3, duration: 0.42, ease: "power2.out" }, 0.5);
+
+        // "Study Smarter" writes on, left to right, like ink.
+        tl.fromTo("#s1-line1", { clipPath: "inset(0 100% 0 0)", opacity: 1 }, { clipPath: "inset(0 0% 0 0)", duration: 0.72, ease: "power2.inOut" }, 0.28)
+          // Sticky note SLAMS down and lands on the strong cue.  // beat-locked: 1.60s
+          .fromTo(
+            "#s1-sticky-wrap",
+            { y: -150, rotation: -13, scale: 0.9, opacity: 0 },
+            { y: 0, rotation: -1.5, scale: 1, opacity: 1, duration: 0.36, ease: "back.out(1.7)" },
+            1.26
+          )
+          // Red marker stripe strikes through "Not Harder."
+          .fromTo("#s1-stripe", { scaleX: 0 }, { scaleX: 1, duration: 0.3, ease: "power3.out" }, 1.74)
+          .fromTo("#s1-sub", { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: 0.42, ease: "power2.out" }, 1.92)
+          .to("#s1-inner", { opacity: 0, duration: 0.22, ease: "power1.in" }, 2.96);
+
+        /* ══ Scene 2 — Drop in anything (3.2–7.2) ══ */
+        tl.fromTo("#s2-h", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.44, ease: "power2.out" }, 3.3)
+          .fromTo("#s2-h-sub", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.34, ease: "power2.out" }, 3.44)
+          .fromTo("#s2-zone", { scale: 0.965, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "power2.out" }, 3.3)
+          // Cursor drags the file into the zone.
+          .to("#s2-cursor", { opacity: 1, duration: 0.15 }, 3.34)
+          .to("#s2-cursor", { x: -800, y: -400, duration: 0.36, ease: "power2.inOut" }, 3.34)
+          .to("#s2-drag", { opacity: 1, duration: 0.15 }, 3.34)
+          .to("#s2-drag", { x: -800, y: -400, rotation: -1, duration: 0.36, ease: "power2.inOut" }, 3.34)
+          // Drop lands on the strong cue: zone goes active.  // beat-locked: 3.70s
+          .to("#s2-zone", { borderColor: "#1a3a5c", backgroundColor: "rgba(26,58,92,0.05)", scale: 1.012, duration: 0.1, ease: "power2.out" }, 3.62)
+          .to("#s2-icon", { backgroundColor: "#1a3a5c", duration: 0.1 }, 3.62)
+          .to("#s2-label-a", { opacity: 0, duration: 0.1 }, 3.62)
+          .to("#s2-label-b", { opacity: 1, duration: 0.1 }, 3.66)
+          .to("#s2-drag", { opacity: 0, scale: 0.9, duration: 0.16, ease: "power1.in" }, 3.72)
+          .to("#s2-cursor", { opacity: 0, duration: 0.16 }, 3.78)
+          .to("#s2-zone", { borderColor: "#d4cdb8", backgroundColor: "#f5f3e8", scale: 1, duration: 0.2 }, 3.94)
+          .to("#s2-icon", { backgroundColor: "rgba(26,58,92,0.1)", duration: 0.2 }, 3.94)
+          .to("#s2-label-b", { opacity: 0, duration: 0.14 }, 3.94)
+          .to("#s2-label-a", { opacity: 1, duration: 0.14 }, 3.98)
+          // The file row arrives and its status chip walks the real pipeline.
+          .fromTo("#s2-row", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: "power2.out" }, 3.8)
+          .to("#chip-pending", { opacity: 1, duration: 0.16 }, 3.98)
+          .to("#chip-pending", { opacity: 0, duration: 0.14 }, 4.54)
+          .to("#chip-processing", { opacity: 1, duration: 0.16 }, 4.58)
+          .to("#s2-bar-track", { opacity: 1, duration: 0.16 }, 4.58)
+          .fromTo("#s2-bar", { scaleX: 0 }, { scaleX: 1, duration: 1.1, ease: "power1.inOut" }, 4.62)
+          .to("#chip-processing", { opacity: 0, duration: 0.12 }, 5.7)
+          .to("#s2-bar-track", { opacity: 0, duration: 0.14 }, 5.74)
+          // "Ready" snaps green on the strong cue.  // beat-locked: 5.80s
+          .fromTo("#chip-ready", { scale: 0.78, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.26, ease: "back.out(2.4)" }, 5.76)
+          .to("#s2-inner", { opacity: 0, duration: 0.22, ease: "power1.in" }, 6.96);
+
+        /* ══ Scene 3 — Flashcards (7.2–11.6) ══ */
+        // Three ruled index cards dealt onto the page, one per other beat.
+        // beat-grid: card 1 at 7.91s, card 2 at 8.96s, card 3 at 10.01s
+        tl.fromTo("#s3-h", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.44, ease: "power2.out" }, 7.3)
+          .fromTo("#s3-c1", { x: 120, y: -180, rotation: -12, opacity: 0 }, { x: 0, y: 0, rotation: -2, opacity: 1, duration: 0.34, ease: "power3.out" }, 7.86)
+          .fromTo("#s3-clip", { y: -40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.24, ease: "back.out(2)" }, 8.24)
+          .fromTo("#s3-c2", { x: 210, y: -90, rotation: 4, opacity: 0 }, { x: 0, y: 0, rotation: -7, opacity: 1, duration: 0.34, ease: "power3.out" }, 8.91)
+          .fromTo("#s3-c3", { x: -190, y: -90, rotation: -5, opacity: 0 }, { x: 0, y: 0, rotation: 6, opacity: 1, duration: 0.34, ease: "power3.out" }, 9.96)
+          .to("#s3-inner", { opacity: 0, duration: 0.22, ease: "power1.in" }, 11.36);
+
+        /* ══ Scene 4 — Ask anything. Get cited answers. (11.6–16.4) ══ */
+        tl.fromTo("#s4-h", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.44, ease: "power2.out" }, 11.68)
+          .fromTo("#s4-card", { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: 0.32, ease: "power2.out" }, 11.68)
+          // The question types in, character by character.
+          .set(qChars, { opacity: 0 }, 11.68)
+          .to(qChars, { opacity: 1, duration: 0.01, stagger: 0.0122 }, 11.78)
+          // The AI block opens on the strong cue.  // beat-locked: 12.65s
+          .fromTo("#s4-ai", { clipPath: "inset(0 0 100% 0)", opacity: 0 }, { clipPath: "inset(0 0 0% 0)", opacity: 1, duration: 0.4, ease: "power2.out" }, 12.62)
+          .fromTo(aWords, { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.2, stagger: 0.028, ease: "power2.out" }, 12.76)
+          // Highlighter sweeps the two key terms.
+          .fromTo(stripes, { scaleX: 0 }, { scaleX: 1, duration: 0.26, stagger: 0.16, ease: "power2.out" }, 13.16)
+          // The citation STAMPS down — the loudest moment in the film.
+          .fromTo("#s4-src", { scale: 1.45, rotation: -6, opacity: 0 }, { scale: 1, rotation: -1.2, opacity: 0.78, duration: 0.26, ease: "power4.out" }, 14.76)
+          .to("#s4-inner", { opacity: 0, duration: 0.22, ease: "power1.in" }, 16.16);
+
+        /* ══ Scene 5 — SM-2 review (16.4–18.8) ══ */
+        tl.fromTo("#s5-stack", { y: 22, opacity: 0 }, { y: 0, opacity: 1, duration: 0.28, ease: "power2.out" }, 16.46)
+          .fromTo("#s5-grades .g", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.26, stagger: 0.045, ease: "power2.out" }, 16.54)
+          .fromTo("#s5-due", { opacity: 0 }, { opacity: 1, duration: 0.26 }, 16.7)
+          .to("#s5-cursor", { opacity: 1, duration: 0.14 }, 17.3)
+          .to("#s5-cursor", { x: -430, y: -140, duration: 0.5, ease: "power2.inOut" }, 17.36)
+          // Cursor taps "Good" on the strong cue.  // beat-locked: 17.91s
+          .to("#s5-good", { scale: 0.94, duration: 0.07, ease: "power2.in" }, 17.88)
+          .to("#s5-good-fill", { opacity: 1, duration: 0.09 }, 17.9)
+          .to("#s5-good span", { color: "#ffffff", duration: 0.09 }, 17.9)
+          .to("#s5-good", { scale: 1, duration: 0.14, ease: "back.out(3)" }, 17.95)
+          .to("#s5-cursor", { opacity: 0, duration: 0.12 }, 17.98)
+          // Graded card flies off; the next one takes its place.
+          .to("#s5-card", { x: 640, y: -470, rotation: 15, opacity: 0, duration: 0.38, ease: "power2.in" }, 18.0)
+          .fromTo("#s5-next", { y: 70, opacity: 0 }, { y: 0, opacity: 1, duration: 0.32, ease: "power2.out" }, 18.06)
+          // Due counter ticks 12 → 11.
+          .to("#s5-due-a", { y: -14, opacity: 0, duration: 0.12, ease: "power2.in" }, 18.14)
+          .fromTo("#s5-due-b", { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.18, ease: "power2.out" }, 18.22)
+          .to("#s5-inner", { opacity: 0, duration: 0.2, ease: "power1.in" }, 18.56);
+
+        /* ══ Scene 6 — Outro (18.8–21.6) ══ */
+        tl.fromTo(
+          "#s6-wrap",
+          { y: -190, rotation: -11, scale: 0.92, opacity: 0 },
+          { y: 0, rotation: -1.5, scale: 1, opacity: 1, duration: 0.42, ease: "back.out(1.6)" },
+          18.88
+        )
+          .fromTo("#s6-sticky .tape", { scaleX: 0, opacity: 0.4 }, { scaleX: 1, opacity: 1, duration: 0.22, ease: "power2.out" }, 19.4)
+          // The closing line writes on, on the strong cue.  // beat-locked: 20.02s
+          .fromTo("#s6-tag", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.34, ease: "power2.inOut" }, 20.02)
+          .to("#s6-fine", { opacity: 0.62, duration: 0.34, ease: "power2.out" }, 20.55);
+
+        /* ══ Audio-reactive: paper warmth + shadow depth breathe with the bed ══
+           Subtle and brand-specific — no waveform, no pulse, paper never glows. */
+        var rootEl = document.getElementById("root");
+        var warmEl = document.getElementById("warm-overlay");
+        var frames = AUDIO_DATA.frames;
+        var afps = AUDIO_DATA.fps;
+        var makeSampler = function (rms, bass) {
+          return function () {
+            warmEl.style.opacity = (0.018 + rms * 0.042).toFixed(4);
+            rootEl.style.setProperty("--lift", (9 + bass * 7).toFixed(2) + "px");
+          };
+        };
+        for (var f = 0; f < frames.length; f++) {
+          tl.call(makeSampler(frames[f][0], frames[f][1]), [], f / afps);
+        }
+
+        window.__timelines["main"] = tl;
+        if (window.__hfForceTimelineRebind) window.__hfForceTimelineRebind();
+      });
+    </script>
+  </body>
+</html>

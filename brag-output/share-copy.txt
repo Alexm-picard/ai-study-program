@@ -1,0 +1,3 @@
+StudyForesight turns any document — a PDF, a lecture recording, even a photo of your notes — into spaced-repetition flashcards and an AI tutor that cites the exact page it answered from.
+
+Built to look like your notebook, not a dashboard.

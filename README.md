@@ -6,6 +6,18 @@ An AI-powered study platform that turns documents into knowledge. Upload a PDF, 
 
 ---
 
+## Demo
+
+A 21-second tour of the real app: a PDF lands in the drop zone, walks `PENDING → PROCESSING → Ready`, the tutor answers a question and cites the page it came from, then a generated flashcard gets graded and the due count ticks down.
+
+[![StudyForesight demo — click to play](brag-output/brag.jpg)](brag-output/brag.mp4)
+
+**[▶ Play the video](brag-output/brag.mp4)** — 1080p, 21s, with sound. GitHub plays it inline on that page.
+
+The HyperFrames composition that produced it, plus the plan and brief behind it, is in [`brag-output/`](brag-output/).
+
+---
+
 ## Getting Started (5 minutes)
 
 ### Prerequisites

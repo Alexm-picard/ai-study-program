@@ -1,14 +1,23 @@
 # StudyForesight
 
-An AI-powered study platform that turns documents into knowledge. Upload a PDF, audio recording, or image → the platform extracts text, chunks it semantically, embeds it into pgvector, and gives you a RAG-powered Q&A chat, auto-generated flashcards with SM-2 spaced repetition, and a real-time collaborative editor.
+An AI study platform. Upload a PDF, Word document, photo of your notes, or audio recording; StudyForesight extracts the text, embeds it in pgvector, and gives you a RAG chat that answers from your documents and returns the source passages it used, auto-generated flashcards with SM-2 spaced repetition, and a real-time collaborative editor.
 
-**Stack**: Python 3.11 / FastAPI · React 19 / Vite · PostgreSQL + pgvector · Redis · Cloudflare Workers AI · Clerk auth · Supabase Storage · Render (backend) · Vercel (frontend)
+**Live demo**: <https://studyforesight.com> · **Stack**: Python 3.11 / FastAPI · React 19 / Vite · PostgreSQL + pgvector · Redis · Cloudflare Workers AI · Clerk auth · Supabase Storage · Render (backend) · Vercel (frontend)
+
+### Engineering highlights
+
+- **Two-stage retrieval behind a per-user cache.** pgvector cosine search, then MMR re-ranking on embedding cosine, behind a Redis semantic cache whose keys are namespaced by user. Source: [`services/rag/engine.py`](services/rag/engine.py), [`services/rag/mmr.py`](services/rag/mmr.py), [`services/semantic_cache/manager.py`](services/semantic_cache/manager.py)
+- **Tenant isolation enforced by Postgres.** `FORCE ROW LEVEL SECURITY` on all 15 `user_id` tables plus `chat_messages`, keyed to a per-transaction session GUC; an integration test fails if a new `user_id` table ships without a policy. Source: [`alembic/versions/0007_rls_backfill.py`](alembic/versions/0007_rls_backfill.py), [`tests/integration/test_rls_coverage.py`](tests/integration/test_rls_coverage.py)
+- **Idempotent ingestion.** Redis `SET NX` fast path plus a Postgres `processed_messages` table (`INSERT … ON CONFLICT DO NOTHING`) as the authoritative dedup layer. Source: [`workers/idempotency.py`](workers/idempotency.py), [`ENGINEERING.md`](ENGINEERING.md) §5
+- **Tested.** 1,322 backend tests (1,264 unit + 10 property + 40 integration + 8 benchmarks) at 86.89% line coverage, as of 2026-12-10. Source: [Testing](#testing), [`docs/TESTING.md`](docs/TESTING.md)
+
+Design rationale for the five biggest decisions is in [`ENGINEERING.md`](ENGINEERING.md).
 
 ---
 
 ## Demo
 
-A 21-second tour of the real app: a PDF lands in the drop zone, walks `PENDING → PROCESSING → Ready`, the tutor answers a question and cites the page it came from, then a generated flashcard gets graded and the due count ticks down.
+A 21-second animated walkthrough, built in HyperFrames from the app's own components and design tokens: a PDF lands in the drop zone, walks `PENDING → PROCESSING → Ready`, the tutor answers a question with a source citation, then a generated flashcard gets graded and the due count ticks down.
 
 [![StudyForesight demo — click to play](demo/demo.jpg)](demo/demo.mp4)
 
@@ -18,59 +27,25 @@ The HyperFrames composition that produced it, plus the brief behind it, is in [`
 
 ---
 
-## Getting Started (5 minutes)
+## Measured Metrics
 
-### Prerequisites
+| Metric | Value | How measured |
+|--------|-------|-------------|
+| Backend tests | **1,322** = 1,264 unit + 10 property + 40 integration + 8 benchmarks | `pytest --collect-only -q`, as of 2026-12-10 |
+| Backend line coverage | **86.89%** of `api/`, `services/`, `workers/`, `models/` (enforced floor: 75%) | Unit + property suite on Python 3.11, as of 2026-12-10 |
+| Offline eval: context precision | **0.981** | 52 questions, ground-truth passages stand in for retrieval, token-overlap scoring; run 2026-12-10 ([result](eval/results/eval_offline_20261211_001155.json)) |
+| Offline eval: answer faithfulness | **0.984** | Same run; token-overlap heuristic, not an LLM judge |
 
-- Python 3.11+
-- Node 20+
-- Docker (for Postgres + Redis)
+### Latency targets (not yet measured)
 
-### 1. Clone and start infrastructure
+These are thresholds. No recorded run in the repo measures them yet.
 
-```bash
-git clone https://github.com/Alexm-picard/ai-study-program
-cd ai-study-program
-docker compose up -d        # starts Postgres (pgvector) + Redis
-```
-
-### 2. Configure environment
-
-```bash
-cp .env.example .env
-# Open .env and fill in:
-#   CLERK_SECRET_KEY, CLERK_PUBLISHABLE_KEY, CLERK_JWKS_URL
-#   CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN
-#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
-```
-
-Minimum required keys for local dev: Clerk + Cloudflare Workers AI. Supabase Storage is needed for file uploads.
-
-### 3. Backend
-
-```bash
-python -m venv venv && source venv/bin/activate
-pip install -r requirements.txt -r requirements-dev.txt
-
-# Apply migrations
-DIRECT_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/studyforesight \
-  python -m alembic upgrade head
-
-# Start API
-uvicorn api.main:app --reload
-# → http://localhost:8000
-# → http://localhost:8000/docs  (Swagger UI)
-```
-
-### 4. Frontend
-
-```bash
-cd frontend
-cp .env.local.example .env.local    # add VITE_CLERK_PUBLISHABLE_KEY
-npm install
-npm run dev
-# → http://localhost:5173
-```
+| Target | Value | Defined in | Status |
+|--------|-------|------------|--------|
+| `/study/query` p95, cache miss (embedding + pgvector + LLM) | ≤ 800 ms | [`docs/SLO.md`](docs/SLO.md) §1; gate in [`load-test.yml`](.github/workflows/load-test.yml) | No recorded result. The nightly load test last ran 2026-07-18 and GitHub has since disabled it for inactivity; its gate checks the aggregate p95 of `/health` + `/study/query`, so it does not isolate this path |
+| `/study/query` p95, semantic-cache hit | < 10 ms | Not defined in any SLO or benchmark | Unverified |
+| Vector search p95, HNSW index at 100k chunks | < 50 ms | Pass threshold printed by [`scripts/bench_vector_search.py`](scripts/bench_vector_search.py) (`make bench`) | No benchmark output recorded |
+| Benchmark regression gate | Fail CI when a benchmark is > 25% slower than baseline | [`scripts/check_benchmarks.py`](scripts/check_benchmarks.py), CI `benchmarks` job | Inactive: `tests/benchmarks/baseline.json` is gitignored, so CI finds no baseline and the check exits 0 |
 
 ---
 
@@ -188,6 +163,23 @@ Documents are indexed into pgvector for RAG retrieval alongside uploaded files.
 
 ---
 
+## Engineering Depth
+
+| Area | Implementation |
+|------|---------------|
+| **Semantic caching** | Redis: exact match on the question's SHA-256, then embedding similarity (default cosine ≥ 0.95); oldest-first eviction at 200 entries/user, 1 h TTL refreshed on each hit. Every key is namespaced by user UUID (`cache:{user_id}:…`, `cache:exact:{user_id}:…`), so lookups never read another user's entries; keys are not scoped by document or tutoring mode, and only uploads (not deletes or reprocessing) invalidate a user's cache |
+| **Circuit breaker** | CLOSED → OPEN → HALF_OPEN state machine wrapping LLM, embedding, and storage calls |
+| **A/B testing** | Deterministic hash-based variant assignment (no DB queries), PostHog outcome tracking |
+| **Rate limiting** | Per-user Redis sliding window; upload 10/hr, AI 60/min, default 100/min; 3× premium multiplier |
+| **Budget guard** | Daily/monthly token cost limits, concurrent request cap, kill switch |
+| **Eval framework** | 52-question dataset across 15 subjects; four token-overlap metrics (context precision, context recall, faithfulness, relevance); offline, mock-LLM and live modes. An LLM-as-judge faithfulness hook exists (`eval/metrics.py:compute_llm_faithfulness`) but the runner only drives it with a deterministic stub |
+| **Distributed tracing** | Correlation IDs on every request; `/internal/trace/{id}` endpoint shows per-stage timing |
+| **Graceful shutdown** | Lifespan handler: disposes the DB pool + flushes buffered PostHog events on SIGTERM |
+| **Structured logging** | JSON format via python-json-logger; `LOG_FORMAT=json` env var |
+| **Multi-stage Docker** | Builder + slim runtime image, non-root appuser (UID 1001), HEALTHCHECK |
+
+---
+
 ## RAG Quality
 
 One dataset: [`eval/dataset.json`](eval/dataset.json), 52 questions across 15 subjects (biology, computer science, history, physics, chemistry, mathematics, and more), each with a reference answer and the passage that supports it.
@@ -208,7 +200,7 @@ Run on 2026-12-10: [`eval/results/eval_offline_20261211_001155.json`](eval/resul
 
 ### Chunking Strategy Benchmark
 
-Benchmarked across 5 documents from 5 domains:
+Benchmarked across 5 documents from 5 domains ([`eval/results/chunking_comparison.md`](eval/results/chunking_comparison.md), 2026-04-15; `make benchmark-chunking` reproduced the same numbers on 2026-12-10):
 
 | Strategy | Avg Chunks/Doc | Avg Tokens/Chunk | Coherence ↑ | Boundary Overlap ↓ |
 |----------|---------------|------------------|-------------|-------------------|
@@ -220,102 +212,11 @@ Benchmarked across 5 documents from 5 domains:
 
 ---
 
-## Engineering Depth
-
-| Area | Implementation |
-|------|---------------|
-| **Semantic caching** | Redis: exact match on the question's SHA-256, then embedding similarity (default cosine ≥ 0.95); oldest-first eviction at 200 entries/user, 1 h TTL refreshed on each hit. Every key is namespaced by user UUID (`cache:{user_id}:…`, `cache:exact:{user_id}:…`), so lookups never read another user's entries; keys are not scoped by document or tutoring mode, and only uploads (not deletes or reprocessing) invalidate a user's cache |
-| **Circuit breaker** | CLOSED → OPEN → HALF_OPEN state machine wrapping LLM, embedding, and storage calls |
-| **A/B testing** | Deterministic hash-based variant assignment (no DB queries), PostHog outcome tracking |
-| **Rate limiting** | Per-user Redis sliding window; upload 10/hr, AI 60/min, default 100/min; 3× premium multiplier |
-| **Budget guard** | Daily/monthly token cost limits, concurrent request cap, kill switch |
-| **Eval framework** | 52-question dataset across 15 subjects; four token-overlap metrics (context precision, context recall, faithfulness, relevance); offline, mock-LLM and live modes. An LLM-as-judge faithfulness hook exists (`eval/metrics.py:compute_llm_faithfulness`) but the runner only drives it with a deterministic stub |
-| **Distributed tracing** | Correlation IDs on every request; `/internal/trace/{id}` endpoint shows per-stage timing |
-| **Graceful shutdown** | Lifespan handler: closes DB pool + flushes metrics on SIGTERM |
-| **Structured logging** | JSON format via python-json-logger; `LOG_FORMAT=json` env var |
-| **Multi-stage Docker** | Builder + slim runtime image, non-root appuser (UID 1001), HEALTHCHECK |
-
----
-
-## API Reference
-
-Full interactive docs at `http://localhost:8000/docs` (Swagger UI).
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/documents/upload` | Upload file (PDF, DOCX, TXT, image, audio) |
-| `GET` | `/documents` | List documents with pagination + search |
-| `DELETE` | `/documents/{id}` | Soft-delete document |
-| `GET` | `/documents/{id}/preview` | Get rendered preview (HTML/thumbnail/waveform) |
-| `POST` | `/study/query` | RAG query against user's documents |
-| `GET` | `/study/flashcards/due` | Get due flashcards |
-| `POST` | `/study/flashcards/{id}/review` | Submit SM-2 review (quality 0–5) |
-| `POST` | `/study/chat/sessions` | Create chat session |
-| `POST` | `/study/chat/sessions/{id}/messages` | Send message with RAG context |
-| `GET` | `/study/analytics` | Study analytics (retention, streak, query history) |
-| `GET` | `/study/gaps` | Knowledge gap report (weak topics by SM-2 easiness factor) |
-| `GET` | `/study/difficulty` | Adaptive difficulty level (beginner / intermediate / advanced) |
-| `GET` | `/study/query/stream` | Streaming RAG response via Server-Sent Events |
-| `GET` | `/study/flashcards/export` | Export flashcards as FSRS-compatible JSON or Anki format |
-| `GET` | `/study/export` | Export all study data as JSON |
-| `GET` | `/health` | Liveness check |
-| `GET` | `/ready` | Readiness check (DB, Redis, embeddings) |
-| `GET` | `/internal/ws-stats` | WebSocket connection stats |
-| `GET` | `/internal/trace/{request_id}` | Per-request pipeline timing |
-| `GET` | `/eval/results` | Latest RAG eval scores (public) |
-
----
-
-## Development Commands
-
-```bash
-make dev            # Start Docker services (Postgres + Redis)
-make test           # Run all backend tests
-make test-cov       # Tests with HTML coverage report
-make lint           # ruff + black check
-make format         # black + ruff --fix
-make type-check     # mypy
-
-# Evaluation
-make eval               # Run RAG eval against live backend
-make eval-offline       # Run with expected answers (no LLM calls)
-make eval-mock-llm      # Run with mock LLM (realistic metrics, no cost)
-make benchmark-chunking # Compare chunking strategies
-
-# Migrations (requires direct DB connection)
-DIRECT_DATABASE_URL=postgresql://... python -m alembic upgrade head
-DIRECT_DATABASE_URL=postgresql://... python -m alembic revision -m "description"
-```
-
----
-
-## Measured Metrics
-
-| Metric | Value | How measured |
-|--------|-------|-------------|
-| Backend tests | **1,322** = 1,264 unit + 10 property + 40 integration + 8 benchmarks | `pytest --collect-only -q`, as of 2026-12-10 |
-| Backend line coverage | **86.89%** of `api/`, `services/`, `workers/`, `models/` (enforced floor: 75%) | Unit + property suite on Python 3.11, as of 2026-12-10 |
-| Offline eval: context precision | **0.981** | 52 questions, ground-truth passages stand in for retrieval, token-overlap scoring; run 2026-12-10 ([result](eval/results/eval_offline_20261211_001155.json)) |
-| Offline eval: answer faithfulness | **0.984** | Same run; token-overlap heuristic, not an LLM judge |
-
-### Latency targets (not yet measured)
-
-These are thresholds. No recorded run in the repo measures them yet.
-
-| Target | Value | Defined in | Status |
-|--------|-------|------------|--------|
-| `/study/query` p95, cache miss (embedding + pgvector + LLM) | ≤ 800 ms | [`docs/SLO.md`](docs/SLO.md) §1; gate in [`load-test.yml`](.github/workflows/load-test.yml) | No recorded result. The nightly load test last ran 2026-07-18 and GitHub has since disabled it for inactivity; its gate checks the aggregate p95 of `/health` + `/study/query`, so it does not isolate this path |
-| `/study/query` p95, semantic-cache hit | < 10 ms | Not defined in any SLO or benchmark | Unverified |
-| Vector search p95, HNSW index at 100k chunks | < 50 ms | Pass threshold printed by [`scripts/bench_vector_search.py`](scripts/bench_vector_search.py) (`make bench`) | No benchmark output recorded |
-| Benchmark regression gate | Fail CI when a benchmark is > 25% slower than baseline | [`scripts/check_benchmarks.py`](scripts/check_benchmarks.py), CI `benchmarks` job | Inactive: `tests/benchmarks/baseline.json` is gitignored, so CI finds no baseline and the check exits 0 |
-
----
-
 ## Impact — 2026 Q2 hardening sweep
 
 A multi-week sweep covering correctness, performance, and operational
 readiness. Each row is a concrete measurable delta against the same
-codebase a month earlier. Full audit in
+codebase a month earlier. Details in
 [ADR-0016](docs/adr/0016-phase-1-3-completion-status.md) and
 [ADR-0017](docs/adr/0017-phase-4-completion-status.md).
 
@@ -342,8 +243,8 @@ Also shipped (from the same effort, not in the table):
 rescued production from a mid-stream migration state into a clean
 `0008_check_constraints` head with zero user-visible downtime
 ([postmortem](docs/postmortems/2026-04-24-migration-rescue.md));
-an [ADR-0015](docs/adr/0015-queue-consolidation.md) correcting the
-audit's "triple queue" misreading of the dispatch code; and
+[ADR-0015](docs/adr/0015-queue-consolidation.md) documenting the
+single-dispatch queue design; and
 [ENGINEERING.md](ENGINEERING.md) explaining the top five design
 decisions and their tradeoffs in plain prose.
 
@@ -367,8 +268,130 @@ Backend test tiers (counts from `pytest --collect-only -q` as of 2026-12-10; 1,3
 - **Integration** (real Postgres + pgvector via testcontainers): 40 tests covering document insert/query, flashcard SM-2 updates, cascade deletes, JSONB preview round-trips. See `tests/integration/`.
 - **Property** (Hypothesis): 10 tests for SM-2 algorithm invariants (EF ≥ 1.3, monotonic intervals) + MMR rerank invariants.
 - **Benchmarks** (pytest-benchmark): 8 tests over the MMR reranker, SM-2 scheduler, and output sanitiser. See `tests/benchmarks/`.
-- **Contract** (Schemathesis): OpenAPI schema conformance on every PR.
+- **Contract** (Schemathesis): OpenAPI schema conformance for the public endpoints (`/health`, `/ready`, `/`) on every CI run.
 - **Nightly load** (Locust): 100 concurrent users, 2-minute run — SLA gate: p95 < 800 ms, error rate < 1%. The workflow last ran 2026-07-18; GitHub has disabled it for inactivity.
+
+---
+
+## Live Demo
+
+Public demo: **<https://studyforesight.com>** (API: `api.studyforesight.com`, auth: `clerk.studyforesight.com`).
+
+To run locally instead:
+
+```bash
+docker compose up -d postgres redis           # Postgres + Redis
+pip install -r requirements.txt && uvicorn api.main:app --reload
+cd frontend && npm install && npm run dev
+```
+
+---
+
+## Getting Started (5 minutes)
+
+### Prerequisites
+
+- Python 3.11+
+- Node 20+
+- Docker (for Postgres + Redis)
+
+### 1. Clone and start infrastructure
+
+```bash
+git clone https://github.com/Alexm-picard/ai-study-program
+cd ai-study-program
+docker compose up -d postgres redis   # Postgres (pgvector) + Redis only
+```
+
+### 2. Configure environment
+
+```bash
+cp .env.example .env
+# Open .env and fill in:
+#   CLERK_SECRET_KEY, CLERK_PUBLISHABLE_KEY, CLERK_JWKS_URL
+#   CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN
+#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+```
+
+Minimum required keys for local dev: Clerk + Cloudflare Workers AI. Supabase Storage is needed for file uploads.
+
+### 3. Backend
+
+```bash
+python -m venv venv && source venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+
+# Apply migrations
+DIRECT_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/studyforesight \
+  python -m alembic upgrade head
+
+# Start API
+uvicorn api.main:app --reload
+# → http://localhost:8000
+# → http://localhost:8000/docs  (Swagger UI)
+```
+
+### 4. Frontend
+
+```bash
+cd frontend
+cp .env.example .env.local    # add VITE_CLERK_PUBLISHABLE_KEY
+npm install
+npm run dev
+# → http://localhost:5173
+```
+
+---
+
+## Development Commands
+
+```bash
+make dev            # docker compose up -d (also starts the api + frontend containers)
+make test           # Run all backend tests
+make test-cov       # Tests with HTML coverage report
+make lint           # ruff + black check
+make format         # black + ruff --fix
+make type-check     # mypy
+
+# Evaluation
+make eval               # Run RAG eval against live backend
+make eval-offline       # Run with expected answers (no LLM calls)
+make eval-mock-llm      # Run with mock LLM (realistic metrics, no cost)
+make benchmark-chunking # Compare chunking strategies
+
+# Migrations (requires direct DB connection)
+DIRECT_DATABASE_URL=postgresql://... python -m alembic upgrade head
+DIRECT_DATABASE_URL=postgresql://... python -m alembic revision -m "description"
+```
+
+---
+
+## API Reference
+
+Full interactive docs at `http://localhost:8000/docs` (Swagger UI).
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/documents/upload` | Upload file (PDF, DOCX, TXT, image, audio) |
+| `GET` | `/documents` | List documents with pagination + search |
+| `DELETE` | `/documents/{id}` | Soft-delete document |
+| `GET` | `/documents/{id}/preview` | Get rendered preview (HTML/thumbnail/waveform) |
+| `POST` | `/study/query` | RAG query against user's documents |
+| `GET` | `/study/flashcards/due` | Get due flashcards |
+| `POST` | `/study/flashcards/review` | Submit SM-2 review (quality 0–5) |
+| `POST` | `/study/chat/sessions` | Create chat session |
+| `POST` | `/study/chat/sessions/{id}/messages` | Send message with RAG context |
+| `GET` | `/study/analytics` | Study analytics (retention, streak, query history) |
+| `GET` | `/study/gaps` | Knowledge gap report (weak topics by SM-2 easiness factor) |
+| `GET` | `/study/difficulty` | Adaptive difficulty level (beginner / intermediate / advanced) |
+| `GET` | `/study/query/stream` | Streaming RAG response via Server-Sent Events |
+| `GET` | `/study/flashcards/export` | Export flashcards as FSRS-compatible JSON or Anki format |
+| `GET` | `/study/export` | Export all study data as JSON |
+| `GET` | `/health` | Liveness check |
+| `GET` | `/ready` | Readiness check (DB, Redis, embeddings) |
+| `GET` | `/internal/ws-stats` | WebSocket connection stats |
+| `GET` | `/internal/trace/{request_id}` | Per-request pipeline timing |
+| `GET` | `/eval/results` | Latest RAG eval scores (public) |
 
 ---
 
@@ -380,25 +403,9 @@ Backend test tiers (counts from `pytest --collect-only -q` as of 2026-12-10; 1,3
 | Frontend | Vercel | Push to `main` (automatic) |
 | Staging | Render | Push to `develop` (automatic + smoke tests) |
 
-CI pipeline: lint → type check (mypy, strict on `services/rag/` and `services/semantic_cache/`) → backend tests → SAST (bandit, pip-audit) → frontend build → Trivy CVE scan (blocks on CRITICAL/HIGH) → staging deploy → smoke tests → production deploy.
+CI pipeline: lint (ruff, black) → type check (mypy, with untyped-def checks on `services/rag/` and `services/semantic_cache/`) → SAST (bandit, pip-audit) → backend unit + integration tests → frontend build → Trivy CVE scan (blocks on CRITICAL; HIGH is reported to the Security tab). Pushes to `develop` deploy to staging and run smoke tests; production deploys from `main` after the backend tests and security scan pass.
 
-Migrations run as a Render pre-deploy job (see `infrastructure/render.yaml`) before the web service starts, preventing the multi-instance race condition that arises when each replica runs its own migration on boot. See [ROLLBACK.md](docs/deployment/ROLLBACK.md) for the rollback runbook.
-
----
-
-## Live Demo
-
-Public demo: **<https://studyforesight.com>** (API: `api.studyforesight.com`, auth: `clerk.studyforesight.com`).
-
-To run locally instead:
-
-```bash
-docker compose up -d                          # Postgres + Redis
-pip install -r requirements.txt && uvicorn api.main:app --reload
-cd frontend && npm install && npm run dev
-```
-
-A staging environment is deployed on every push to `develop` and is available to project collaborators on request.
+Migrations are defined as a separate Render job (`studyforesight-migrate` in `infrastructure/render.yaml`, running `alembic upgrade head`) rather than on web-service boot, which avoids the multi-instance race where each replica runs its own migration. See [ROLLBACK.md](docs/deployment/ROLLBACK.md) for the rollback runbook.
 
 ---
 

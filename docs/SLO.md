@@ -2,10 +2,10 @@
 
 These SLOs define the target behavior for StudyForesight's user-facing
 endpoints. They are the budget against which regressions are measured, and
-the shape of a future alert rule set. Numbers here are anchored to the
-load-test thresholds in `.github/workflows/ci.yml` (see the `load-test`
-job) so the CI gate is the first line of defense before a regression
-ships.
+the shape of a future alert rule set. The `/study/query` p95 target is
+anchored to the threshold in the nightly load test
+(`.github/workflows/load-test.yml`). These are targets; no measured
+results are recorded in the repo yet.
 
 The measurement window is **30 rolling days** unless otherwise noted.
 
@@ -103,9 +103,14 @@ StudyForesight itself.
 ## How these SLOs are enforced
 
 ### Pre-merge
-- `load-test` CI job (see `.github/workflows/ci.yml`) runs `/study/query`
-  through k6; p95 > 800 ms fails the job.
 - `e2e` CI job catches availability regressions on the public pages.
+
+### Nightly
+- `load-test` workflow (`.github/workflows/load-test.yml`) runs Locust
+  against production with 100 users for 2 minutes (`/health` +
+  `/study/query`); an aggregate p95 > 800 ms or error rate > 1 % fails
+  the job. GitHub disabled its schedule for inactivity after the
+  2026-07-18 run.
 
 ### Production
 - Sentry captures every 5xx with correlation ID (ADR 0014, Layer 2).

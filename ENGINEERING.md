@@ -40,7 +40,9 @@ file per concern. Each seam is its own testable unit
 (`services/rag/mmr.py`, `services/rag/prompts.py`, `services/rag/
 expansion.py`). The tests run in 5 seconds without a live LLM. The
 critical-path benchmarks (`tests/benchmarks/test_mmr_reranking.py`)
-run in milliseconds and fail the build on 25% regressions.
+run in milliseconds. CI is wired to fail the build on a 25% regression,
+but the gate is inactive until a baseline is committed:
+`tests/benchmarks/baseline.json` is gitignored, so the check skips.
 
 ### What I gave up
 
@@ -96,9 +98,11 @@ multi-tenancy.
   precision on its 52-question dataset (offline run, 2026-12-10), but
   offline mode substitutes each question's ground-truth passage for
   the retrieved chunks, so that number validates the dataset and the
-  token-overlap metrics, not pgvector itself. The bottleneck is prompt
-  quality and re-ranking, not the raw vector search — the HNSW index
-  serves the top-20 from 100k chunks in under 50ms p95.
+  token-overlap metrics, not pgvector itself. I expect the bottleneck
+  to be prompt quality and re-ranking rather than raw vector search,
+  but I haven't measured it yet: the search returns the top 10 chunks
+  by cosine distance, and p95 < 50ms at 100k chunks is the pass
+  threshold in `scripts/bench_vector_search.py`, with no recorded run.
 
 ### What I gave up
 

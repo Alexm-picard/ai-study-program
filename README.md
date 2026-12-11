@@ -124,7 +124,7 @@ sequenceDiagram
     A->>R: GET semantic cache (cosine ≥ 0.92)
     alt cache hit
         R-->>A: cached answer
-        A-->>U: answer + sources (< 10 ms)
+        A-->>U: answer + sources
     else cache miss
         A->>C: embed question → 1024-dim vector
         C-->>A: vector
@@ -298,10 +298,17 @@ DIRECT_DATABASE_URL=postgresql://... python -m alembic revision -m "description"
 | Backend line coverage | **86.89%** of `api/`, `services/`, `workers/`, `models/` (enforced floor: 75%) | Unit + property suite on Python 3.11, as of 2026-12-10 |
 | Offline eval: context precision | **0.981** | 52 questions, ground-truth passages stand in for retrieval, token-overlap scoring; run 2026-12-10 ([result](eval/results/eval_offline_20261211_001155.json)) |
 | Offline eval: answer faithfulness | **0.984** | Same run; token-overlap heuristic, not an LLM judge |
-| API p95 latency (cached) | **< 10 ms** | Semantic cache hit path |
-| API p95 latency (cold) | **< 800 ms** | Includes embedding + pgvector search + LLM |
-| Vector search p95 | **< 50 ms** | HNSW index at 100k chunks (benchmarked) |
-| Perf regression gate | **25%** | `tests/benchmarks/` + `scripts/check_benchmarks.py` fails CI on regression |
+
+### Latency targets (not yet measured)
+
+These are thresholds. No recorded run in the repo measures them yet.
+
+| Target | Value | Defined in | Status |
+|--------|-------|------------|--------|
+| `/study/query` p95, cache miss (embedding + pgvector + LLM) | ≤ 800 ms | [`docs/SLO.md`](docs/SLO.md) §1; gate in [`load-test.yml`](.github/workflows/load-test.yml) | No recorded result. The nightly load test last ran 2026-07-18 and GitHub has since disabled it for inactivity; its gate checks the aggregate p95 of `/health` + `/study/query`, so it does not isolate this path |
+| `/study/query` p95, semantic-cache hit | < 10 ms | Not defined in any SLO or benchmark | Unverified |
+| Vector search p95, HNSW index at 100k chunks | < 50 ms | Pass threshold printed by [`scripts/bench_vector_search.py`](scripts/bench_vector_search.py) (`make bench`) | No benchmark output recorded |
+| Benchmark regression gate | Fail CI when a benchmark is > 25% slower than baseline | [`scripts/check_benchmarks.py`](scripts/check_benchmarks.py), CI `benchmarks` job | Inactive: `tests/benchmarks/baseline.json` is gitignored, so CI finds no baseline and the check exits 0 |
 
 ---
 
@@ -362,7 +369,7 @@ Backend test tiers (counts from `pytest --collect-only -q` as of 2026-12-10; 1,3
 - **Property** (Hypothesis): 10 tests for SM-2 algorithm invariants (EF ≥ 1.3, monotonic intervals) + MMR rerank invariants.
 - **Benchmarks** (pytest-benchmark): 8 tests over the MMR reranker, SM-2 scheduler, and output sanitiser. See `tests/benchmarks/`.
 - **Contract** (Schemathesis): OpenAPI schema conformance on every PR.
-- **Nightly load** (Locust): 100 concurrent users, 2-minute run — SLA gate: p95 < 800 ms, error rate < 1%.
+- **Nightly load** (Locust): 100 concurrent users, 2-minute run — SLA gate: p95 < 800 ms, error rate < 1%. The workflow last ran 2026-07-18; GitHub has disabled it for inactivity.
 
 ---
 

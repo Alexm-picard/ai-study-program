@@ -21,7 +21,7 @@ A 21-second animated walkthrough, built in HyperFrames from the app's own compon
 
 [![StudyForesight demo — click to play](demo/demo.jpg)](demo/demo.mp4)
 
-**[▶ Get the video](https://github.com/Alexm-picard/ai-study-program/raw/main/demo/demo.mp4)** — 1080p, 21s, with sound (2.1 MB MP4; GitHub serves it as a download, so open it in your player).
+**[▶ Get the video](https://github.com/Alexm-picard/studyforesight/raw/main/demo/demo.mp4)** — 1080p, 21s, with sound (2.1 MB MP4; GitHub serves it as a download, so open it in your player).
 
 The HyperFrames composition that produced it, plus the brief behind it, is in [`demo/`](demo/).
 
@@ -298,8 +298,8 @@ cd frontend && npm install && npm run dev
 ### 1. Clone and start infrastructure
 
 ```bash
-git clone https://github.com/Alexm-picard/ai-study-program
-cd ai-study-program
+git clone https://github.com/Alexm-picard/studyforesight
+cd studyforesight
 docker compose up -d postgres redis   # Postgres (pgvector) + Redis only
 ```
 

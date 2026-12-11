@@ -4,9 +4,12 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-# Load .env from the project root (one level up from alembic/)
+# Load .env from the project root (one level up from alembic/).
+# ``override=False`` so an explicit DIRECT_DATABASE_URL wins over .env. With
+# override=True, a migration aimed at a local or test database silently ran
+# against whatever .env pointed at, production included.
 _env_path = Path(__file__).resolve().parent.parent / ".env"
-load_dotenv(dotenv_path=_env_path, override=True)
+load_dotenv(dotenv_path=_env_path, override=False)
 
 from sqlalchemy import engine_from_config, pool
 

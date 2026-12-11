@@ -13,7 +13,8 @@ test.describe('Landing page', () => {
   });
 
   test('renders the StudyForesight brand name', async ({ page }) => {
-    await expect(page.getByText('StudyForesight')).toBeVisible();
+    // The brand appears in several places (nav, hero, footer); check the first.
+    await expect(page.getByText('StudyForesight').first()).toBeVisible();
   });
 
   test('has a sign-up or get-started CTA', async ({ page }) => {

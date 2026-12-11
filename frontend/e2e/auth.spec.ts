@@ -4,7 +4,8 @@
  * Verifies that:
  *  - Unauthenticated users land on the home/login page
  *  - The marketing landing page is publicly accessible
- *  - Protected routes redirect to login
+ *  - Protected routes send logged-out users to the landing page (`/`),
+ *    matching `ProtectedRoute`'s `<Navigate to="/" replace />`
  *
  * NOTE: Full sign-in with real Clerk credentials is not tested here because
  * it requires live Clerk secrets. These tests validate the routing and
@@ -22,33 +23,33 @@ test.describe('Authentication routing', () => {
     await expect(page).not.toHaveURL(/\/login/);
   });
 
-  test('protected route /dashboard redirects to login when unauthenticated', async ({
+  test('protected route /dashboard redirects to the landing page when unauthenticated', async ({
     page,
   }) => {
     await page.goto('/dashboard');
-    // Clerk's <ProtectedRoute> should redirect to login
-    await expect(page).toHaveURL(/\/(login|sign-in)/i, { timeout: 10_000 });
+    // <ProtectedRoute> redirects logged-out users to the landing page
+    await expect(page).toHaveURL((url) => url.pathname === '/', { timeout: 10_000 });
   });
 
-  test('protected route /documents redirects to login when unauthenticated', async ({
+  test('protected route /documents redirects to the landing page when unauthenticated', async ({
     page,
   }) => {
     await page.goto('/documents');
-    await expect(page).toHaveURL(/\/(login|sign-in)/i, { timeout: 10_000 });
+    await expect(page).toHaveURL((url) => url.pathname === '/', { timeout: 10_000 });
   });
 
-  test('protected route /flashcards redirects to login when unauthenticated', async ({
+  test('protected route /flashcards redirects to the landing page when unauthenticated', async ({
     page,
   }) => {
     await page.goto('/flashcards');
-    await expect(page).toHaveURL(/\/(login|sign-in)/i, { timeout: 10_000 });
+    await expect(page).toHaveURL((url) => url.pathname === '/', { timeout: 10_000 });
   });
 
-  test('protected route /study redirects to login when unauthenticated', async ({
+  test('protected route /study redirects to the landing page when unauthenticated', async ({
     page,
   }) => {
     await page.goto('/study');
-    await expect(page).toHaveURL(/\/(login|sign-in)/i, { timeout: 10_000 });
+    await expect(page).toHaveURL((url) => url.pathname === '/', { timeout: 10_000 });
   });
 
   test('login page renders sign-in form', async ({ page }) => {

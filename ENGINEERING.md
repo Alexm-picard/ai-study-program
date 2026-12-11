@@ -13,13 +13,14 @@ gave up**, and **how I'd revisit it if the constraints changed**.
 
 ### What I chose
 
-A ~400-LOC pipeline in `services/rag/` that composes:
+A 900-line pipeline in `services/rag/` (five files) that composes:
 
-1. Semantic cache check (Redis, cosine ≥ 0.92 on query embedding)
+1. Semantic cache check (Redis: exact match on the question first, then
+   cosine ≥ 0.95 on the query embedding)
 2. Query embedding via Cloudflare Workers AI (bge-large-en-v1.5, 1024-dim)
 3. Optional query expansion (LLM rewrites + batched embeddings)
 4. pgvector cosine similarity search with `LEAST()` over expanded vectors
-5. MMR re-ranking (NumPy vectorised, not the Python for-loop everyone ships)
+5. MMR re-ranking on embedding cosine (NumPy for the similarity math)
 6. Prompt construction with role-separated system/user + sealed untrusted blocks
 7. LLM call via async httpx → llama-3.1-8b-instruct
 8. Output sanitisation (strips system-prompt echoes)
@@ -234,8 +235,8 @@ without requiring me to enumerate attack strings.
 
 ### What I gave up
 
-- **Nothing I miss.** The layer is 119 lines of prompt construction
-  and regex. 13 defensive tests cover the refusal cases I most care
+- **Nothing I miss.** The layer is one 226-line file of prompt
+  construction and regex. 13 defensive tests cover the refusal cases I most care
   about.
 
 ### When I'd revisit

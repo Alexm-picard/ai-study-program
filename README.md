@@ -87,7 +87,7 @@ C4Container
     System_Boundary(sf, "StudyForesight") {
         Container(frontend, "React SPA", "React 19 / Vite / TypeScript", "Study UI, document library, flashcard review, collaborative editor")
         Container(api, "FastAPI Backend", "Python 3.11 / FastAPI / SQLAlchemy", "REST API: auth, document ingestion, RAG, SRS, analytics")
-        Container(worker, "Document Worker", "Python (BackgroundTasks / QStash)", "Text extraction, chunking, embedding, preview generation")
+        Container(worker, "Document Worker", "Python (FastAPI BackgroundTasks)", "Text extraction, chunking, embedding, preview generation")
         ContainerDb(postgres, "Postgres + pgvector", "Supabase Postgres 15", "Users, documents, chunks (1024-dim embeddings), flashcards, sessions")
         ContainerDb(redis, "Redis", "Upstash Redis", "Semantic cache, rate limiting, idempotency keys")
         Container(storage, "Object Storage", "Supabase Storage", "Raw uploaded files (private bucket)")
@@ -95,7 +95,7 @@ C4Container
 
     System_Ext(clerk, "Clerk", "Auth & user management (JWKS RS256)")
     System_Ext(cloudflare, "Cloudflare Workers AI", "bge-large-en-v1.5 embeddings + llama-3.1-8b-instruct inference")
-    System_Ext(qstash, "Upstash QStash", "Durable async queue for document processing")
+    System_Ext(qstash, "Upstash QStash", "Optional external producer of signed processing requests (ADR-0015)")
 
     Rel(user, frontend, "Uses", "HTTPS")
     Rel(frontend, api, "API calls", "HTTPS / JSON + JWT")
@@ -103,7 +103,6 @@ C4Container
     Rel(api, postgres, "Reads/Writes", "SQLAlchemy / pgvector")
     Rel(api, redis, "Cache & rate-limit", "TLS")
     Rel(api, storage, "Upload/Download", "HTTPS")
-    Rel(api, qstash, "Enqueue job", "HTTPS")
     Rel(api, clerk, "JWKS verification", "HTTPS")
     Rel(worker, cloudflare, "Embed text + generate", "HTTPS")
     Rel(worker, postgres, "Write chunks", "SQLAlchemy")
@@ -121,16 +120,16 @@ sequenceDiagram
     participant C as Cloudflare AI
 
     U->>A: POST /study/query {question}
-    A->>R: GET semantic cache (cosine ≥ 0.92)
+    A->>R: exact-match, then semantic cache (cosine ≥ 0.95)
     alt cache hit
         R-->>A: cached answer
         A-->>U: answer + sources
     else cache miss
         A->>C: embed question → 1024-dim vector
         C-->>A: vector
-        A->>P: SELECT chunks ORDER BY embedding <=> $vec LIMIT 20
-        P-->>A: top-20 chunks
-        A->>A: MMR rerank (Jaccard dedup) → top-5
+        A->>P: SELECT chunks ORDER BY embedding <=> $vec LIMIT 10
+        P-->>A: top-10 chunks
+        A->>A: MMR rerank (embedding cosine) → top-5
         A->>C: llama-3.1-8b-instruct (system + context + question)
         C-->>A: answer text
         A->>R: SET cache (TTL 3600s)
@@ -146,9 +145,9 @@ POST /documents/upload
   → Supabase Storage upload
   → BackgroundTask: process_document()
       ├── TextExtractor  (PDF → pypdf, IMAGE → RapidOCR, AUDIO → Whisper, DOCX → python-docx)
-      ├── TextChunker    (SEMANTIC_PARAGRAPH for text, FIXED_SIZE for OCR/audio)
+      ├── TextChunker    (FIXED_SIZE for PDF/OCR/audio; TXT/DOCX strategy assigned per user by A/B test)
       ├── EmbeddingGenerator  (Cloudflare Workers AI bge-large-en-v1.5, 1024-dim)
-      ├── pgvector upsert  (GiST index for similarity search)
+      ├── pgvector upsert  (HNSW index, cosine ops)
       └── Preview generation  (thumbnail/HTML/waveform stored as JSONB)
 ```
 
@@ -158,7 +157,7 @@ POST /documents/upload
 POST /study/query
   → Semantic cache check  (Redis, cosine similarity threshold)
   → Embed question  →  pgvector similarity search
-  → MMR reranking  (Maximal Marginal Relevance, Jaccard deduplication)
+  → MMR reranking  (Maximal Marginal Relevance on embedding cosine; Jaccard fallback when embeddings are missing)
   → LLM call  (Cloudflare llama-3.1-8b-instruct)
   → Cache store + analytics
   → Return: answer + source chunks + follow-up questions + flashcard suggestions
@@ -217,7 +216,7 @@ Benchmarked across 5 documents from 5 domains:
 | `SLIDING_WINDOW` | 1.0 | 232.8 | 0.148 | 0.095 |
 | `SEMANTIC_PARAGRAPH` | 4.4 | 52.9 | **0.169** | 0.120 |
 
-`SEMANTIC_PARAGRAPH` achieves the highest intra-chunk coherence (tighter topic focus). `FIXED_SIZE` has the cleanest chunk boundaries. The production pipeline uses `SEMANTIC_PARAGRAPH` for structured text and `FIXED_SIZE` for OCR/audio where paragraph structure is absent.
+`SEMANTIC_PARAGRAPH` achieves the highest intra-chunk coherence (tighter topic focus). `FIXED_SIZE` has the cleanest chunk boundaries. The production pipeline uses `FIXED_SIZE` for PDF, OCR and audio text; TXT/DOCX uploads get `FIXED_SIZE`, `SLIDING_WINDOW` or `SEMANTIC_PARAGRAPH` from a deterministic per-user A/B assignment (`services/ab_testing.py`).
 
 ---
 
@@ -225,7 +224,7 @@ Benchmarked across 5 documents from 5 domains:
 
 | Area | Implementation |
 |------|---------------|
-| **Semantic caching** | Redis sorted sets, LRU eviction (200 entries/user), configurable similarity threshold |
+| **Semantic caching** | Redis: exact match on the question's SHA-256, then embedding similarity (default cosine ≥ 0.95); oldest-first eviction at 200 entries/user, 1 h TTL refreshed on each hit. Every key is namespaced by user UUID (`cache:{user_id}:…`, `cache:exact:{user_id}:…`), so lookups never read another user's entries; keys are not scoped by document or tutoring mode, and only uploads (not deletes or reprocessing) invalidate a user's cache |
 | **Circuit breaker** | CLOSED → OPEN → HALF_OPEN state machine wrapping LLM, embedding, and storage calls |
 | **A/B testing** | Deterministic hash-based variant assignment (no DB queries), PostHog outcome tracking |
 | **Rate limiting** | Per-user Redis sliding window; upload 10/hr, AI 60/min, default 100/min; 3× premium multiplier |
@@ -322,7 +321,7 @@ codebase a month earlier. Full audit in
 
 | Area | Before | After | Where |
 |------|--------|-------|-------|
-| **RLS coverage** | 4 tables enforced + 11 tracked gaps | 15 tables enforced, `_KNOWN_RLS_GAPS = frozenset()` | `alembic/versions/0007_rls_backfill.py` |
+| **RLS coverage** | 4 `user_id` tables (+ `chat_messages`) enforced, 11 tracked gaps | All 15 `user_id` tables (+ `chat_messages`) enforced, `_KNOWN_RLS_GAPS = frozenset()` | `alembic/versions/0007_rls_backfill.py`, `tests/integration/test_rls_coverage.py` |
 | **Data integrity** | No numeric/enum CHECK constraints | CHECKs on flashcards EF/interval/repetitions, users storage, budget amounts, tutoring_mode enum | `alembic/versions/0008_check_constraints.py` |
 | **Budget race** | Non-atomic check-then-charge (double-billing under concurrency) | Per-user Postgres advisory lock serialising check+charge | `services/budget_guard.py` + 6 regression tests |
 | **Idempotency** | Redis-only `SET NX` (fails open on eviction) | Two-tier: Redis fast path + Postgres `processed_messages` authoritative | `workers/idempotency.py` + `alembic/versions/0006_processed_messages.py` |

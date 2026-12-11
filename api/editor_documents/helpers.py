@@ -6,6 +6,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from api.editor_documents.schemas import CollaboratorOut, EditorDocOut, EditorDocSummary
+from models.database import rls_bypass
 from models.editor_document import EditorDocument
 from models.editor_document_collaborator import EditorDocumentCollaborator
 from models.user import User
@@ -48,12 +49,15 @@ def get_doc_with_access(
 
 
 def serialize_collaborators(doc: EditorDocument, db: Session) -> list[CollaboratorOut]:
-    collabs = (
-        db.query(EditorDocumentCollaborator, User)
-        .join(User, EditorDocumentCollaborator.user_id == User.user_id)
-        .filter(EditorDocumentCollaborator.doc_id == doc.doc_id)
-        .all()
-    )
+    doc_id = doc.doc_id
+    # Reads other users' emails; callers have already checked document access.
+    with rls_bypass(db):
+        collabs = (
+            db.query(EditorDocumentCollaborator, User)
+            .join(User, EditorDocumentCollaborator.user_id == User.user_id)
+            .filter(EditorDocumentCollaborator.doc_id == doc_id)
+            .all()
+        )
     return [
         CollaboratorOut(
             collaborator_id=str(c.collaborator_id),

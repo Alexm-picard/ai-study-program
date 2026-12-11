@@ -16,7 +16,7 @@ from api.editor_documents.schemas import (
     ShareLinkResponse,
     UpdatePermissionRequest,
 )
-from models.database import get_db
+from models.database import get_db, rls_bypass
 from models.editor_document_collaborator import EditorDocumentCollaborator
 from models.user import User
 
@@ -38,7 +38,8 @@ async def invite_collaborator(
             status_code=status.HTTP_403_FORBIDDEN, detail="Only the owner can invite collaborators"
         )
 
-    invitee = db.query(User).filter(User.email == body.email.lower().strip()).first()
+    with rls_bypass(db):
+        invitee = db.query(User).filter(User.email == body.email.lower().strip()).first()
     if not invitee:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="No user found with that email address"
@@ -178,11 +179,13 @@ async def get_doc_by_share_token(
 ) -> EditorDocOut:
     from models.editor_document import EditorDocument
 
-    doc = (
-        db.query(EditorDocument)
-        .filter(EditorDocument.share_token == share_token, EditorDocument.deleted_at.is_(None))
-        .first()
-    )
+    # The token is the authorisation: whoever holds it may open the document.
+    with rls_bypass(db):
+        doc = (
+            db.query(EditorDocument)
+            .filter(EditorDocument.share_token == share_token, EditorDocument.deleted_at.is_(None))
+            .first()
+        )
     if not doc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invalid share link")
 

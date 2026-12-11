@@ -100,39 +100,16 @@ jobs:
         # expiry and cite the tracking issue.
         #
         # Current ignores:
-        #   PYSEC-2022-42974 — expires 2026-07-01
-        #     ecdsa side-channel; no patched release available upstream
-        #     (https://github.com/tlsfuzzer/python-ecdsa/issues/371).
-        #   CVE-2025-71176 — expires 2026-10-01
-        #     pytest vuln; fix is in pytest 9.0.3 which requires jumping
-        #     two major versions. pytest-asyncio==0.23.3 is not yet
-        #     compatible. Revisit when pytest-asyncio publishes a 9.x-
-        #     compatible release OR when the test suite is migrated off
-        #     any deprecated pytest APIs. Dev-only dependency (not
-        #     shipped in the prod image); exploit surface is limited to
-        #     CI runners executing the test suite.
-        #   CVE-2025-62727 — expires 2026-08-01
-        #     starlette vuln; fix is in 0.49.1 but fastapi==0.119.1 pins
-        #     starlette<0.49.0. Bumping fastapi to a 0.49-compatible
-        #     release is a non-trivial API-surface upgrade that deserves
-        #     its own PR with full schemathesis re-run. Tracked as
-        #     follow-up: upgrade fastapi → starlette together.
-        #   PYSEC-2022-42969 — expires 2026-11-01
-        #     `py` library ReDoS in py.path.svnwc Subversion parsing.
-        #     The `py` package is unmaintained — no fix release will
-        #     ship (last release 2022, repo archived). Pulled in only
-        #     as a transitive of `interrogate` (dev-only docstring
-        #     coverage tool), and the vulnerable code path (SVN working
-        #     copy parsing) is never executed by our toolchain. Revisit
-        #     if interrogate drops the py dependency or we switch to a
-        #     different coverage linter.
+        #   CVE-2025-71176 — expires 2027-03-01 (bumped from 2026-10-01)
+        #     pytest vuln (reported by pip-audit as PYSEC-2026-1845); fix is
+        #     in pytest 9.0.3, a two-major-version jump that also needs a
+        #     pytest-asyncio upgrade. Dev-only dependency (not shipped in the
+        #     prod image); exploit surface is limited to CI runners executing
+        #     the test suite. Follow-up: upgrade the test stack to pytest 9.
         run: |
           pip install pip-audit
           pip-audit \
-            --ignore-vuln PYSEC-2022-42974 \
-            --ignore-vuln CVE-2025-71176 \
-            --ignore-vuln CVE-2025-62727 \
-            --ignore-vuln PYSEC-2022-42969
+            --ignore-vuln CVE-2025-71176
 
       - name: Run unit tests
         env:
@@ -170,7 +147,9 @@ jobs:
           REDIS_URL: redis://localhost:6379
           SECRET_KEY: ci-test-secret-key-do-not-use-in-prod-xx
         run: |
-          pip install schemathesis
+          # Schemathesis 4.x: Starlette 1.x rules out the 3.x line. Pinned to
+          # the major version so a future CLI change can't break this step.
+          pip install "schemathesis>=4.35,<5"
           # Start the API in the background against the test database
           uvicorn api.main:app --host 0.0.0.0 --port 8001 &
           sleep 3
@@ -178,17 +157,12 @@ jobs:
           # only unauthenticated paths (health, ready, root) for schema conformance.
           # Full authenticated contract testing requires test Clerk credentials —
           # tracked in ADR 0006 as future work.
-          # FastAPI ≥0.100 emits OpenAPI 3.1; older Schemathesis requires
-          # the experimental flag to load it. --endpoint is a regex, so
+          # 4.x loads OpenAPI 3.1 natively. The path filter is a regex, so
           # anchor it — a bare "/" matches every path.
           schemathesis run http://localhost:8001/openapi.json \
-            --experimental=openapi-3.1 \
             --checks all \
-            --validate-schema true \
-            --hypothesis-max-examples 20 \
-            --endpoint '^/health$' \
-            --endpoint '^/ready$' \
-            --endpoint '^/$'
+            --max-examples 20 \
+            --include-path-regex '^/(health|ready)?$'
 
       - name: Docstring coverage (interrogate)
         # Floor configured in pyproject.toml [tool.interrogate]. Currently

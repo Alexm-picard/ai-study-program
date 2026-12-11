@@ -1,15 +1,13 @@
-# brag-output
+# demo
 
 The launch/demo video for StudyForesight and everything used to build it.
 
 | Path | What it is |
 |------|------------|
-| `brag.mp4` | The rendered video — 1920×1080, H.264/AAC, 21.6s. |
-| `brag.jpg` | Poster frame, used as the thumbnail in the root `README.md`. |
-| `share-copy.txt` | Short launch copy to pair with the video when sharing it. |
-| `brag-plan.md` | The creative plan — angle, hook, scene beats, palette pulled from the real app. |
+| `demo.mp4` | The rendered video — 1920×1080, H.264/AAC, 21.6s. |
+| `demo.jpg` | Poster frame, used as the thumbnail in the root `README.md`. |
 | `composition-brief.md` | The build brief handed to the composition. |
-| `composition/` | The [HyperFrames](https://hyperframes.heygen.com) project that renders `brag.mp4`. |
+| `composition/` | The [HyperFrames](https://hyperframes.heygen.com) project that renders `demo.mp4`. |
 
 Every frame is built from the real app's own design tokens
 (`frontend/src/features/shared/retroTokens.ts` and `frontend/src/index.css`), so the

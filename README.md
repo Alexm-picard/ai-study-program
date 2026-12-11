@@ -10,11 +10,11 @@ An AI-powered study platform that turns documents into knowledge. Upload a PDF, 
 
 A 21-second tour of the real app: a PDF lands in the drop zone, walks `PENDING → PROCESSING → Ready`, the tutor answers a question and cites the page it came from, then a generated flashcard gets graded and the due count ticks down.
 
-[![StudyForesight demo — click to play](brag-output/brag.jpg)](brag-output/brag.mp4)
+[![StudyForesight demo — click to play](demo/demo.jpg)](demo/demo.mp4)
 
-**[▶ Get the video](https://github.com/Alexm-picard/ai-study-program/raw/main/brag-output/brag.mp4)** — 1080p, 21s, with sound (2.1 MB MP4; GitHub serves it as a download, so open it in your player).
+**[▶ Get the video](https://github.com/Alexm-picard/ai-study-program/raw/main/demo/demo.mp4)** — 1080p, 21s, with sound (2.1 MB MP4; GitHub serves it as a download, so open it in your player).
 
-The HyperFrames composition that produced it, plus the plan and brief behind it, is in [`brag-output/`](brag-output/).
+The HyperFrames composition that produced it, plus the brief behind it, is in [`demo/`](demo/).
 
 ---
 

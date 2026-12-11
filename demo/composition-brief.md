@@ -1,16 +1,16 @@
 # Hyperframes Composition Brief: StudyForesight
 
 ## Objective
-Create a short launch-style brag video for StudyForesight — an AI study platform that turns any uploaded document into spaced-repetition flashcards and a source-citing AI tutor.
+Create a short launch-style demo video for StudyForesight — an AI study platform that turns any uploaded document into spaced-repetition flashcards and a source-citing AI tutor.
 
 ## Output
-- Composition directory: `brag-output/composition/`
-- Rendered video: `brag-output/brag.mp4`
+- Composition directory: `demo/composition/`
+- Rendered video: `demo/demo.mp4`
 - Format: landscape — 1920x1080
 - Duration: 21.6s
 
 ## Source Material
-- Project root: `/Users/alexpicard/studyforesight`
+- Project root: the repository root
 - Primary files read:
   - `frontend/src/pages/Landing.tsx` (page composition order)
   - `frontend/src/features/landing/Hero.tsx` (hero headline, sticky notes, hole punch, index card, paper clip)
@@ -48,7 +48,7 @@ Create a short launch-style brag video for StudyForesight — an AI study platfo
 - Tone preset: `app-store`
 - Creative direction: a warm handmade study-desk product film — paper, tape and ink doing the job of a slick SaaS promo
 - Interpretation: clean, feature-forward, confident. Crisp slides and deals; no chaos. **Motion must be physical, not digital** — paper slides, cards land and settle, tape presses, a stamp hits. No glitch, no neon, no scale-bounce, no tech-y glow. Title case, medium weight, generous space. The product is treated as completely real.
-- Angle: This product is dressed as a handmade study desk, not a SaaS dashboard. Every surface in the real app is cream ruled notebook paper with a red margin line, hole punches, index cards held by paper clips, and yellow sticky notes fixed with tape. So the video *is* a desk. The brag is that something this technically serious — pgvector RAG, SM-2 scheduling, cited retrieval — looks and feels like your own notebook.
+- Angle: This product is dressed as a handmade study desk, not a SaaS dashboard. Every surface in the real app is cream ruled notebook paper with a red margin line, hole punches, index cards held by paper clips, and yellow sticky notes fixed with tape. So the video *is* a desk. The point is that something this technically serious — pgvector RAG, SM-2 scheduling, cited retrieval — looks and feels like your own notebook.
 - Hook: notebook paper rules itself in, `Study Smarter` writes on in handwritten ink, then a taped yellow sticky note slams down carrying `Not Harder.` with the app's real red highlight stripe.
 - Outro / punchline: one giant yellow sticky tapes itself to the centre of the paper — `StudyForesight` / `Start remembering.`
 - Avoid:
@@ -73,7 +73,7 @@ Exact values from `frontend/src/features/shared/retroTokens.ts` and `frontend/sr
 - Visual references from the project: notebook paper (cream + 32px blue rules + red margin + hole punches down the left edge), taped sticky notes at ±1.5-4°, ruled index cards with paper clips, dashed upload drop zone with navy circular icon, worksheet chat card with red margin line and navy-bordered AI block.
 
 ## Storyboard
-Use the storyboard in `brag-output/brag-plan.md` as the creative contract.
+The full storyboard was a working file and is not kept in the repo; the scene summary below is the record of it.
 
 Scene summary:
 1. **Hook — Study Smarter, Not Harder** — 3.2s (0.0-3.2) — paper rules in, `Study Smarter` writes on, taped yellow sticky slams in at 1.60s with `Not Harder.` and the red highlight stripe. Both lines must be readable.
@@ -83,7 +83,7 @@ Scene summary:
 5. **Spaced repetition, running** — 2.4s (16.4-18.8) — `Again Hard Good Easy` row slides up as one scannable set; cursor taps `Good` at 17.91s; card flies off, next slides in, `Due today 24 → 23` ticks (24→23, not 12→11: Kalam's `1` is a bare stroke and `11` read as a quote mark).
 6. **Outro — Start remembering.** — 2.8s (18.8-21.6) — desk clears; large yellow sticky tapes down at centre at 20.02s with `StudyForesight` / `Start remembering.` / fine-print CTA subline. Holds still to 21.6s.
 
-Per-scene reading holds are specified in `brag-plan.md` and must be respected — every required line clears its floor (short label ≥0.8s settled; sentence ≥0.3s/word). Keep entrances snappy (0.3-0.6s) and then hold.
+Per-scene reading holds were specified in the storyboard and must be respected — every required line clears its floor (short label ≥0.8s settled; sentence ≥0.3s/word). Keep entrances snappy (0.3-0.6s) and then hold.
 
 ## Audio
 - Audio role: warm bed with motion-matched paper and card accents
@@ -112,21 +112,21 @@ Per-scene reading holds are specified in `brag-plan.md` and must be respected �
   - outro sticky → `impact/impactBell_heavy_004.ogg` @ ~0.55 (warm, 0.30s)
 - SFX analysis guidance: `<skill-dir>/assets/sfx/sfx-analysis.md` / `.json`. Prefer low/medium HF risk for anything repeated. The citation stamp must remain the loudest single cue; the outro must not exceed it.
 - Exact SFX choice: Hyperframes should confirm filenames, timestamps, density, and volume against the implemented animation.
-- Audio files: copy the chosen music and SFX into `brag-output/composition/assets/`.
+- Audio files: copy the chosen music and SFX into `demo/composition/assets/`.
 
 ## Hyperframes Instructions
-Load the composition-building Hyperframes domain skills — `hyperframes-core` (composition contract + `data-*` timing), `hyperframes-animation` (motion), `hyperframes-creative` (design spec, beats, audio-reactive), `hyperframes-keyframes` (seek-safe keyframes), and `hyperframes-cli` (lint/check/render). /brag is its own workflow: do not enter the `hyperframes` entry-point intent interview and do not route into its generic promo / launch-video workflow. Prefer native Hyperframes conventions over anything in `/brag`.
+Load the composition-building Hyperframes domain skills — `hyperframes-core` (composition contract + `data-*` timing), `hyperframes-animation` (motion), `hyperframes-creative` (design spec, beats, audio-reactive), `hyperframes-keyframes` (seek-safe keyframes), and `hyperframes-cli` (lint/check/render). This brief is its own workflow: do not enter the `hyperframes` entry-point intent interview and do not route into its generic promo / launch-video workflow. Prefer native Hyperframes conventions over anything in this brief.
 
 Requirements:
 - Show at least one real UI, copy, or visual element from the source project. (This brief specifies many — the drop zone, the flashcard, the cited answer, and the grade row are all real.)
-- Keep all text readable in the final render; honour the per-scene reading holds in `brag-plan.md`.
+- Keep all text readable in the final render; honour the per-scene reading holds.
 - Keep the video within 15-25 seconds (target 21.6s).
 - Include the planned music/SFX layer.
-- Treat `/brag` audio notes as guidance, not a fixed cue sheet. Confirm SFX after the visual animation exists.
+- Treat the audio notes above as guidance, not a fixed cue sheet. Confirm SFX after the visual animation exists.
 - Treat music cue metadata as optional timing hints; ignore cues that hurt readability, pacing, or the product story.
 - Major reveals may move toward nearby strong cues within ~0.15s; smaller entrances may align to nearby beats within ~0.10s. Use 2-3 strong-cue locks, marked `// beat-locked`. Mark sequential reveals `// beat-grid`.
 - Use SFX to support motion and interaction; restraint over density.
 - Honour the music fade-out and the Scene 4 dip.
 - Wire at least one visual element to per-frame audio data for a subtle audio-reactive treatment, per `hyperframes-creative`. Avoid waveform/equalizer visuals, particles, strobing, or heavy pulsing.
 - Use local assets for audio and any runtime dependencies; never absolute paths.
-- Run `hyperframes check` before render — it is brag's single gate.
+- Run `hyperframes check` before render — it is the single gate.

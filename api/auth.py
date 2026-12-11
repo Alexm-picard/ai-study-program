@@ -204,11 +204,10 @@ async def get_current_user(
     if not clerk_user_id:
         raise credentials_exception
 
-    # Pre-auth bootstrap: ``users`` has FORCE ROW LEVEL SECURITY (migration
-    # 0007), so queries without ``app.current_user_id`` return zero rows —
-    # but we don't have the user's UUID yet. ``rls_bypass`` toggles
-    # ``row_security`` off for this transaction only; the ``set_rls_user``
-    # call below re-scopes every subsequent transaction on this session.
+    # Pre-auth bootstrap: ``users`` is RLS-protected (migration 0007), but we
+    # don't have the user's UUID to scope the query with yet. ``rls_bypass``
+    # keeps this lookup on the connecting role; the ``set_rls_user`` call
+    # below scopes this transaction and every later one on the session.
     # Reads go through UserRepository; the write path stays inline because
     # the service owns its own commit boundary here.
     repo = UserRepository(db)

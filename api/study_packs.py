@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from api.auth import get_current_user
-from models.database import get_db
+from models.database import get_db, rls_bypass
 from models.study_pack import PackMembership, StudyPack
 from models.user import User
 from services.study_pack_service import (
@@ -76,14 +76,17 @@ class PackOut(BaseModel):
 
 
 def _build_pack_out(pack: StudyPack, current_user: User, db: Session) -> PackOut:
-    current_streak, longest_streak, last_active = compute_pack_streak(pack, db)
-    memberships = db.query(PackMembership).filter(PackMembership.pack_id == pack.pack_id).all()
-    my_role = "member"
-    members: list[MemberOut] = []
-    for m in memberships:
-        if m.user_id == current_user.user_id:
-            my_role = m.role
-        members.append(MemberOut(**build_member_out(m, db)))
+    # Streaks and the member list read other members' activity and emails;
+    # callers have already checked membership.
+    with rls_bypass(db):
+        current_streak, longest_streak, last_active = compute_pack_streak(pack, db)
+        memberships = db.query(PackMembership).filter(PackMembership.pack_id == pack.pack_id).all()
+        my_role = "member"
+        members: list[MemberOut] = []
+        for m in memberships:
+            if m.user_id == current_user.user_id:
+                my_role = m.role
+            members.append(MemberOut(**build_member_out(m, db)))
     return PackOut(
         pack_id=str(pack.pack_id),
         name=pack.name,
@@ -231,7 +234,8 @@ async def refresh_streak(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="You are not a member of this study pack"
         )
-    current_streak, longest_streak, last_active = compute_pack_streak(pack, db)
+    with rls_bypass(db):
+        current_streak, longest_streak, last_active = compute_pack_streak(pack, db)
     pack.current_streak = current_streak
     pack.longest_streak = longest_streak
     pack.last_active_date = last_active

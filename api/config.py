@@ -22,6 +22,11 @@ class Settings(BaseSettings):
     # the SET commands that Alembic uses during schema migrations).
     direct_database_url: str = ""
     database_read_replica_url: str = ""  # Optional read replica
+    # Restricted Postgres role that authenticated requests run as, so RLS
+    # policies apply even when DATABASE_URL logs in as a BYPASSRLS role (as
+    # Supabase's ``postgres`` does). Set to "app_user" once migration 0011 is
+    # applied; empty leaves requests on the connecting role.
+    rls_db_role: str = ""
 
     # Supabase
     supabase_url: str = ""

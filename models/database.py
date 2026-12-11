@@ -1,6 +1,7 @@
 """Database connection and session management."""
 
 from sqlalchemy import create_engine, event, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import QueuePool
@@ -28,18 +29,43 @@ Base = declarative_base()
 
 
 # ---------------------------------------------------------------------------
-# Row-Level Security: per-transaction GUC setter.
+# Row-Level Security: per-transaction scope.
 #
-# Migration 0004 enabled FORCE ROW LEVEL SECURITY on user-scoped tables with
-# policies that read ``current_setting('app.current_user_id', true)::uuid``.
-# Without the GUC set, SELECTs return empty and writes raise — producing the
-# production 500s seen on authenticated endpoints.
+# Every user-scoped table has a ``user_isolation`` policy that reads
+# ``current_setting('app.current_user_id', true)::uuid``. Policies only apply
+# to roles that cannot bypass them, and Supabase's ``postgres`` login role has
+# BYPASSRLS, so setting the GUC is not enough on its own: the transaction must
+# also run as a restricted role (``settings.rls_db_role``, migration 0011).
 #
 # ``set_rls_user(session, user_id)`` tags the session with the authenticated
-# UUID and sets the GUC for the currently open transaction. The ``after_begin``
-# event listener then re-applies the GUC on any subsequent transaction started
-# on the same session (e.g. after a mid-request commit).
+# UUID and scopes the currently open transaction. The ``after_begin`` event
+# listener then re-applies the scope on any subsequent transaction started on
+# the same session (e.g. after a mid-request commit).
+#
+# Sessions that are never tagged (webhooks, workers, audit logging) stay on the
+# connecting role: they act for the system rather than for one user.
 # ---------------------------------------------------------------------------
+
+
+def _apply_scope(executor, uid: str) -> None:  # type: ignore[no-untyped-def]
+    """Set the acting user, and the restricted role if configured, for this transaction.
+
+    ``set_config(..., true)`` is ``SET LOCAL``: both settings revert when the
+    transaction ends, so they cannot leak through a pooled connection.
+    """
+    if settings.rls_db_role:
+        executor.execute(
+            text(
+                "SELECT set_config('app.current_user_id', :uid, true), "
+                "set_config('role', :role, true)"
+            ),
+            {"uid": uid, "role": settings.rls_db_role},
+        )
+        return
+    executor.execute(
+        text("SELECT set_config('app.current_user_id', :uid, true)"),
+        {"uid": uid},
+    )
 
 
 def set_rls_user(session: Session, user_id) -> None:
@@ -47,8 +73,7 @@ def set_rls_user(session: Session, user_id) -> None:
 
     - Stores the UUID in ``session.info`` so the ``after_begin`` hook re-applies
       it on every new transaction in this session.
-    - Calls ``set_config`` immediately so the *already-open* transaction (if any)
-      picks up the value too.
+    - Scopes the *already-open* transaction (if any) immediately too.
 
     Silent no-op on non-Postgres dialects (SQLite in tests) so nothing blows up.
     """
@@ -59,44 +84,35 @@ def set_rls_user(session: Session, user_id) -> None:
     if bind is None or bind.dialect.name != "postgresql":
         return
 
-    session.execute(
-        text("SELECT set_config('app.current_user_id', :uid, true)"),
-        {"uid": uid},
-    )
+    _apply_scope(session, uid)
 
 
 @event.listens_for(SessionLocal, "after_begin")
 def _apply_rls_guc(session: Session, transaction, connection) -> None:  # type: ignore[no-untyped-def]
-    """Re-apply the RLS GUC every time a fresh transaction begins on the session."""
+    """Re-apply the RLS scope every time a fresh transaction begins on the session."""
     if connection.dialect.name != "postgresql":
         return
     uid = session.info.get("current_user_id")
     if not uid:
         return
-    connection.execute(
-        text("SELECT set_config('app.current_user_id', :uid, true)"),
-        {"uid": uid},
-    )
+    _apply_scope(connection, uid)
 
 
 # ---------------------------------------------------------------------------
-# Pre-auth bypass window
+# Bypass window
 #
-# A handful of paths need to read/write user-scoped tables *before* any
-# authenticated user exists:
+# Two kinds of path need rows the acting user's policies hide:
 #
-#   * ``api.auth.get_current_user`` looks up ``users.clerk_user_id`` from
-#     the JWT ``sub`` claim. At that point there is no authenticated user
-#     UUID, so the ``app.current_user_id`` GUC cannot be set yet.
-#   * ``api.webhooks.clerk_webhook`` creates ``users`` rows in response to
-#     Clerk ``user.created`` events. No request-scoped user identity yet.
+#   * Pre-auth: ``api.auth.get_current_user`` looks up ``users`` by the JWT
+#     ``sub`` claim, and ``api.webhooks`` creates ``users`` rows, before any
+#     user UUID is known.
+#   * Deliberate cross-user reads, after the handler has authorised them:
+#     inviting a collaborator by email, opening a share link, listing
+#     collaborators' emails, and computing a study pack's shared streak.
 #
-# With migration 0007's FORCE ROW LEVEL SECURITY on ``users``, those
-# queries would return zero rows even to the ``postgres`` table owner.
-# ``rls_bypass`` toggles ``row_security`` off for the duration of the
-# block via ``SET LOCAL``, so it stays scoped to the current transaction
-# and can never leak out. Use sparingly — every call site should be
-# listed in the ADR-on-auth bootstrap.
+# ``rls_bypass`` returns to the connecting role for the block, then restores
+# the user's scope. Keep blocks small and free of commits: a commit starts a
+# new transaction, which ``after_begin`` scopes to the user again. Do not nest.
 # ---------------------------------------------------------------------------
 
 
@@ -111,29 +127,34 @@ class _RlsBypassCtx:
         bind = self._session.get_bind()
         if bind is None or bind.dialect.name != "postgresql":
             return self
-        # SET LOCAL scopes to the current transaction and reverts on commit
-        # or rollback automatically — no manual restore needed in __exit__.
-        self._session.execute(text("SET LOCAL row_security = off"))
+        if settings.rls_db_role:
+            self._session.execute(text("SELECT set_config('role', 'none', true)"))
+        else:
+            self._session.execute(text("SET LOCAL row_security = off"))
         self._applied = True
         return self
 
     def __exit__(self, exc_type, exc, tb) -> None:
-        # Intentional no-op: SET LOCAL is unset when the transaction ends.
-        # If the caller does multiple commits inside the block they must
-        # re-enter; that's loud at review time rather than silent at
-        # runtime, which is what we want for a bypass primitive.
+        # Without a restricted role there is nothing to restore: SET LOCAL
+        # ends with the transaction.
+        uid = self._session.info.get("current_user_id")
+        if not (self._applied and settings.rls_db_role and uid):
+            return None
+        try:
+            _apply_scope(self._session, uid)
+        except SQLAlchemyError:
+            # A failed transaction rejects every statement until rollback, and
+            # the next one is re-scoped by ``after_begin``. Only swallow this
+            # when the block already raised, so the original error surfaces.
+            if exc_type is None:
+                raise
         return None
 
 
 def rls_bypass(session: Session) -> _RlsBypassCtx:
-    """Temporarily disable RLS policy enforcement for ``session``.
+    """Run a block on the connecting role instead of the acting user's.
 
-    Only for pre-auth bootstrap paths where ``set_rls_user`` cannot yet
-    have a user_id to set. Runs ``SET LOCAL row_security = off`` so the
-    bypass is scoped to the current transaction; any later ``commit()``
-    restores enforcement automatically.
-
-    Usage::
+    For the paths listed above only. Usage::
 
         with rls_bypass(db):
             user = db.query(User).filter(User.clerk_user_id == sub).first()

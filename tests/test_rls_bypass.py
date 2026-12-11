@@ -11,6 +11,10 @@ integration test that requires a live Postgres (see ``tests/integration``).
 
 from unittest.mock import MagicMock
 
+import pytest
+from sqlalchemy.exc import SQLAlchemyError
+
+from api.config import settings
 from models.database import rls_bypass
 
 
@@ -82,3 +86,54 @@ def test_rls_bypass_handles_unbound_session():
         pass
 
     mock_session.execute.assert_not_called()
+
+
+def _postgres_session(user_id=None):
+    session = MagicMock()
+    session.get_bind.return_value.dialect.name = "postgresql"
+    session.info = {"current_user_id": user_id} if user_id else {}
+    return session
+
+
+def _statements(session):
+    return [str(call.args[0]) for call in session.execute.call_args_list]
+
+
+def test_bypass_leaves_and_restores_the_request_role(monkeypatch):
+    monkeypatch.setattr(settings, "rls_db_role", "app_user")
+    session = _postgres_session("u-1")
+
+    with rls_bypass(session):
+        assert "set_config('role', 'none', true)" in _statements(session)[-1]
+
+    assert "set_config('role', :role, true)" in _statements(session)[-1]
+    assert session.execute.call_args.args[1] == {"uid": "u-1", "role": "app_user"}
+
+
+def test_bypass_before_sign_in_has_nothing_to_restore(monkeypatch):
+    monkeypatch.setattr(settings, "rls_db_role", "app_user")
+    session = _postgres_session()
+
+    with rls_bypass(session):
+        pass
+
+    assert len(_statements(session)) == 1
+
+
+def test_bypass_surfaces_the_original_error_when_restore_also_fails(monkeypatch):
+    """An aborted transaction rejects the restore; the block's error must win."""
+    monkeypatch.setattr(settings, "rls_db_role", "app_user")
+    session = _postgres_session("u-1")
+
+    with pytest.raises(ValueError, match="from the block"), rls_bypass(session):
+        session.execute.side_effect = SQLAlchemyError("transaction is aborted")
+        raise ValueError("from the block")
+
+
+def test_bypass_raises_when_restore_fails_on_its_own(monkeypatch):
+    """Carrying on unscoped would silently widen access, so fail instead."""
+    monkeypatch.setattr(settings, "rls_db_role", "app_user")
+    session = _postgres_session("u-1")
+
+    with pytest.raises(SQLAlchemyError), rls_bypass(session):
+        session.execute.side_effect = SQLAlchemyError("connection lost")

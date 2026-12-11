@@ -128,3 +128,22 @@ def test_set_rls_user_accepts_uuid_or_str(uid):
     set_rls_user(session, uid)
 
     assert session.info["current_user_id"] == str(uid)
+
+
+def test_scope_also_switches_role_when_configured(monkeypatch):
+    """With RLS_DB_ROLE set, one statement sets both the user and the role."""
+    from api.config import settings
+    from models.database import set_rls_user
+
+    monkeypatch.setattr(settings, "rls_db_role", "app_user")
+    session = MagicMock()
+    session.info = {}
+    session.get_bind.return_value.dialect.name = "postgresql"
+
+    uid = uuid.uuid4()
+    set_rls_user(session, uid)
+
+    assert session.execute.call_count == 1
+    sql_stmt, params = session.execute.call_args[0]
+    assert "set_config('role', :role, true)" in str(sql_stmt)
+    assert params == {"uid": str(uid), "role": "app_user"}

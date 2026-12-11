@@ -191,17 +191,21 @@ Documents are indexed into pgvector for RAG retrieval alongside uploaded files.
 
 ## RAG Quality
 
-Evaluated on a 20-question dataset spanning 12 academic subjects (biology, CS, history, physics, chemistry, mathematics, and more). Metrics are computed without a live LLM using precision/recall/faithfulness scoring.
+One dataset: [`eval/dataset.json`](eval/dataset.json), 52 questions across 15 subjects (biology, computer science, history, physics, chemistry, mathematics, and more), each with a reference answer and the passage that supports it.
 
-| Metric | Score |
-|--------|-------|
-| Context Precision | **0.950** |
-| Context Recall | 0.617 |
-| Answer Faithfulness | **0.983** |
-| Answer Relevance | 0.333 |
-| **Overall** | **0.753** |
+**Method: offline mode (`make eval-offline`).** Retrieval and generation are both skipped. Each question's ground-truth passage stands in for the retrieved chunks and its reference answer stands in for the generated answer, then four token-overlap heuristics score the result. No LLM or embedding model is called. These scores check the dataset and the metric code and act as an upper bound; they are not a measurement of the live pipeline.
 
-Run `make eval-offline` to reproduce. Results are served live at `/eval/results` and displayed in the Eval Dashboard page.
+| Metric | Score | How it is computed ([`eval/metrics.py`](eval/metrics.py)) |
+|--------|-------|-----------------------------------------------------------|
+| Context Precision | **0.981** | Share of retrieved chunks whose token cosine with the question is > 0.1 |
+| Context Recall | 0.584 | Share of reference-answer tokens that appear in the retrieved chunks |
+| Answer Faithfulness | **0.984** | Share of answer sentences (> 3 words) whose token cosine with the context is > 0.15 |
+| Answer Relevance | 0.311 | Token cosine between the question and the answer |
+| **Overall** | **0.749** | 0.25 × precision + 0.25 × recall + 0.30 × faithfulness + 0.20 × relevance |
+
+Answer relevance is low because the metric is a set-overlap cosine, |Q∩A| / √(|Q|·|A|), and questions are much shorter than answers (median 9 vs 35 unique tokens), so even an answer that repeats every question word scores at most √(|Q|/|A|), which averages 0.50 on this dataset.
+
+Run on 2026-12-10: [`eval/results/eval_offline_20261211_001155.json`](eval/results/eval_offline_20261211_001155.json) (filename timestamp is UTC). The newest result is served at `/eval/results` and displayed in the Eval Dashboard page. `make eval-mock-llm` adds an embedding-relevance score and an LLM-as-judge faithfulness score, but both are computed by deterministic local stubs, not a model. `make eval` runs the same four metrics against the live pipeline; no live-run results are committed.
 
 ### Chunking Strategy Benchmark
 
@@ -226,7 +230,7 @@ Benchmarked across 5 documents from 5 domains:
 | **A/B testing** | Deterministic hash-based variant assignment (no DB queries), PostHog outcome tracking |
 | **Rate limiting** | Per-user Redis sliding window; upload 10/hr, AI 60/min, default 100/min; 3× premium multiplier |
 | **Budget guard** | Daily/monthly token cost limits, concurrent request cap, kill switch |
-| **Eval framework** | 52-question dataset, context precision/recall/faithfulness metrics, LLM-as-judge, offline + mock modes |
+| **Eval framework** | 52-question dataset across 15 subjects; four token-overlap metrics (context precision, context recall, faithfulness, relevance); offline, mock-LLM and live modes. An LLM-as-judge faithfulness hook exists (`eval/metrics.py:compute_llm_faithfulness`) but the runner only drives it with a deterministic stub |
 | **Distributed tracing** | Correlation IDs on every request; `/internal/trace/{id}` endpoint shows per-stage timing |
 | **Graceful shutdown** | Lifespan handler: closes DB pool + flushes metrics on SIGTERM |
 | **Structured logging** | JSON format via python-json-logger; `LOG_FORMAT=json` env var |
@@ -292,8 +296,8 @@ DIRECT_DATABASE_URL=postgresql://... python -m alembic revision -m "description"
 |--------|-------|-------------|
 | Backend tests | **1,322** = 1,264 unit + 10 property + 40 integration + 8 benchmarks | `pytest --collect-only -q`, as of 2026-12-10 |
 | Backend line coverage | **86.89%** of `api/`, `services/`, `workers/`, `models/` (enforced floor: 75%) | Unit + property suite on Python 3.11, as of 2026-12-10 |
-| RAG context precision | **0.950** | 20-question eval dataset, offline mode |
-| RAG answer faithfulness | **0.983** | LLM-as-judge scoring |
+| Offline eval: context precision | **0.981** | 52 questions, ground-truth passages stand in for retrieval, token-overlap scoring; run 2026-12-10 ([result](eval/results/eval_offline_20261211_001155.json)) |
+| Offline eval: answer faithfulness | **0.984** | Same run; token-overlap heuristic, not an LLM judge |
 | API p95 latency (cached) | **< 10 ms** | Semantic cache hit path |
 | API p95 latency (cold) | **< 800 ms** | Includes embedding + pgvector search + LLM |
 | Vector search p95 | **< 50 ms** | HNSW index at 100k chunks (benchmarked) |

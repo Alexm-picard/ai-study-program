@@ -92,8 +92,11 @@ multi-tenancy.
   scale, one Postgres to pay for. Pinecone's managed API and its
   $70/month starter tier would duplicate the cost and the on-call
   surface for a project at this scale.
-- **Search quality.** The eval harness in `eval/` shows 0.950 context
-  precision on a 20-question benchmark. The bottleneck is prompt
+- **Search quality.** The eval harness in `eval/` scores 0.981 context
+  precision on its 52-question dataset (offline run, 2026-12-10), but
+  offline mode substitutes each question's ground-truth passage for
+  the retrieved chunks, so that number validates the dataset and the
+  token-overlap metrics, not pgvector itself. The bottleneck is prompt
   quality and re-ranking, not the raw vector search — the HNSW index
   serves the top-20 from 100k chunks in under 50ms p95.
 

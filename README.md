@@ -29,8 +29,8 @@ The HyperFrames composition that produced it, plus the plan and brief behind it,
 ### 1. Clone and start infrastructure
 
 ```bash
-git clone https://github.com/your-username/studyforesight
-cd studyforesight
+git clone https://github.com/Alexm-picard/ai-study-program
+cd ai-study-program
 docker compose up -d        # starts Postgres (pgvector) + Redis
 ```
 

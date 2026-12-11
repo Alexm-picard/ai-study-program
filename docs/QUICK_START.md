@@ -14,8 +14,8 @@ Get the AI Study Platform running locally in 5 minutes.
 
 ```bash
 # Clone the repository
-git clone <repository-url>
-cd ai-study-platform
+git clone https://github.com/Alexm-picard/ai-study-program
+cd ai-study-program
 
 # Create virtual environment
 python -m venv venv

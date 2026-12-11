@@ -107,10 +107,10 @@ StudyForesight itself.
 
 ### Nightly
 - `load-test` workflow (`.github/workflows/load-test.yml`) runs Locust
-  against production with 100 users for 2 minutes (`/health` +
-  `/study/query`); an aggregate p95 > 800 ms or error rate > 1 % fails
-  the job. GitHub disabled its schedule for inactivity after the
-  2026-07-18 run.
+  against production with 100 users for 2 minutes; an aggregate p95 >
+  800 ms or error rate > 1 % fails the job. `/study/query` is skipped
+  unless a `LOCUST_AUTH_TOKEN` secret is set, so today it only measures
+  `/health` and does not test the `/study/query` targets above.
 
 ### Production
 - Sentry captures every 5xx with correlation ID (ADR 0014, Layer 2).

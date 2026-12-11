@@ -290,7 +290,8 @@ DIRECT_DATABASE_URL=postgresql://... python -m alembic revision -m "description"
 
 | Metric | Value | How measured |
 |--------|-------|-------------|
-| Backend test count | **1,284 unit + benchmarks** | pytest, ~87% coverage (enforced floor: 75%) |
+| Backend tests | **1,322** = 1,264 unit + 10 property + 40 integration + 8 benchmarks | `pytest --collect-only -q`, as of 2026-12-10 |
+| Backend line coverage | **86.89%** of `api/`, `services/`, `workers/`, `models/` (enforced floor: 75%) | Unit + property suite on Python 3.11, as of 2026-12-10 |
 | RAG context precision | **0.950** | 20-question eval dataset, offline mode |
 | RAG answer faithfulness | **0.983** | LLM-as-judge scoring |
 | API p95 latency (cached) | **< 10 ms** | Semantic cache hit path |
@@ -341,7 +342,7 @@ decisions and their tradeoffs in plain prose.
 ## Testing
 
 ```bash
-# Backend: 1,188 tests, 87% coverage
+# Backend: all 1,322 tests (integration tier needs Docker for testcontainers)
 pytest -x -q
 
 # Frontend: unit + accessibility tests
@@ -351,10 +352,11 @@ cd frontend && npm test
 cd frontend && npx playwright test
 ```
 
-Backend tests run in two tiers:
-- **Unit** (SQLite in-memory, fast): 1,188 tests, 87% coverage. Third-party SDKs stubbed at `sys.modules` level.
-- **Integration** (real Postgres + pgvector via testcontainers): covers document insert/query, flashcard SM-2 updates, cascade deletes, JSONB preview round-trips. See `tests/integration/`.
-- **Property** (Hypothesis): SM-2 algorithm invariants (EF ≥ 1.3, monotonic intervals) + MMR rerank invariants.
+Backend test tiers (counts from `pytest --collect-only -q` as of 2026-12-10; 1,322 total):
+- **Unit** (SQLite in-memory, fast): 1,264 tests. Third-party SDKs stubbed at `sys.modules` level. Together with the property tier: 86.89% line coverage of `api/`, `services/`, `workers/`, `models/` on Python 3.11; CI fails below 75% (`--cov-fail-under=75`).
+- **Integration** (real Postgres + pgvector via testcontainers): 40 tests covering document insert/query, flashcard SM-2 updates, cascade deletes, JSONB preview round-trips. See `tests/integration/`.
+- **Property** (Hypothesis): 10 tests for SM-2 algorithm invariants (EF ≥ 1.3, monotonic intervals) + MMR rerank invariants.
+- **Benchmarks** (pytest-benchmark): 8 tests over the MMR reranker, SM-2 scheduler, and output sanitiser. See `tests/benchmarks/`.
 - **Contract** (Schemathesis): OpenAPI schema conformance on every PR.
 - **Nightly load** (Locust): 100 concurrent users, 2-minute run — SLA gate: p95 < 800 ms, error rate < 1%.
 

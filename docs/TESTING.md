@@ -119,9 +119,12 @@ def test_data_isolation_property(user_id, query):
 
 ## Coverage Requirements
 
-- **Minimum coverage**: 80% (enforced by CI)
+- **Enforced floor**: 75% (`--cov-fail-under=75` in `pytest.ini`, `pyproject.toml`, and the CI unit-test step)
+- **Measured** (as of 2026-12-10, Python 3.11): 86.89% line coverage of `api/`, `services/`, `workers/`, `models/` from the 1,264 unit + 10 property tests. The CI step passes `--cov=.`, which also counts `eval/`, and reports 82.83% for the same run.
 - **Target coverage**: 90%+
-- **Critical paths**: 100% coverage (auth, data isolation, security)
+- **Critical paths target**: 100% coverage (auth, data isolation, security). Not yet met: `api/auth.py` is at 97% and `api/security.py` at 98%.
+
+Test counts as of 2026-12-10 (`pytest --collect-only -q`): 1,322 total = 1,264 unit + 10 property + 40 integration + 8 benchmarks.
 
 ### Viewing Coverage
 

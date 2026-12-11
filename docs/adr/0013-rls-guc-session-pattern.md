@@ -88,9 +88,43 @@ GUC, with policies on every user-scoped table.**
 
 ---
 
+## Amendment (2026-12-10): the GUC alone did not enforce anything
+
+The decision above assumed `FORCE ROW LEVEL SECURITY` was enough. It makes a
+table's *owner* subject to its policies, but a role with `BYPASSRLS` still
+skips them, and Supabase's `postgres` role, which the app connects as, has it.
+The policies existed and their tests passed, because the tests switched to a
+restricted role; application queries never did. Isolation in production rested
+on the handlers' own `user_id` filters.
+
+**Change.** Migration 0011 adds `app_user`, a `NOLOGIN NOBYPASSRLS` role. When
+`RLS_DB_ROLE=app_user` is set, `set_rls_user` sets the role along with the GUC,
+both transaction-local, and `after_begin` re-applies them after a commit.
+
+**What stays privileged.** Sessions with no signed-in user (the JWT lookup,
+webhooks, workers, audit logging) keep the connecting role. This narrows the
+guarantee to authenticated request queries, which is where a forgotten filter
+would leak.
+
+**Cross-user access.** Shared documents and study packs have their own policies.
+Invite-by-email, share links, collaborator emails and pack streaks use
+`rls_bypass` after the handler has authorised them.
+
+**Rollout.** Apply the migration, then set the variable. Until it is set,
+behaviour is unchanged; clearing it is the rollback.
+
+**Also found.** `study_packs`, `processed_messages` and one leftover table had
+no RLS, while Supabase grants its public `anon` role full access to tables in
+`public`. Migration 0011 enables RLS on them.
+
+---
+
 ## Verification
 
-- Unit: n/a (GUC requires real Postgres; SQLite has no RLS).
+- Unit: `tests/test_rls_guc.py` and `tests/test_rls_bypass.py` check the
+  statements issued; SQLite has no RLS to enforce.
+- Integration: `tests/integration/test_rls_request_role.py` sends requests
+  through the real routers on Postgres with the role enabled.
 - Integration: `tests/integration/test_rls_coverage.py` asserts every
   user-scoped table has RLS on, has at least one policy, and that the
   policy qual references `app.current_user_id`. Also asserts that any

@@ -7,9 +7,9 @@ An AI study platform. Upload a PDF, Word document, photo of your notes, or audio
 ### Engineering highlights
 
 - **Two-stage retrieval behind a per-user cache.** pgvector cosine search, then MMR re-ranking on embedding cosine, behind a Redis semantic cache whose keys are namespaced by user. Source: [`services/rag/engine.py`](services/rag/engine.py), [`services/rag/mmr.py`](services/rag/mmr.py), [`services/semantic_cache/manager.py`](services/semantic_cache/manager.py)
-- **Tenant isolation enforced by Postgres.** `FORCE ROW LEVEL SECURITY` on all 15 `user_id` tables plus `chat_messages`, keyed to a per-transaction session GUC; an integration test fails if a new `user_id` table ships without a policy. Source: [`alembic/versions/0007_rls_backfill.py`](alembic/versions/0007_rls_backfill.py), [`tests/integration/test_rls_coverage.py`](tests/integration/test_rls_coverage.py)
+- **Tenant isolation in Postgres, behind the app's own filters.** Row-level security policies cover all 15 `user_id` tables plus `chat_messages`. Authenticated requests switch to a restricted role, so a query that forgets its user filter still returns only the caller's rows (opt-in through `RLS_DB_ROLE`, because Supabase's default login role bypasses policies). Source: [`models/database.py`](models/database.py), [`alembic/versions/0011_request_role_for_rls.py`](alembic/versions/0011_request_role_for_rls.py), [`tests/integration/test_rls_request_role.py`](tests/integration/test_rls_request_role.py)
 - **Idempotent ingestion.** Redis `SET NX` fast path plus a Postgres `processed_messages` table (`INSERT … ON CONFLICT DO NOTHING`) as the authoritative dedup layer. Source: [`workers/idempotency.py`](workers/idempotency.py), [`ENGINEERING.md`](ENGINEERING.md) §5
-- **Tested.** 1,322 backend tests (1,264 unit + 10 property + 40 integration + 8 benchmarks) at 86.89% line coverage, as of 2026-12-10. Source: [Testing](#testing), [`docs/TESTING.md`](docs/TESTING.md)
+- **Tested.** 1,339 backend tests (1,269 unit + 10 property + 52 integration + 8 benchmarks) at 86.93% line coverage, as of 2026-12-10. Source: [Testing](#testing), [`docs/TESTING.md`](docs/TESTING.md)
 
 Design rationale for the five biggest decisions is in [`ENGINEERING.md`](ENGINEERING.md).
 
@@ -31,8 +31,8 @@ The HyperFrames composition that produced it, plus the brief behind it, is in [`
 
 | Metric | Value | How measured |
 |--------|-------|-------------|
-| Backend tests | **1,322** = 1,264 unit + 10 property + 40 integration + 8 benchmarks | `pytest --collect-only -q`, as of 2026-12-10 |
-| Backend line coverage | **86.89%** of `api/`, `services/`, `workers/`, `models/` (enforced floor: 75%) | Unit + property suite on Python 3.11, as of 2026-12-10 |
+| Backend tests | **1,339** = 1,269 unit + 10 property + 52 integration + 8 benchmarks | `pytest --collect-only -q`, as of 2026-12-10 |
+| Backend line coverage | **86.93%** of `api/`, `services/`, `workers/`, `models/` (enforced floor: 75%) | Unit + property suite on Python 3.11, as of 2026-12-10 |
 | Offline eval: context precision | **0.981** | 52 questions, ground-truth passages stand in for retrieval, token-overlap scoring; run 2026-12-10 ([result](eval/results/eval_offline_20261211_001155.json)) |
 | Offline eval: answer faithfulness | **0.984** | Same run; token-overlap heuristic, not an LLM judge |
 
@@ -42,7 +42,7 @@ These are thresholds. No recorded run in the repo measures them yet.
 
 | Target | Value | Defined in | Status |
 |--------|-------|------------|--------|
-| `/study/query` p95, cache miss (embedding + pgvector + LLM) | ≤ 800 ms | [`docs/SLO.md`](docs/SLO.md) §1; gate in [`load-test.yml`](.github/workflows/load-test.yml) | No recorded result. The nightly load test last ran 2026-07-18 and GitHub has since disabled it for inactivity; its gate checks the aggregate p95 of `/health` + `/study/query`, so it does not isolate this path |
+| `/study/query` p95, cache miss (embedding + pgvector + LLM) | ≤ 800 ms | [`docs/SLO.md`](docs/SLO.md) §1; gate in [`load-test.yml`](.github/workflows/load-test.yml) | No recorded result. The nightly load test has no login configured, so it only exercises `/health` |
 | `/study/query` p95, semantic-cache hit | < 10 ms | Not defined in any SLO or benchmark | Unverified |
 | Vector search p95, HNSW index at 100k chunks | < 50 ms | Pass threshold printed by [`scripts/bench_vector_search.py`](scripts/bench_vector_search.py) (`make bench`) | No benchmark output recorded |
 | Benchmark regression gate | Fail CI when a benchmark is > 25% slower than baseline | [`scripts/check_benchmarks.py`](scripts/check_benchmarks.py), CI `benchmarks` job | Inactive: `tests/benchmarks/baseline.json` is gitignored, so CI finds no baseline and the check exits 0 |
@@ -222,7 +222,7 @@ codebase a month earlier. Details in
 
 | Area | Before | After | Where |
 |------|--------|-------|-------|
-| **RLS coverage** | 4 `user_id` tables (+ `chat_messages`) enforced, 11 tracked gaps | All 15 `user_id` tables (+ `chat_messages`) enforced, `_KNOWN_RLS_GAPS = frozenset()` | `alembic/versions/0007_rls_backfill.py`, `tests/integration/test_rls_coverage.py` |
+| **RLS policy coverage** | 4 `user_id` tables (+ `chat_messages`) have policies, 11 tracked gaps | All 15 `user_id` tables (+ `chat_messages`) have policies, `_KNOWN_RLS_GAPS = frozenset()` | `alembic/versions/0007_rls_backfill.py`, `tests/integration/test_rls_coverage.py` |
 | **Data integrity** | No numeric/enum CHECK constraints | CHECKs on flashcards EF/interval/repetitions, users storage, budget amounts, tutoring_mode enum | `alembic/versions/0008_check_constraints.py` |
 | **Budget race** | Non-atomic check-then-charge (double-billing under concurrency) | Per-user Postgres advisory lock serialising check+charge | `services/budget_guard.py` + 6 regression tests |
 | **Idempotency** | Redis-only `SET NX` (fails open on eviction) | Two-tier: Redis fast path + Postgres `processed_messages` authoritative | `workers/idempotency.py` + `alembic/versions/0006_processed_messages.py` |
@@ -253,7 +253,7 @@ decisions and their tradeoffs in plain prose.
 ## Testing
 
 ```bash
-# Backend: all 1,322 tests (integration tier needs Docker for testcontainers)
+# Backend: all 1,339 tests (integration tier needs Docker for testcontainers)
 pytest -x -q
 
 # Frontend: unit + accessibility tests
@@ -263,13 +263,13 @@ cd frontend && npm test
 cd frontend && npx playwright test
 ```
 
-Backend test tiers (counts from `pytest --collect-only -q` as of 2026-12-10; 1,322 total):
-- **Unit** (SQLite in-memory, fast): 1,264 tests. Third-party SDKs stubbed at `sys.modules` level. Together with the property tier: 86.89% line coverage of `api/`, `services/`, `workers/`, `models/` on Python 3.11; CI fails below 75% (`--cov-fail-under=75`).
-- **Integration** (real Postgres + pgvector via testcontainers): 40 tests covering document insert/query, flashcard SM-2 updates, cascade deletes, JSONB preview round-trips. See `tests/integration/`.
+Backend test tiers (counts from `pytest --collect-only -q` as of 2026-12-10; 1,339 total):
+- **Unit** (SQLite in-memory, fast): 1,269 tests. Third-party SDKs stubbed at `sys.modules` level. Together with the property tier: 86.93% line coverage of `api/`, `services/`, `workers/`, `models/` on Python 3.11; CI fails below 75% (`--cov-fail-under=75`).
+- **Integration** (real Postgres + pgvector via testcontainers): 52 tests covering document insert/query, flashcard SM-2 updates, cascade deletes, JSONB preview round-trips, and row-level security through the real endpoints. See `tests/integration/`.
 - **Property** (Hypothesis): 10 tests for SM-2 algorithm invariants (EF ≥ 1.3, monotonic intervals) + MMR rerank invariants.
 - **Benchmarks** (pytest-benchmark): 8 tests over the MMR reranker, SM-2 scheduler, and output sanitiser. See `tests/benchmarks/`.
 - **Contract** (Schemathesis): OpenAPI schema conformance for the public endpoints (`/health`, `/ready`, `/`) on every CI run.
-- **Nightly load** (Locust): 100 concurrent users, 2-minute run — SLA gate: p95 < 800 ms, error rate < 1%. The workflow last ran 2026-07-18; GitHub has disabled it for inactivity.
+- **Nightly load** (Locust): 100 concurrent users, 2-minute run — SLA gate: p95 < 800 ms, error rate < 1%. Without a `LOCUST_AUTH_TOKEN` secret it only exercises `/health`.
 
 ---
 

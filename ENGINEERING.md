@@ -85,9 +85,8 @@ multi-tenancy.
   separate round trips — one to the vector DB with a wrong filter, one
   to the app DB to hydrate the row. Here it's a single
   `SELECT chunks ... WHERE user_id = current_setting(...)`. The RLS
-  policy on `chunks` (migration 0004) enforces the tenant boundary
-  at the DB layer; getting it wrong requires SQL-writing negligence,
-  not an in-process flag.
+  policy on `chunks` (migration 0004) backs up that filter at the DB
+  layer when requests run as the restricted role (see §3).
 - **Transactional consistency.** When a document is deleted, its
   embeddings go with it in the same transaction. No "eventually
   consistent" reconciliation job between two stores.
@@ -128,7 +127,7 @@ thousands-of-chunks-per-user, pgvector is correct.
 
 ---
 
-## 3. Row-Level Security with a session GUC, not application-layer filters
+## 3. Row-Level Security behind the application-layer filters
 
 ### What I chose
 
@@ -138,20 +137,23 @@ Every tenant-scoped table (`documents`, `chunks`, `flashcards`,
 `editor_documents`, `oauth_tokens`, `pack_memberships`,
 `study_sessions`, `user_preferences`, `users`) has
 `FORCE ROW LEVEL SECURITY` with a `user_isolation` policy matching
-`app.current_user_id`, a GUC set at the start of every authenticated
-transaction:
+`app.current_user_id`. Every authenticated transaction sets that GUC and
+switches to a restricted role:
 
 ```python
 session.execute(
-    text("SELECT set_config('app.current_user_id', :uid, true)"),
-    {"uid": str(user_id)},
+    text(
+        "SELECT set_config('app.current_user_id', :uid, true), "
+        "set_config('role', :role, true)"
+    ),
+    {"uid": str(user_id), "role": settings.rls_db_role},
 )
 ```
 
-The auth middleware calls this after JWT validation. An event listener
-on `SessionLocal` re-applies the GUC at the start of every subsequent
-transaction in the same session — so a mid-request `db.commit()`
-doesn't silently lose the tenant scope.
+This runs right after JWT validation. An event listener on `SessionLocal`
+re-applies both at the start of every subsequent transaction in the same
+session — so a mid-request `db.commit()` doesn't silently lose the tenant
+scope. The role switch is opt-in per deployment (`RLS_DB_ROLE`).
 
 ### Why
 
@@ -159,8 +161,8 @@ doesn't silently lose the tenant scope.
   are correct when they're remembered. The moment somebody writes a
   new query without the filter — a hot-fix under incident pressure, a
   new join in a dashboard — tenant isolation silently breaks. RLS
-  makes the DB the enforcer: a query without the right GUC just
-  returns zero rows.
+  makes the DB a second enforcer: a query that forgets its filter
+  still returns only the caller's rows.
 - **Readable policies.** The policy SQL is a single line per table.
   Nothing buried in an ORM method.
 - **Transitive protection.** When I added the `editor_document_collaborators`
@@ -171,12 +173,16 @@ doesn't silently lose the tenant scope.
 
 - **A footgun for pre-auth paths.** The Clerk webhook and JWT auth
   middleware need to read `users` *before* a user identity exists.
-  Under `FORCE RLS` those queries return zero rows → lazy-create loops
-  → silent prod breakage. The fix was a narrow `rls_bypass(session)`
-  context manager that issues `SET LOCAL row_security = off` for those
-  two specific transactions. Documenting the pre-auth exception in
-  one place kept the property-otherwise-true. See the migration
-  rescue postmortem for how this played out in production.
+  Those lookups use a narrow `rls_bypass(session)` context manager that
+  stays on the connecting role for the block. Share links, invites by
+  email and study-pack streaks use it too, because they read other
+  users' rows on purpose.
+- **Easy to believe it's on when it isn't.** `FORCE ROW LEVEL SECURITY`
+  doesn't apply to a role with `BYPASSRLS`, and Supabase's `postgres`
+  login role has it. For months the policies were in place and their
+  tests passed, because the tests switched to a restricted role and the
+  app didn't. Only the handlers' own filters were separating tenants.
+  ADR-0013's amendment has the details.
 - **Integration-test overhead.** RLS policies only exist against real
   Postgres, so the unit suite (SQLite in-memory) can't verify them.
   The integration suite runs `pytest tests/integration` in
@@ -186,13 +192,14 @@ doesn't silently lose the tenant scope.
 
 ### When I'd revisit
 
-I wouldn't. This is the single decision in the codebase that's aged
-the best. When I did mess it up (the pre-auth path), RLS made the bug
-loud and the fix was 30 lines.
+Not the policies. I'd revisit the role: logging in as a restricted role
+everywhere, with a separate privileged login for workers and webhooks,
+would fail closed instead of relying on the request path to switch.
 
 **Artifact:** [`models/database.py`](models/database.py)
 (set_rls_user + rls_bypass), [`alembic/versions/0004_restore_rls_policies.py`](alembic/versions/0004_restore_rls_policies.py),
 [`alembic/versions/0007_rls_backfill.py`](alembic/versions/0007_rls_backfill.py),
+[`alembic/versions/0011_request_role_for_rls.py`](alembic/versions/0011_request_role_for_rls.py),
 [ADR-0013](docs/adr/0013-rls-guc-session-pattern.md)
 
 ---
